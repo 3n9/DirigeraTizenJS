@@ -11,10 +11,11 @@ assert.deepStrictEqual(Model.normalize({}), {
   address: '', fingerprint: null, token: null, location: '', wallpaper: 'midnight'
 });
 var pin = new Array(65).join('a');
-var migrated = Model.normalize({ address: '192.168.1.20', fingerprint: pin, token: 'old-token' });
-assert.strictEqual(migrated.address, '192.168.1.20');
-assert.strictEqual(migrated.fingerprint, pin.toUpperCase());
-assert.strictEqual(migrated.token, 'old-token');
+var oldState = Model.normalize({ address: '192.168.1.20', fingerprint: pin, token: 'old-token' });
+assert.strictEqual(oldState.address, '192.168.1.20');
+assert.strictEqual(oldState.fingerprint, pin.toUpperCase());
+assert.strictEqual(oldState.token, null);
+assert.strictEqual(JSON.stringify(Model.publicState(oldState)).indexOf('old-token'), -1);
 assert.strictEqual(Model.normalize({ token: 'orphan', wallpaper: 'invalid' }).token, null);
 assert.strictEqual(Model.normalize({ location: '  Test city  ', wallpaper: 'ocean' }).location, 'Test city');
 assert.strictEqual(Model.move(0, -1, 3), 2);
@@ -133,4 +134,15 @@ row('Browser-only HTTPS test').listeners.click({ target: row('Browser-only HTTPS
 assert(/no hub request/.test(nodes.toast.textContent));
 key(10009); // Back to Dirigera
 assert(/DIRIGERA hub/.test(nodes['page-heading'].children[0].textContent));
-console.log('UI state and browser preview tests passed');
+assert.strictEqual(row('Complete pairing'), null);
+row('Start pairing').listeners.click({ target: row('Start pairing') });
+setTimeout(function () {
+  assert(/Press the action button/.test(nodes.toast.textContent));
+  assert(row('Cancel pairing'));
+}, 190);
+setTimeout(function () {
+  assert(/Sample pairing completed/.test(nodes.toast.textContent));
+  assert.strictEqual(row('Cancel pairing'), null);
+  assert.strictEqual(saved['dirigerajs.state'], undefined);
+  console.log('UI state and browser preview tests passed');
+}, 450);

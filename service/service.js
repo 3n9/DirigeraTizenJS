@@ -79,9 +79,23 @@ function handle(request) {
         pendingPair = null;
         return hub.beginPair(target(args), function (error, pending) {
           if (error) return done(error);
+          pending.address = args.address;
+          pending.fingerprint = args.fingerprint;
           pendingPair = pending;
           done(null, { expiresInSeconds: Math.round((pending.expires - Date.now()) / 1000) });
         });
+      case 'pairWait':
+        if (!pendingPair || pendingPair.address !== args.address || pendingPair.fingerprint !== args.fingerprint)
+          return done(new Error('Pairing target changed. Start again.'));
+        var currentPair = pendingPair;
+        return hub.waitForPair(target(args), currentPair, function () { return pendingPair === currentPair; },
+          function (error, result) {
+            if (pendingPair === currentPair) pendingPair = null;
+            done(error, result);
+          });
+      case 'pairCancel':
+        pendingPair = null;
+        return done(null, { cancelled: true });
       case 'pairComplete':
         return hub.completePair(target(args), pendingPair, function (error, result) {
           if (!error) pendingPair = null;

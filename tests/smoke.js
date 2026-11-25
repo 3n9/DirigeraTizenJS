@@ -40,7 +40,7 @@ function check(done, fn) { return function () { try { fn.apply(null, arguments);
 
 // ---------- ES5 guard ----------
 test('shipped JavaScript avoids ES2015+ syntax', function (done) {
-  var files = ['service/hub.js', 'service/mdns.js', 'service/service.js', 'js/model.js', 'js/app.js'];
+  var files = ['service/hub.js', 'service/mdns.js', 'service/service.js', 'js/model.js', 'js/credential-store.js', 'js/app.js'];
   var patterns = [/=>/, /`/, /\blet\s/, /\bconst\s/, /^\s*class\s/m, /\basync\s+function/, /\bawait\s/, /\.\.\.[A-Za-z_]/];
   files.forEach(function (file) {
     var text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -110,6 +110,9 @@ var expectedFingerprint = crypto.createHash('sha256').update(der).digest('hex').
 var TOKEN = 'secret-token';
 var requests = [];
 var challenge = null;
+var buttonRequired = false;
+var buttonPressed = false;
+var tokenAttempts = 0;
 
 var server = https.createServer({ key: fs.readFileSync(path.join(dir, 'key.pem')), cert: certPem }, function (req, res) {
   requests.push(req.method + ' ' + req.url + ' ' + (req.headers.authorization || ''));
@@ -129,10 +132,12 @@ var server = https.createServer({ key: fs.readFileSync(path.join(dir, 'key.pem')
       return json(200, { code: 'auth-code' });
     }
     if (url[0] === '/v1/oauth/token') {
+      tokenAttempts++;
       var form = querystring.parse(body);
       var expected = crypto.createHash('sha256').update(form.code_verifier || '').digest('base64')
         .replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
       if (form.code !== 'auth-code' || expected !== challenge || form.grant_type !== 'authorization_code') return json(400, { error: 'bad pkce' });
+      if (buttonRequired && !buttonPressed) return json(403, { error: 'press hub button' });
       return json(200, { access_token: TOKEN });
     }
     if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, { error: 'unauthorized' });
@@ -171,6 +176,32 @@ test('pairing (PKCE) with a pinned certificate returns a token', function (done)
       assert.strictEqual(result.token, TOKEN);
     }));
   });
+});
+
+test('automatic pairing retries until the hub button is pressed', function (done) {
+  buttonRequired = true;
+  buttonPressed = false;
+  var before = tokenAttempts;
+  hub.beginPair(target(expectedFingerprint), function (error, pending) {
+    if (error) return done(error);
+    setTimeout(function () { buttonPressed = true; }, 150);
+    hub.waitForPair(target(expectedFingerprint), pending, function () { return true; },
+      check(done, function (waitError, result) {
+        buttonRequired = false;
+        assert.ifError(waitError);
+        assert.strictEqual(result.token, TOKEN);
+        assert(tokenAttempts >= before + 2, 'token exchange must retry after rejection');
+      }));
+  });
+});
+
+test('cancelled pairing does not send a token request', function (done) {
+  var before = tokenAttempts;
+  hub.waitForPair(target(expectedFingerprint), { code: 'x', verifier: 'y', expires: Date.now() + 60000 },
+    function () { return false; }, check(done, function (error) {
+      assert.strictEqual(error.code, 'PAIR_CANCELLED');
+      assert.strictEqual(tokenAttempts, before);
+    }));
 });
 
 test('pairing refuses to start without a pin', function (done) {

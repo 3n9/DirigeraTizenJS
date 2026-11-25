@@ -19,6 +19,8 @@
         BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385 };
     var TABS = ['home', 'settings', 'dirigera'];
     var state = loadState();
+    var credentials = PREVIEW ? null : window.DirigeraCredentialStore(tizen);
+    var credentialReady = PREVIEW;
     var page = 'home';
     var region = 'tabs';
     var tabIndex = 0;
@@ -29,6 +31,7 @@
     var hubs = [];
     var proposed = null;
     var pairStarted = 0;
+    var pairGeneration = 0;
     var inventory = PREVIEW ? SAMPLE_INVENTORY : null;
     var serviceInfo = null;
     var forgetArmedUntil = 0;
@@ -53,8 +56,11 @@
     function saveState() {
         try {
             if (PREVIEW) localStorage.setItem(PREVIEW_KEY, JSON.stringify({ location: state.location, wallpaper: state.wallpaper }));
-            else localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (error) { notice('Settings could not be saved on this device.', 'error'); }
+            else localStorage.setItem(STORAGE_KEY, JSON.stringify(Model.publicState(state)));
+        } catch (error) {
+            if (!PREVIEW) try { localStorage.removeItem(STORAGE_KEY); } catch (removeError) { /* no recovery */ }
+            notice('Settings could not be saved on this device.', 'error');
+        }
     }
 
     function el(tag, className, text) {
@@ -112,9 +118,9 @@
             list.push({ id: 'address', title: 'Hub IPv4 address', detail: state.address || 'Enter manually' });
             list.push({ id: 'status', title: 'Check hub and certificate', detail: state.fingerprint ? 'Trusted certificate is enforced' : 'Shows the certificate fingerprint' });
             list.push({ id: 'trust', title: 'Trust shown certificate', detail: proposed ? grouped(proposed.fingerprint) : 'Check the hub first', disabled: !proposed });
-            list.push({ id: 'pairBegin', title: 'Start pairing', detail: 'Then press the action button on the hub', disabled: !state.fingerprint });
-            list.push({ id: 'pairComplete', title: 'Complete pairing', detail: pairStarted ? 'Within 60 seconds of starting' : 'Start pairing first', disabled: !pairStarted });
-            list.push({ id: 'inventory', title: 'Refresh rooms, devices and scenes', detail: state.token ? 'Read from the hub' : 'Pair first', disabled: !state.token });
+            list.push({ id: 'pairBegin', title: 'Start pairing', detail: 'The app waits for the hub button automatically', disabled: !state.fingerprint || !credentialReady || !!pairStarted });
+            if (pairStarted) list.push({ id: 'pairCancel', title: 'Cancel pairing', detail: 'Stop waiting for the hub button' });
+            list.push({ id: 'inventory', title: 'Refresh rooms, devices and scenes', detail: state.token ? 'Read from the hub' : 'Pair first', disabled: !state.token || !credentialReady });
             if (inventory) {
                 addInventoryRows(list, 'Rooms', inventory.rooms);
                 addInventoryRows(list, 'Devices', inventory.devices);
@@ -147,7 +153,8 @@
     function render(force) {
         if (editing && !force) return;
         document.body.className = 'wallpaper-' + state.wallpaper;
-        document.getElementById('mode').textContent = PREVIEW ? 'SAMPLE DATA · BROWSER PREVIEW' : (state.token ? 'PAIRED' : 'NOT PAIRED');
+        document.getElementById('mode').textContent = PREVIEW ? 'SAMPLE DATA · BROWSER PREVIEW' :
+            (pairStarted ? 'PAIRING' : state.token ? 'PAIRED' : 'NOT PAIRED');
         var tabs = document.getElementById('tabs');
         tabs.innerHTML = '';
         TABS.forEach(function (name, index) {
@@ -220,6 +227,8 @@
         } else if (page === 'dirigera') {
             panel.appendChild(el('h2', '', 'Connection'));
             panel.appendChild(el('p', 'status', state.token ? 'Paired' : state.fingerprint ? 'Certificate trusted · pair next' : 'Not paired'));
+            if (pairStarted) panel.appendChild(el('p', 'status',
+                'Press the action button on your DIRIGERA hub. Pairing completes automatically.'));
             panel.appendChild(el('p', '', 'Hub: ' + (state.address || 'Not selected')));
             panel.appendChild(el('p', 'fingerprint', 'SHA-256: ' + grouped(state.fingerprint)));
             if (proposed) panel.appendChild(el('p', 'fingerprint', 'Seen certificate: ' + grouped(proposed.fingerprint)));
@@ -295,7 +304,7 @@
             if (cmd === 'scan') return callback(null, { hubs: [{ address: SAMPLE_ADDRESS, port: 8443, name: 'Sample DIRIGERA', service: '_ihsp._tcp' }], notes: ['Sample result; no network request made.'] });
             if (cmd === 'status') return callback(null, { fingerprint: SAMPLE_PIN, apiVersion: 'sample', model: 'DIRIGERA preview' });
             if (cmd === 'pairBegin') return callback(null, { expiresInSeconds: 60 });
-            if (cmd === 'pairComplete') return callback(null, { token: 'sample-token' });
+            if (cmd === 'pairWait') return callback(null, { token: 'sample-token' });
             if (cmd === 'inventory') return callback(null, SAMPLE_INVENTORY);
             callback(null, {});
         }, 150);
@@ -333,7 +342,13 @@
                 notice(label + ' failed [' + error.code + ']: ' + error.message, 'error');
                 if (error.code === 'CERT_CHANGED' && error.fingerprint)
                     proposed = { address: args.address, fingerprint: error.fingerprint };
-                if (error.code === 'UNAUTHORIZED') { state.token = null; inventory = null; saveState(); }
+                if (error.code === 'UNAUTHORIZED') {
+                    if (!PREVIEW) {
+                        var clearError = credentials.clear();
+                        if (clearError) notice('Could not remove rejected token: ' + clearError.message, 'error');
+                    }
+                    state.token = null; inventory = null; saveState();
+                }
             } else onSuccess(result);
             render();
         });
@@ -349,7 +364,11 @@
         return false;
     }
     function setAddress(address) {
-        if (address === state.address) return;
+        if (address === state.address) return true;
+        if (!PREVIEW) {
+            var clearError = credentials.clear();
+            if (clearError) { notice('Could not clear saved pairing: ' + clearError.message, 'error'); return false; }
+        }
         state.address = address;
         state.fingerprint = null;
         state.token = null;
@@ -358,10 +377,15 @@
         inventory = null;
         saveState();
         notice('Hub address updated; previous pairing cleared.');
+        return true;
     }
     function activate(row) {
         if (row.disabled) return;
-        if (busy) { notice('Please wait for the current operation.'); return; }
+        if (!credentialReady && page === 'dirigera' && row.id !== 'diagnostics') {
+            notice('Loading secure pairing data. Please wait.');
+            return;
+        }
+        if (busy && row.id !== 'pairCancel') { notice('Please wait for the current operation.'); return; }
         if (row.id === 'location' || row.id === 'address') return startEdit(row.id);
         if (row.id.indexOf('wallpaper:') === 0) {
             state.wallpaper = row.id.split(':')[1]; saveState(); notice('Wallpaper saved.'); return render();
@@ -388,6 +412,10 @@
         }
         if (row.id === 'trust') {
             if (!proposed || proposed.address !== state.address) return notice('Check this hub again before trusting its certificate.', 'error');
+            if (!PREVIEW) {
+                var trustClearError = credentials.clear();
+                if (trustClearError) return notice('Could not clear saved pairing: ' + trustClearError.message, 'error');
+            }
             state.fingerprint = proposed.fingerprint;
             state.token = null;
             proposed = null;
@@ -397,15 +425,17 @@
         }
         if (row.id === 'pairBegin') return run('Pairing start', 'pairBegin', hubArgs(), 15000, function (result) {
             pairStarted = Date.now();
-            notice('Press the hub action button; complete pairing within ' + result.expiresInSeconds + ' seconds.', 'ok');
-            setTimeout(function () { if (pairStarted && Date.now() - pairStarted >= 60000) { pairStarted = 0; render(); } }, 60500);
+            notice('Press the action button on your DIRIGERA hub. Waiting up to ' + result.expiresInSeconds + ' seconds…', 'ok');
+            waitForPair();
         });
-        if (row.id === 'pairComplete') return run('Pairing complete', 'pairComplete', hubArgs(), 15000, function (result) {
-            state.token = result.token;
+        if (row.id === 'pairCancel') {
+            pairGeneration++;
             pairStarted = 0;
-            saveState();
-            notice('Paired. Token saved on this TV.', 'ok');
-        });
+            busy = false;
+            call('pairCancel', null, 5000, function () {});
+            notice('Pairing cancelled.');
+            return render();
+        }
         if (row.id === 'inventory') return run('Inventory', 'inventory', hubArgs({ token: state.token }), 30000, function (result) {
             inventory = result;
             notice('Loaded ' + result.rooms.length + ' rooms, ' + result.devices.length + ' devices and ' + result.scenes.length + ' scenes.', 'ok');
@@ -417,6 +447,10 @@
                 return render();
             }
             forgetArmedUntil = 0;
+            if (!PREVIEW) {
+                var forgetError = credentials.clear();
+                if (forgetError) return notice('Could not remove saved token: ' + forgetError.message, 'error');
+            }
             state.fingerprint = null; state.token = null;
             proposed = null; pairStarted = 0; inventory = null;
             saveState(); notice('Pairing forgotten.', 'ok'); return render();
@@ -427,6 +461,34 @@
             serviceInfo = info; notice('Service: Node ' + info.node + ', OpenSSL ' + info.openssl, 'ok');
         });
         if (row.id === 'direct') return directTest();
+    }
+
+    function waitForPair() {
+        var generation = ++pairGeneration;
+        busy = true;
+        render();
+        call('pairWait', hubArgs(), 75000, function (error, result) {
+            if (generation !== pairGeneration) return;
+            pairStarted = 0;
+            if (error) {
+                busy = false;
+                notice('Pairing failed [' + error.code + ']: ' + error.message, 'error');
+                return render();
+            }
+            if (PREVIEW) {
+                state.token = result.token;
+                busy = false;
+                notice('Sample pairing completed.', 'ok');
+                return render();
+            }
+            credentials.save(result.token, function (saveError) {
+                if (generation !== pairGeneration) return;
+                busy = false;
+                if (saveError) notice('Pairing succeeded, but secure token storage failed. Pair again: ' + saveError.message, 'error');
+                else { state.token = result.token; notice('Paired. Token saved in Tizen KeyManager.', 'ok'); }
+                render();
+            });
+        });
     }
 
     function directTest() {
@@ -505,10 +567,25 @@
     window.addEventListener('load', function () {
         render();
         notice(PREVIEW ? 'Browser preview: sample data only.' : 'App started.');
-        if (!PREVIEW) call('info', null, 12000, function (error, info) {
+        if (!PREVIEW) {
+            saveState(); // Remove any old plaintext token without importing it.
+            credentials.load(function (error, token) {
+                credentialReady = true;
+                if (error) notice('Secure token storage unavailable; pair again: ' + error.message, 'error');
+                else {
+                    if (token && state.fingerprint && Model.validAddress(state.address)) state.token = token;
+                    else if (token) {
+                        var orphanError = credentials.clear();
+                        if (orphanError) notice('Could not remove an orphaned token: ' + orphanError.message, 'error');
+                    }
+                }
+                render();
+            });
+            call('info', null, 12000, function (error, info) {
             if (error) notice('Service check failed: ' + error.message, 'error');
             else { serviceInfo = info; notice('Hub service available.', 'ok'); }
             render();
-        });
+            });
+        }
     });
 }());

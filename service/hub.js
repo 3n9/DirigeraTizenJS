@@ -252,6 +252,28 @@ function completePair(target, pending, callback) {
     });
 }
 
+// The hub rejects the token exchange until its physical action button is pressed.
+// Retry only temporary authorization responses during the one-minute PKCE window.
+function waitForPair(target, pending, isActive, callback) {
+  return retryPair(pending, isActive, function (done) { completePair(target, pending, done); }, callback, 2000);
+}
+
+function retryPair(pending, isActive, exchange, callback, retryMs) {
+  if (!pending) return process.nextTick(function () { callback(makeError('PAIR_EXPIRED', 'Start pairing again.')); });
+  function attempt() {
+    if (!isActive()) return callback(makeError('PAIR_CANCELLED', 'Pairing was cancelled.'));
+    if (Date.now() >= pending.expires) return callback(makeError('PAIR_EXPIRED', 'No hub button press was detected within 60 seconds.'));
+    exchange(function (error, result) {
+      if (!isActive()) return callback(makeError('PAIR_CANCELLED', 'Pairing was cancelled.'));
+      if (!error) return callback(null, result);
+      if (error.code !== 'HTTP_400' && error.code !== 'HTTP_403' && error.code !== 'UNAUTHORIZED') return callback(error);
+      if (Date.now() >= pending.expires) return callback(makeError('PAIR_EXPIRED', 'No hub button press was detected within 60 seconds.'));
+      setTimeout(attempt, Math.min(retryMs, pending.expires - Date.now()));
+    });
+  }
+  attempt();
+}
+
 function readInventory(target, token, callback) {
   try { checkTarget(target, true); } catch (error) { return process.nextTick(function () { callback(error); }); }
   if (!token) return process.nextTick(function () { callback(makeError('NO_TOKEN', 'Pair with the hub first.')); });
@@ -286,6 +308,8 @@ module.exports = {
   checkStatus: checkStatus,
   beginPair: beginPair,
   completePair: completePair,
+  waitForPair: waitForPair,
+  retryPair: retryPair,
   readInventory: readInventory,
   validAddress: validAddress,
   validFingerprint: validFingerprint,

@@ -24,7 +24,7 @@
         return {
             address: validAddress(saved.address) ? saved.address : '',
             fingerprint: fingerprint,
-            token: fingerprint && typeof saved.token === 'string' && saved.token ? saved.token : null,
+            token: null,
             location: location,
             wallpaper: wallpaper
         };
@@ -35,6 +35,11 @@
         return (index + direction + count) % count;
     }
 
+    function publicState(state) {
+        return { address: state.address, fingerprint: state.fingerprint,
+            location: state.location, wallpaper: state.wallpaper };
+    }
+
     function backTarget(page, region) {
         if (page === 'diagnostics') return 'dirigera';
         if (region === 'content') return 'tabs';
@@ -42,5 +47,6 @@
     }
 
     return { WALLPAPERS: WALLPAPERS, validAddress: validAddress, normalize: normalize,
+        publicState: publicState,
         move: move, backTarget: backTarget };
 }));
