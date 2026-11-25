@@ -1,164 +1,260 @@
-/* DirigeraJS UI — ES5 only, for the Tizen 5 TV web runtime. */
+/* DIRIGERA TV UI. ES5 for the Tizen 5 web runtime. */
 (function () {
     'use strict';
 
-    var SERVICE_APP_NAME = 'HubService';
+    var Model = window.DirigeraModel;
+    var STORAGE_KEY = 'dirigerajs.state';
+    var PREVIEW_KEY = 'dirigerajs.preview.settings';
     var SERVICE_PORT = 'DIRIGERA_SERVICE';
     var UI_PORT = 'DIRIGERA_UI';
-    var STORAGE_KEY = 'dirigerajs.state';
-    var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385 };
-
-    var state = loadState();       // {address, fingerprint, token}
-    var proposed = null;           // {address, fingerprint} awaiting trust
-    var hubs = [];                 // scan results
-    var serviceInfo = null;
-    var pairStarted = 0;           // ms timestamp of the pending pairing window
-    var inventory = null;
-    var busy = false;
-    var focus = 0;
+    var PREVIEW = typeof tizen === 'undefined';
+    var SAMPLE_PIN = new Array(65).join('A');
+    var SAMPLE_ADDRESS = '192.0.2.10';
+    var SAMPLE_INVENTORY = {
+        rooms: ['Living room', 'Kitchen'],
+        devices: ['Floor lamp · light', 'Ceiling light · light', 'Temperature sensor · sensor'],
+        scenes: ['Evening', 'Bright']
+    };
+    var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13,
+        BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385 };
+    var TABS = ['home', 'settings', 'dirigera'];
+    var state = loadState();
+    var page = 'home';
+    var region = 'tabs';
+    var tabIndex = 0;
+    var rowIndex = 0;
     var rows = [];
+    var editing = null;
+    var busy = false;
+    var hubs = [];
+    var proposed = null;
+    var pairStarted = 0;
+    var inventory = PREVIEW ? SAMPLE_INVENTORY : null;
+    var serviceInfo = null;
     var forgetArmedUntil = 0;
-    var editing = false;
+    var logs = [];
     var nextRequestId = 1;
-    var waiting = {};              // request id -> {callback, timer}
+    var waiting = {};
     var uiPort = null;
 
-    // ---------- storage ----------
-
     function loadState() {
-        try {
-            var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-            return {
-                address: validAddress(saved.address) ? saved.address : '',
-                fingerprint: /^[0-9A-F]{64}$/.test(saved.fingerprint || '') ? saved.fingerprint : null,
-                token: typeof saved.token === 'string' && saved.token ? saved.token : null
-            };
-        } catch (error) {
-            return { address: '', fingerprint: null, token: null };
+        var saved = {};
+        try { saved = JSON.parse(localStorage.getItem(PREVIEW ? PREVIEW_KEY : STORAGE_KEY) || '{}'); }
+        catch (error) { saved = {}; }
+        saved = Model.normalize(saved);
+        if (PREVIEW) {
+            saved.address = SAMPLE_ADDRESS;
+            saved.fingerprint = SAMPLE_PIN;
+            saved.token = 'sample-token';
         }
+        return saved;
     }
 
     function saveState() {
-        if (!state.fingerprint) state.token = null;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        try {
+            if (PREVIEW) localStorage.setItem(PREVIEW_KEY, JSON.stringify({ location: state.location, wallpaper: state.wallpaper }));
+            else localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (error) { notice('Settings could not be saved on this device.', 'error'); }
     }
 
-    function validAddress(value) {
-        var match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value || '');
-        if (!match) return false;
-        for (var i = 1; i <= 4; i++) if (parseInt(match[i], 10) > 255) return false;
-        return true;
+    function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
     }
 
-    // ---------- log + rendering ----------
-
-    function log(text, kind) {
-        var list = document.getElementById('log');
-        var item = document.createElement('li');
-        var now = new Date();
-        item.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + '  ' + text;
-        if (kind) item.className = kind;
-        list.insertBefore(item, list.firstChild);
-        while (list.childNodes.length > 60) list.removeChild(list.lastChild);
+    function notice(text, kind) {
+        logs.unshift({ text: text, kind: kind || '', at: new Date() });
+        if (logs.length > 60) logs.pop();
+        var toast = document.getElementById('toast');
+        if (toast) toast.textContent = text;
+        renderLog();
         if (window.console) console.log('[DirigeraJS] ' + text);
     }
 
-    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    function renderLog() {
+        var list = document.getElementById('log');
+        if (!list) return;
+        list.innerHTML = '';
+        logs.forEach(function (entry) {
+            var time = entry.at;
+            var stamp = pad(time.getHours()) + ':' + pad(time.getMinutes()) + ':' + pad(time.getSeconds());
+            list.appendChild(el('li', entry.kind, stamp + '  ' + entry.text));
+        });
+    }
 
-    function groupFingerprint(value) {
-        return value ? value.match(/.{1,4}/g).join(' ') : '—';
+    function pad(value) { return value < 10 ? '0' + value : String(value); }
+    function grouped(pin) { return pin ? pin.match(/.{1,4}/g).join(' ') : 'Not trusted'; }
+
+    function selectTab(index) {
+        tabIndex = index;
+        page = TABS[index];
+        region = 'tabs';
+        rowIndex = 0;
+        render();
     }
 
     function buildRows() {
         var list = [];
-        list.push({ id: 'service', title: 'Background service: start / info',
-            detail: serviceInfo ? 'Node ' + serviceInfo.node + ' · OpenSSL ' + serviceInfo.openssl : 'Not contacted yet' });
-        list.push({ id: 'scan', title: 'Scan network for hub (mDNS)', detail: '_ihsp._tcp and _dirigera._tcp, 4 seconds' });
-        hubs.forEach(function (hub) {
-            list.push({ id: 'pick', hub: hub, title: '  Use ' + hub.address + ':' + hub.port, detail: hub.name + ' (' + hub.service + ')' });
-        });
-        list.push({ id: 'address', title: 'Hub IPv4 address', input: true, detail: 'OK to edit with the TV keyboard' });
-        list.push({ id: 'direct', title: 'Browser-only HTTPS test (no service)', detail: 'Expected to fail: hub certificate is self-signed' });
-        list.push({ id: 'status', title: 'Check hub status via service', detail: state.fingerprint ? 'Pinned certificate is enforced' : 'Shows the certificate fingerprint' });
-        list.push({ id: 'trust', title: 'Trust shown fingerprint', enabled: !!proposed,
-            detail: proposed ? groupFingerprint(proposed.fingerprint).slice(0, 39) + '…' : 'Check status first' });
-        list.push({ id: 'pairBegin', title: 'Pair: start', enabled: !!state.fingerprint, detail: 'Then press the action button on the hub' });
-        list.push({ id: 'pairComplete', title: 'Pair: complete', enabled: pairStarted > 0,
-            detail: pairStarted ? 'Within 60 s of starting' : 'Start pairing first' });
-        list.push({ id: 'inventory', title: 'Read rooms, devices and scenes', enabled: !!state.token,
-            detail: state.token ? 'Uses the saved token' : 'Pair first' });
-        list.push({ id: 'forget', title: Date.now() < forgetArmedUntil ? 'Press OK again to forget' : 'Forget certificate and pairing',
-            enabled: !!(state.fingerprint || state.token), detail: 'Clears the pin and token on this TV' });
-        list.push({ id: 'exit', title: 'Exit', detail: 'Also stops the background service' });
+        if (page === 'settings') {
+            list.push({ id: 'location', title: 'Location', detail: state.location || 'Not set · for a future weather widget' });
+            list.push({ id: 'wallpaper:midnight', title: 'Midnight wallpaper', detail: state.wallpaper === 'midnight' ? 'Selected' : 'Dark blue and charcoal' });
+            list.push({ id: 'wallpaper:ocean', title: 'Ocean wallpaper', detail: state.wallpaper === 'ocean' ? 'Selected' : 'Deep blue' });
+            list.push({ id: 'wallpaper:forest', title: 'Forest wallpaper', detail: state.wallpaper === 'forest' ? 'Selected' : 'Deep green' });
+            list.push({ id: 'placeholder', title: 'Room preferences', detail: 'Coming in a later release', disabled: true });
+            list.push({ id: 'placeholder', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true });
+        } else if (page === 'dirigera') {
+            list.push({ id: 'scan', title: 'Find DIRIGERA hub', detail: 'Search the network with mDNS' });
+            hubs.forEach(function (hub) {
+                list.push({ id: 'pick', hub: hub, title: 'Use ' + hub.address, detail: hub.name + ' · ' + hub.service });
+            });
+            list.push({ id: 'address', title: 'Hub IPv4 address', detail: state.address || 'Enter manually' });
+            list.push({ id: 'status', title: 'Check hub and certificate', detail: state.fingerprint ? 'Trusted certificate is enforced' : 'Shows the certificate fingerprint' });
+            list.push({ id: 'trust', title: 'Trust shown certificate', detail: proposed ? grouped(proposed.fingerprint) : 'Check the hub first', disabled: !proposed });
+            list.push({ id: 'pairBegin', title: 'Start pairing', detail: 'Then press the action button on the hub', disabled: !state.fingerprint });
+            list.push({ id: 'pairComplete', title: 'Complete pairing', detail: pairStarted ? 'Within 60 seconds of starting' : 'Start pairing first', disabled: !pairStarted });
+            list.push({ id: 'inventory', title: 'Refresh rooms, devices and scenes', detail: state.token ? 'Read from the hub' : 'Pair first', disabled: !state.token });
+            if (inventory) {
+                addInventoryRows(list, 'Rooms', inventory.rooms);
+                addInventoryRows(list, 'Devices', inventory.devices);
+                addInventoryRows(list, 'Scenes', inventory.scenes);
+            }
+            list.push({ id: 'forget', title: Date.now() < forgetArmedUntil ? 'Press OK again to forget pairing' : 'Forget pairing',
+                detail: 'Clears the certificate and token', disabled: !state.fingerprint && !state.token });
+            list.push({ id: 'diagnostics', title: 'Diagnostics', detail: 'Service information and test log' });
+        } else if (page === 'diagnostics') {
+            list.push({ id: 'service', title: 'Check background service', detail: 'Node, OpenSSL and network interfaces' });
+            list.push({ id: 'direct', title: 'Browser-only HTTPS test', detail: 'Expected to fail on the TV because of the hub certificate or CORS' });
+            list.push({ id: 'return', title: 'Return to Dirigera', detail: 'Back also returns' });
+        }
         return list;
     }
 
-    function render() {
-        if (editing) { renderDetails(); return; } // do not destroy the input while the keyboard is open
-        rows = buildRows();
-        if (focus >= rows.length) focus = rows.length - 1;
-        var container = document.getElementById('rows');
-        var keepInput = document.getElementById('address-input');
-        var typed = keepInput ? keepInput.value : state.address;
-        container.innerHTML = '';
-        rows.forEach(function (row, index) {
-            var item = document.createElement('li');
-            if (index === focus) item.className = 'focused';
-            if (row.enabled === false) item.className += ' disabled';
-            var title = document.createElement('div');
-            title.className = 'title';
-            title.textContent = row.title;
-            item.appendChild(title);
-            if (row.input) {
-                var input = document.createElement('input');
-                input.id = 'address-input';
-                input.type = 'text';
-                input.value = typed;
-                input.placeholder = '192.168.1.20';
-                input.addEventListener('keydown', onInputKey);
-                input.addEventListener('blur', function () { editing = false; });
-                item.appendChild(input);
-            }
-            if (row.detail) {
-                var detail = document.createElement('div');
-                detail.className = 'detail';
-                detail.textContent = row.detail;
-                item.appendChild(detail);
-            }
-            container.appendChild(item);
-            if (index === focus && item.scrollIntoView) item.scrollIntoView(false);
+    function addInventoryRows(list, heading, names) {
+        list.push({ id: 'heading', title: heading + ' (' + names.length + ')', disabled: true });
+        if (!names.length) list.push({ id: 'inventoryItem', title: 'None found', disabled: true });
+        names.forEach(function (name) { list.push({ id: 'inventoryItem', title: name, detail: heading.slice(0, -1), disabled: true }); });
+    }
+
+    function heading(title, subtitle) {
+        var target = document.getElementById('page-heading');
+        target.innerHTML = '';
+        if (title) target.appendChild(el('h1', '', title));
+        if (subtitle) target.appendChild(el('p', '', subtitle));
+    }
+
+    function render(force) {
+        if (editing && !force) return;
+        document.body.className = 'wallpaper-' + state.wallpaper;
+        document.getElementById('mode').textContent = PREVIEW ? 'SAMPLE DATA · BROWSER PREVIEW' : (state.token ? 'PAIRED' : 'NOT PAIRED');
+        var tabs = document.getElementById('tabs');
+        tabs.innerHTML = '';
+        TABS.forEach(function (name, index) {
+            var tab = el('button', 'tab' + (tabIndex === index ? ' selected' : '') +
+                (region === 'tabs' && tabIndex === index ? ' focused' : ''), name.charAt(0).toUpperCase() + name.slice(1));
+            tab.type = 'button';
+            tab.addEventListener('click', function () { selectTab(index); });
+            tabs.appendChild(tab);
         });
-        renderDetails();
+        var content = document.getElementById('content');
+        content.innerHTML = '';
+        if (page === 'home') {
+            heading('', '');
+            content.appendChild(el('div', 'home-blank'));
+        } else {
+            if (page === 'settings') heading('Home settings', 'Preferences for the future home screen');
+            else if (page === 'dirigera') heading('DIRIGERA hub', 'Connect, pair, and browse hub inventory');
+            else heading('Diagnostics', 'Connectivity details and test results');
+            rows = buildRows();
+            if (rowIndex >= rows.length) rowIndex = rows.length - 1;
+            var layout = el('div', 'layout');
+            var list = el('div', 'rows');
+            rows.forEach(function (row, index) {
+                var item = el('div', 'row' + (region === 'content' && rowIndex === index ? ' focused' : '') +
+                    (row.disabled ? ' disabled' : ''));
+                item.setAttribute('role', 'button');
+                item.appendChild(el('span', 'title', row.title));
+                if (row.detail) item.appendChild(el('span', 'detail', row.detail));
+                if (editing === row.id && (row.id === 'location' || row.id === 'address')) {
+                    var input = el('input');
+                    input.id = 'entry';
+                    input.type = 'text';
+                    input.value = row.id === 'location' ? state.location : state.address;
+                    input.maxLength = row.id === 'location' ? 80 : 15;
+                    input.placeholder = row.id === 'location' ? 'City, country (optional)' : '192.0.2.10';
+                    input.addEventListener('keydown', onInputKey);
+                    input.addEventListener('blur', function () { if (editing) finishEdit(false); });
+                    item.appendChild(input);
+                }
+                item.addEventListener('click', function (event) {
+                    if (event.target.tagName === 'INPUT') return;
+                    region = 'content';
+                    rowIndex = index;
+                    if (!row.disabled) activate(row);
+                    else render();
+                });
+                list.appendChild(item);
+            });
+            layout.appendChild(list);
+            layout.appendChild(renderPanel());
+            content.appendChild(layout);
+            if (editing) document.getElementById('entry').focus();
+            else if (region === 'content') scrollFocused();
+        }
+        document.getElementById('hint').textContent = editing ? 'OK: save · Back: cancel' :
+            page === 'diagnostics' ? 'Up/Down: move · OK: select · Back: Dirigera' :
+            'Left/Right: menu · Down: choices · OK: select · Back: menu / exit';
+        if (region === 'tabs' && tabs.children[tabIndex] && tabs.children[tabIndex].scrollIntoView)
+            tabs.children[tabIndex].scrollIntoView(true);
+        renderLog();
     }
 
-    function renderDetails() {
-        var lines = [];
-        lines.push('Hub address:   ' + (state.address || 'not set'));
-        lines.push('Pinned cert:   ' + groupFingerprint(state.fingerprint));
-        lines.push('Token saved:   ' + (state.token ? 'yes' : 'no'));
-        if (proposed) lines.push('\nSeen cert (' + proposed.address + '):\n' + groupFingerprint(proposed.fingerprint));
-        if (serviceInfo) {
-            lines.push('\nService: Node ' + serviceInfo.node + ', OpenSSL ' + serviceInfo.openssl + ', V8 ' + serviceInfo.v8);
-            lines.push('TV IPv4: ' + (serviceInfo.interfaces.join(', ') || 'none'));
+    function renderPanel() {
+        var panel = el('section', 'panel');
+        if (page === 'settings') {
+            panel.appendChild(el('h2', '', 'Home preview'));
+            panel.appendChild(el('p', '', 'Wallpaper: ' + state.wallpaper.charAt(0).toUpperCase() + state.wallpaper.slice(1)));
+            panel.appendChild(el('p', 'muted', 'Location: ' + (state.location || 'Not set')));
+            panel.appendChild(el('p', 'muted', 'Weather and widgets will be added later.'));
+        } else if (page === 'dirigera') {
+            panel.appendChild(el('h2', '', 'Connection'));
+            panel.appendChild(el('p', 'status', state.token ? 'Paired' : state.fingerprint ? 'Certificate trusted · pair next' : 'Not paired'));
+            panel.appendChild(el('p', '', 'Hub: ' + (state.address || 'Not selected')));
+            panel.appendChild(el('p', 'fingerprint', 'SHA-256: ' + grouped(state.fingerprint)));
+            if (proposed) panel.appendChild(el('p', 'fingerprint', 'Seen certificate: ' + grouped(proposed.fingerprint)));
+            if (inventory) {
+                panel.appendChild(el('h2', '', 'Inventory'));
+                panel.appendChild(el('p', '', inventory.rooms.length + ' rooms · ' + inventory.devices.length +
+                    ' devices · ' + inventory.scenes.length + ' scenes'));
+                panel.appendChild(el('p', 'muted', 'Scroll through the lists on the left.'));
+            }
+        } else {
+            panel.appendChild(el('h2', '', 'Service'));
+            panel.appendChild(el('p', '', serviceInfo ? 'Node ' + serviceInfo.node + ' · OpenSSL ' + serviceInfo.openssl : 'Not contacted yet'));
+            panel.appendChild(el('p', 'muted', serviceInfo ? 'TV IPv4: ' + (serviceInfo.interfaces.join(', ') || 'none') : 'Run service check to view details.'));
+            panel.appendChild(el('h2', '', 'Log'));
+            var log = el('ol', 'log');
+            log.id = 'log';
+            panel.appendChild(log);
         }
-        if (inventory) {
-            lines.push('\nRooms (' + inventory.rooms.length + '): ' + inventory.rooms.join(', '));
-            lines.push('Devices (' + inventory.devices.length + '): ' + inventory.devices.slice(0, 12).join(', ') +
-                (inventory.devices.length > 12 ? ', …' : ''));
-            lines.push('Scenes (' + inventory.scenes.length + '): ' + inventory.scenes.join(', '));
-        }
-        document.getElementById('details').textContent = lines.join('\n');
-        document.getElementById('summary').textContent = busy ? 'Working…' : (state.token ? 'Paired' : state.fingerprint ? 'Certificate pinned' : 'Not paired');
+        return panel;
     }
 
-    // ---------- service messaging ----------
+    function scrollFocused() {
+        var focused = document.querySelector('.row.focused');
+        if (focused && focused.scrollIntoView) focused.scrollIntoView(false);
+    }
 
     function packageId() {
-        try { return tizen.application.getCurrentApplication().appInfo.packageId; } catch (error) { return 'DrgTzJS001'; }
+        try { return tizen.application.getCurrentApplication().appInfo.packageId; }
+        catch (error) { return 'DrgTzJS001'; }
     }
-
-    function serviceId() { return packageId() + '.' + SERVICE_APP_NAME; }
-
+    function serviceId() { return packageId() + '.HubService'; }
+    function remotePort() {
+        try { return tizen.messageport.requestRemoteMessagePort(serviceId(), SERVICE_PORT); }
+        catch (error) { return null; }
+    }
     function openUiPort() {
         if (uiPort) return true;
         try {
@@ -176,294 +272,243 @@
                 }
             });
             return true;
-        } catch (error) {
-            log('Message port unavailable: ' + error.name + ': ' + error.message, 'error');
-            return false;
-        }
+        } catch (error) { notice('Message port unavailable: ' + error.message, 'error'); return false; }
     }
-
-    function remotePort() {
-        try { return tizen.messageport.requestRemoteMessagePort(serviceId(), SERVICE_PORT); } catch (error) { return null; }
-    }
-
     function launchService(callback) {
         var started = Date.now();
-        log('Launching service ' + serviceId() + '…');
         try {
             tizen.application.launchAppControl(
-                new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'),
-                serviceId(),
+                new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'), serviceId(),
                 function () { waitForPort(); },
-                function (error) {
-                    callback({ code: error.name, message: 'Service could not start: ' + error.message +
-                        '. This TV or signing certificate may not allow web service apps.' });
-                });
-        } catch (error) {
-            callback({ code: error.name, message: 'launchAppControl failed: ' + error.message });
-        }
+                function (error) { callback({ code: error.name, message: 'Service could not start: ' + error.message }); });
+        } catch (error) { callback({ code: error.name, message: 'Service launch failed: ' + error.message }); }
         function waitForPort() {
             var port = remotePort();
-            if (port) { log('Service is listening after ' + (Date.now() - started) + ' ms', 'ok'); return callback(null, port); }
-            if (Date.now() - started > 8000) return callback({ code: 'NO_PORT', message: 'Service started but its message port never appeared.' });
+            if (port) return callback(null, port);
+            if (Date.now() - started > 8000) return callback({ code: 'NO_PORT', message: 'Service port did not appear.' });
             setTimeout(waitForPort, 250);
         }
     }
-
+    function sampleCall(cmd, args, callback) {
+        setTimeout(function () {
+            if (cmd === 'info') return callback(null, { node: 'sample', openssl: 'sample', interfaces: ['sample network'], features: {} });
+            if (cmd === 'scan') return callback(null, { hubs: [{ address: SAMPLE_ADDRESS, port: 8443, name: 'Sample DIRIGERA', service: '_ihsp._tcp' }], notes: ['Sample result; no network request made.'] });
+            if (cmd === 'status') return callback(null, { fingerprint: SAMPLE_PIN, apiVersion: 'sample', model: 'DIRIGERA preview' });
+            if (cmd === 'pairBegin') return callback(null, { expiresInSeconds: 60 });
+            if (cmd === 'pairComplete') return callback(null, { token: 'sample-token' });
+            if (cmd === 'inventory') return callback(null, SAMPLE_INVENTORY);
+            callback(null, {});
+        }, 150);
+    }
     function call(cmd, args, timeoutMs, callback) {
-        if (typeof tizen === 'undefined') return callback({ code: 'NO_TIZEN', message: 'Tizen APIs are not available (not running on a TV?).' });
+        if (PREVIEW) return sampleCall(cmd, args, callback);
         if (!openUiPort()) return callback({ code: 'NO_PORT', message: 'UI message port could not be opened.' });
         var port = remotePort();
         if (port) return send(port);
-        launchService(function (error, launched) {
-            if (error) return callback(error);
-            send(launched);
-        });
-
+        launchService(function (error, launched) { if (error) callback(error); else send(launched); });
         function send(target) {
             var id = nextRequestId++;
             waiting[id] = {
                 callback: callback,
                 timer: setTimeout(function () {
                     delete waiting[id];
-                    callback({ code: 'TIMEOUT', message: 'Service did not answer "' + cmd + '" within ' + timeoutMs / 1000 + ' s.' });
+                    callback({ code: 'TIMEOUT', message: 'Service did not answer ' + cmd + ' within ' + timeoutMs / 1000 + ' seconds.' });
                 }, timeoutMs)
             };
-            try {
-                target.sendMessage([{ key: 'request', value: JSON.stringify({ id: id, cmd: cmd, args: args || {} }) }], uiPort);
-            } catch (error) {
+            try { target.sendMessage([{ key: 'request', value: JSON.stringify({ id: id, cmd: cmd, args: args || {} }) }], uiPort); }
+            catch (error) {
                 clearTimeout(waiting[id].timer);
                 delete waiting[id];
-                callback({ code: error.name, message: 'Sending to service failed: ' + error.message });
+                callback({ code: error.name, message: 'Service send failed: ' + error.message });
             }
         }
     }
-
-    // ---------- actions ----------
 
     function run(label, cmd, args, timeoutMs, onSuccess) {
         busy = true;
-        renderDetails();
-        log(label + '…');
+        notice(label + '…');
         call(cmd, args, timeoutMs, function (error, result) {
             busy = false;
             if (error) {
-                log(label + ' failed [' + error.code + ']: ' + error.message, 'error');
-                if (error.code === 'CERT_CHANGED' && error.fingerprint) {
+                notice(label + ' failed [' + error.code + ']: ' + error.message, 'error');
+                if (error.code === 'CERT_CHANGED' && error.fingerprint)
                     proposed = { address: args.address, fingerprint: error.fingerprint };
-                    log('New certificate: ' + groupFingerprint(error.fingerprint), 'error');
-                }
-                if (error.code === 'UNAUTHORIZED') { state.token = null; saveState(); }
-            } else {
-                onSuccess(result);
-            }
+                if (error.code === 'UNAUTHORIZED') { state.token = null; inventory = null; saveState(); }
+            } else onSuccess(result);
             render();
         });
     }
-
-    function currentAddress() {
-        var input = document.getElementById('address-input');
-        var value = (input ? input.value : state.address || '').replace(/\s+/g, '');
-        return value;
-    }
-
-    function requireAddress() {
-        var address = currentAddress();
-        if (!validAddress(address)) { log('Enter a valid IPv4 address first.', 'error'); return null; }
-        if (address !== state.address) {
-            state.address = address;
-            state.fingerprint = null;
-            state.token = null;
-            proposed = null;
-            pairStarted = 0;
-            inventory = null;
-            saveState();
-            log('Hub address set to ' + address + ' (previous pin cleared)');
-        }
-        return address;
-    }
-
     function hubArgs(extra) {
         var args = { address: state.address, fingerprint: state.fingerprint };
-        if (extra) for (var key in extra) if (extra.hasOwnProperty(key)) args[key] = extra[key];
+        if (extra) for (var key in extra) if (Object.prototype.hasOwnProperty.call(extra, key)) args[key] = extra[key];
         return args;
+    }
+    function requireAddress() {
+        if (Model.validAddress(state.address)) return true;
+        notice('Enter a valid hub IPv4 address first.', 'error');
+        return false;
+    }
+    function setAddress(address) {
+        if (address === state.address) return;
+        state.address = address;
+        state.fingerprint = null;
+        state.token = null;
+        proposed = null;
+        pairStarted = 0;
+        inventory = null;
+        saveState();
+        notice('Hub address updated; previous pairing cleared.');
+    }
+    function activate(row) {
+        if (row.disabled) return;
+        if (busy) { notice('Please wait for the current operation.'); return; }
+        if (row.id === 'location' || row.id === 'address') return startEdit(row.id);
+        if (row.id.indexOf('wallpaper:') === 0) {
+            state.wallpaper = row.id.split(':')[1]; saveState(); notice('Wallpaper saved.'); return render();
+        }
+        if (row.id === 'pick') {
+            setAddress(row.hub.address);
+            if (row.hub.port !== 8443) notice('Hub advertises port ' + row.hub.port + '; this app uses 8443.');
+            return render();
+        }
+        if (row.id === 'scan') return run('Hub discovery', 'scan', { timeoutMs: 4000 }, 15000, function (result) {
+            hubs = result.hubs;
+            notice('Found ' + hubs.length + ' hub(s).' + (hubs.length ? '' : ' Enter the IP manually.'), hubs.length ? 'ok' : 'error');
+            result.notes.forEach(function (note) { notice('Scan: ' + note); });
+        });
+        if (row.id === 'status') {
+            if (!requireAddress()) return;
+            return run('Hub status', 'status', hubArgs(), 15000, function (status) {
+                notice('Hub API ' + status.apiVersion + (status.model ? ' · ' + status.model : ''), 'ok');
+                if (!state.fingerprint) {
+                    proposed = { address: state.address, fingerprint: status.fingerprint };
+                    notice('Compare the shown SHA-256 fingerprint with a trusted reading before accepting it.');
+                }
+            });
+        }
+        if (row.id === 'trust') {
+            if (!proposed || proposed.address !== state.address) return notice('Check this hub again before trusting its certificate.', 'error');
+            state.fingerprint = proposed.fingerprint;
+            state.token = null;
+            proposed = null;
+            saveState();
+            notice('Certificate trusted.', 'ok');
+            return render();
+        }
+        if (row.id === 'pairBegin') return run('Pairing start', 'pairBegin', hubArgs(), 15000, function (result) {
+            pairStarted = Date.now();
+            notice('Press the hub action button; complete pairing within ' + result.expiresInSeconds + ' seconds.', 'ok');
+            setTimeout(function () { if (pairStarted && Date.now() - pairStarted >= 60000) { pairStarted = 0; render(); } }, 60500);
+        });
+        if (row.id === 'pairComplete') return run('Pairing complete', 'pairComplete', hubArgs(), 15000, function (result) {
+            state.token = result.token;
+            pairStarted = 0;
+            saveState();
+            notice('Paired. Token saved on this TV.', 'ok');
+        });
+        if (row.id === 'inventory') return run('Inventory', 'inventory', hubArgs({ token: state.token }), 30000, function (result) {
+            inventory = result;
+            notice('Loaded ' + result.rooms.length + ' rooms, ' + result.devices.length + ' devices and ' + result.scenes.length + ' scenes.', 'ok');
+        });
+        if (row.id === 'forget') {
+            if (Date.now() >= forgetArmedUntil) {
+                forgetArmedUntil = Date.now() + 5000;
+                setTimeout(render, 5100);
+                return render();
+            }
+            forgetArmedUntil = 0;
+            state.fingerprint = null; state.token = null;
+            proposed = null; pairStarted = 0; inventory = null;
+            saveState(); notice('Pairing forgotten.', 'ok'); return render();
+        }
+        if (row.id === 'diagnostics') { page = 'diagnostics'; rowIndex = 0; region = 'content'; return render(); }
+        if (row.id === 'return') { page = 'dirigera'; rowIndex = 0; region = 'content'; return render(); }
+        if (row.id === 'service') return run('Service info', 'info', null, 12000, function (info) {
+            serviceInfo = info; notice('Service: Node ' + info.node + ', OpenSSL ' + info.openssl, 'ok');
+        });
+        if (row.id === 'direct') return directTest();
     }
 
     function directTest() {
-        var address = requireAddress();
-        if (!address) return;
-        log('Browser XHR GET https://' + address + ':8443/v1/hub/status …');
+        if (PREVIEW) return notice('Browser preview uses sample data; no hub request was sent.');
+        if (!requireAddress()) return;
         var xhr = new XMLHttpRequest();
-        var startedAt = Date.now();
-        xhr.open('GET', 'https://' + address + ':8443/v1/hub/status');
+        xhr.open('GET', 'https://' + state.address + ':8443/v1/hub/status');
         xhr.timeout = 8000;
-        xhr.onload = function () {
-            log('Browser XHR got HTTP ' + xhr.status + ' in ' + (Date.now() - startedAt) + ' ms (certificate was accepted!)', 'ok');
-        };
-        xhr.onerror = function () {
-            log('Browser XHR failed after ' + (Date.now() - startedAt) + ' ms (as expected: self-signed certificate or CORS).', 'error');
-        };
-        xhr.ontimeout = function () { log('Browser XHR timed out.', 'error'); };
+        xhr.onload = function () { notice('Browser HTTPS returned HTTP ' + xhr.status + '.', 'ok'); };
+        xhr.onerror = function () { notice('Browser HTTPS failed as expected: certificate or CORS.', 'error'); };
+        xhr.ontimeout = function () { notice('Browser HTTPS timed out.', 'error'); };
         xhr.send();
     }
-
-    function activate(row) {
-        if (row.enabled === false) return;
-        if (busy && row.id !== 'exit') { log('Busy, please wait.'); return; }
-        switch (row.id) {
-            case 'service':
-                return run('Service info', 'info', null, 12000, function (info) {
-                    serviceInfo = info;
-                    log('Service: Node ' + info.node + ', OpenSSL ' + info.openssl + ', ' + info.platform +
-                        ', Buffer.from ' + (info.features.bufferFrom ? 'yes' : 'no'), 'ok');
-                });
-            case 'scan':
-                return run('mDNS scan', 'scan', { timeoutMs: 4000 }, 15000, function (result) {
-                    hubs = result.hubs;
-                    result.notes.forEach(function (note) { log('  scan: ' + note); });
-                    log('Scan found ' + hubs.length + ' hub(s)' + (hubs.length ? '' : '; enter the IP manually.'), hubs.length ? 'ok' : 'error');
-                });
-            case 'pick':
-                document.getElementById('address-input').value = row.hub.address;
-                if (row.hub.port !== 8443) log('Note: service advertises port ' + row.hub.port + '; the app uses 8443.');
-                requireAddress();
-                return render();
-            case 'address':
-                var input = document.getElementById('address-input');
-                editing = true;
-                input.focus();
-                return;
-            case 'direct':
-                return directTest();
-            case 'status':
-                if (!requireAddress()) return;
-                return run('Hub status', 'status', hubArgs(), 15000, function (status) {
-                    log('Hub OK: API ' + status.apiVersion + (status.model ? ', ' + status.model : '') +
-                        (status.firmware ? ', firmware ' + status.firmware : ''), 'ok');
-                    log('Certificate SHA-256: ' + groupFingerprint(status.fingerprint), 'ok');
-                    if (!state.fingerprint) {
-                        proposed = { address: state.address, fingerprint: status.fingerprint };
-                        log('Compare it with a trusted reading, then choose "Trust shown fingerprint".');
-                    }
-                });
-            case 'trust':
-                if (proposed.address !== state.address) { log('Fingerprint was seen for another address; check status again.', 'error'); proposed = null; return render(); }
-                state.fingerprint = proposed.fingerprint;
-                state.token = null;
-                proposed = null;
+    function startEdit(field) { editing = field; render(true); }
+    function finishEdit(commit) {
+        var field = editing;
+        if (!field) return;
+        var input = document.getElementById('entry');
+        var value = input ? input.value.replace(/^\s+|\s+$/g, '') : '';
+        editing = null;
+        if (input) input.blur();
+        if (commit) {
+            if (field === 'address') {
+                if (!Model.validAddress(value)) notice('Enter a valid IPv4 address.', 'error');
+                else setAddress(value);
+            } else {
+                state.location = value.slice(0, 80);
                 saveState();
-                log('Certificate pinned.', 'ok');
-                return render();
-            case 'pairBegin':
-                return run('Pairing start', 'pairBegin', hubArgs(), 15000, function (result) {
-                    pairStarted = Date.now();
-                    log('Press the action button on the hub now, then choose "Pair: complete" within ' +
-                        result.expiresInSeconds + ' s.', 'ok');
-                    setTimeout(function () {
-                        if (pairStarted && Date.now() - pairStarted >= 60000) { pairStarted = 0; render(); }
-                    }, 60500);
-                });
-            case 'pairComplete':
-                return run('Pairing complete', 'pairComplete', hubArgs(), 15000, function (result) {
-                    state.token = result.token;
-                    pairStarted = 0;
-                    saveState();
-                    log('Paired. Token saved (' + result.token.length + ' chars).', 'ok');
-                });
-            case 'inventory':
-                return run('Inventory', 'inventory', hubArgs({ token: state.token }), 30000, function (result) {
-                    inventory = result;
-                    log('Inventory: ' + result.rooms.length + ' rooms, ' + result.devices.length + ' devices, ' +
-                        result.scenes.length + ' scenes', 'ok');
-                });
-            case 'forget':
-                if (Date.now() >= forgetArmedUntil) {
-                    forgetArmedUntil = Date.now() + 5000;
-                    setTimeout(render, 5100);
-                    return render();
-                }
-                forgetArmedUntil = 0;
-                state.fingerprint = null;
-                state.token = null;
-                proposed = null;
-                inventory = null;
-                pairStarted = 0;
-                saveState();
-                log('Certificate pin and token cleared.', 'ok');
-                return render();
-            case 'exit':
-                return exitApp();
+                notice(state.location ? 'Location saved.' : 'Location cleared.', 'ok');
+            }
         }
+        render();
     }
-
-    function exitApp() {
-        var done = false;
-        function quit() {
-            if (done) return;
-            done = true;
-            try { tizen.application.getCurrentApplication().exit(); } catch (error) { window.close(); }
-        }
-        if (typeof tizen !== 'undefined' && remotePort()) {
-            call('quit', null, 1000, quit);
-            setTimeout(quit, 1200);
-        } else {
-            quit();
-        }
-    }
-
-    // ---------- keys ----------
-
     function onInputKey(event) {
-        var code = event.keyCode;
-        if (code === KEY.ENTER || code === KEY.IME_DONE) {
-            event.preventDefault();
-            event.stopPropagation();
-            event.target.blur();
-            editing = false;
-            var value = currentAddress();
-            if (value && !validAddress(value)) log('"' + value + '" is not a valid IPv4 address.', 'error');
-            else if (value) requireAddress();
-            render();
-        } else if (code === KEY.IME_CANCEL || code === KEY.BACK || code === KEY.ESC) {
-            event.preventDefault();
-            event.stopPropagation();
-            event.target.value = state.address;
-            event.target.blur();
-            editing = false;
-            render();
+        if (event.keyCode === KEY.ENTER || event.keyCode === KEY.IME_DONE) {
+            event.preventDefault(); event.stopPropagation(); finishEdit(true);
+        } else if (event.keyCode === KEY.BACK || event.keyCode === KEY.ESC || event.keyCode === KEY.IME_CANCEL) {
+            event.preventDefault(); event.stopPropagation(); finishEdit(false);
         }
+    }
+    function exitApp() {
+        if (PREVIEW) return notice('Browser preview stays open; use the browser tab to close it.');
+        var done = false;
+        function quit() { if (done) return; done = true; tizen.application.getCurrentApplication().exit(); }
+        if (remotePort()) { call('quit', null, 1000, quit); setTimeout(quit, 1200); }
+        else quit();
     }
 
     document.addEventListener('keydown', function (event) {
-        if (editing) return; // the input handles its own keys
-        switch (event.keyCode) {
-            case KEY.UP:
-                focus = (focus + rows.length - 1) % rows.length;
-                render();
-                break;
-            case KEY.DOWN:
-                focus = (focus + 1) % rows.length;
-                render();
-                break;
-            case KEY.ENTER:
-                activate(rows[focus]);
-                break;
-            case KEY.BACK:
-            case KEY.ESC:
-                exitApp();
-                break;
-            default:
-                return;
-        }
+        if (editing) return;
+        var code = event.keyCode;
+        if (code === KEY.BACK || code === KEY.ESC) {
+            var target = Model.backTarget(page, region);
+            if (target === 'dirigera') { page = 'dirigera'; region = 'content'; rowIndex = 0; render(); }
+            else if (target === 'tabs') { region = 'tabs'; render(); }
+            else exitApp();
+        } else if (region === 'tabs') {
+            if (code === KEY.LEFT) selectTab(Model.move(tabIndex, -1, TABS.length));
+            else if (code === KEY.RIGHT) selectTab(Model.move(tabIndex, 1, TABS.length));
+            else if (code === KEY.DOWN && page !== 'home') { region = 'content'; rowIndex = 0; render(); }
+            else if (code !== KEY.ENTER && code !== KEY.UP) return;
+        } else if (code === KEY.UP) {
+            if (rowIndex > 0) rowIndex--;
+            else region = 'tabs';
+            render();
+        } else if (code === KEY.DOWN) {
+            if (rowIndex < rows.length - 1) rowIndex++;
+            render();
+        } else if (code === KEY.LEFT) {
+            region = 'tabs'; render();
+        } else if (code === KEY.ENTER) activate(rows[rowIndex]);
+        else return;
         event.preventDefault();
     });
 
     window.addEventListener('load', function () {
         render();
-        log('UI started. ' + navigator.userAgent.replace(/^.*?(Chrome\/[\d.]+).*$/, '$1'));
-        if (typeof tizen === 'undefined') {
-            log('Tizen APIs missing: the service tests only work on the TV.', 'error');
-            return;
-        }
-        activate(rows[0]); // contact the service right away to show its Node version
+        notice(PREVIEW ? 'Browser preview: sample data only.' : 'App started.');
+        if (!PREVIEW) call('info', null, 12000, function (error, info) {
+            if (error) notice('Service check failed: ' + error.message, 'error');
+            else { serviceInfo = info; notice('Hub service available.', 'ok'); }
+            render();
+        });
     });
 }());

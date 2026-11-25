@@ -1,51 +1,40 @@
-# DirigeraJS
+# DirigeraTizenJS
 
-A JavaScript Tizen 5 TV app that tests whether a web app can reach an IKEA DIRIGERA hub. It is the JavaScript counterpart of the native C# `DirigeraTizen` app.
+A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is HTML, CSS, and ES5 JavaScript. A bundled Node web service performs local hub HTTPS with certificate pinning and mDNS discovery; the UI and service communicate through Tizen message ports. The service, discovery, status, pairing, and inventory flows have been tested successfully on the TV. The browser-only HTTPS diagnostic fails as expected because the browser cannot accept the hub's local certificate or cross-origin response.
 
-The package has two parts:
+## Screens
 
-- **UI web app** (`index.html`, `js/app.js`): remote-driven screen in the TV browser engine.
-- **Web service** (`service/*.js`): runs on the TV's built-in Node. It handles the networking that a browser page cannot do:
-  - HTTPS to the hub's self-signed certificate on port 8443, pinned by SHA-256 fingerprint. The pin is checked before any request bytes or the token are sent.
-  - mDNS discovery of `_ihsp._tcp` / `_dirigera._tcp`.
+- **Home:** a blank canvas with the selected dark wallpaper, ready for later widgets.
+- **Settings:** an optional location label for a future weather widget, three built-in wallpapers, and room/accessory placeholders.
+- **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, action-button pairing, and read-only room/device/scene inventory.
+- **Diagnostics:** service version and interfaces, a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
 
-The UI and service talk over `tizen.messageport`. All shipped code is ES5 and uses only APIs from old Node releases (v4+): `tls`, `crypto`, `dgram`, `querystring`.
+Use Left/Right on the top menu, Down to enter a screen, Up/Down to move through choices, and OK to select. Back cancels text entry, returns from Diagnostics or a screen to the menu, then exits the TV app. A mouse also works in the desktop preview.
 
-## What it tests on the TV
+## Desktop browser preview
 
-Each step writes its result to the on-screen log:
+Open `index.html` in a desktop browser. Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVIEW** and uses reserved sample hub data. It sends no hub network requests. Location and wallpaper choices are saved under a separate preview settings key; the sample token and hub identity are never saved. This supports local layout and navigation work, while hub behavior still requires the TV.
 
-1. **Background service: start / info.** Launches the service and shows its Node, OpenSSL and V8 versions and the TV's IPv4 addresses. If this fails, the TV or signing certificate does not allow web service apps.
-2. **Scan network (mDNS).** Lists hubs found; choose one or type the IP.
-3. **Browser-only HTTPS test.** A plain `XMLHttpRequest` from the page. It is expected to fail, which shows why the service is needed.
-4. **Check hub status.** Shows API version, model, firmware and the certificate fingerprint. Compare the fingerprint with a trusted reading, then choose **Trust shown fingerprint**.
-5. **Pair: start**, press the action button on the hub, then **Pair: complete** within 60 s.
-6. **Read rooms, devices and scenes** with the saved token.
-7. **Forget** (press OK twice) clears the pin and token.
-
-Address, pin and token are kept in the app's `localStorage`. The token is not encrypted.
+The layout fills the viewport and adapts to narrower browser windows. Home remains deliberately empty apart from its wallpaper.
 
 ## Build and install
 
 ```sh
-./build.sh                                  # build/DirigeraJS-unsigned.wgt
-TIZEN_PROFILE=myprofile ./build.sh          # signed, if the Tizen Studio CLI is on PATH
+./build.sh                         # build/DirigeraJS-unsigned.wgt
+TIZEN_PROFILE=myprofile ./build.sh # signed WGT when the Tizen CLI is available
 ```
 
-The package must be signed with a Samsung TV author/distributor certificate that includes your TV's DUID, as with the native app. Then install it with your usual tool, e.g. `tizen install -n build/DirigeraJS.wgt -t <device>`.
+The package ID remains `DrgTzJS001`, so installing an updated signed WGT preserves the app's saved state. Sign the WGT with a Samsung TV certificate for your TV before installing it with your usual tool, including apps2Samsung-cli. The unsigned archive is for inspection only.
 
-Package ID `DrgTzJS001`, app ID `DrgTzJS001.DirigeraJS`, service ID `DrgTzJS001.HubService`.
+The app stores the hub address, SHA-256 certificate pin, bearer token, location label, and wallpaper in its private `localStorage` under `dirigerajs.state`. Existing `0.1.0` saved hub credentials are read by `0.2.0`. The token is **not encrypted**. No personal location or hub address is included in source defaults.
 
-## Local tests
+## Tests
 
 ```sh
+node tests/ui.js
 node tests/smoke.js
 ```
 
-The test starts a fake hub on HTTPS with a fresh self-signed certificate (needs `openssl`). It covers fingerprint reporting, pin mismatch (the server must see no request), PKCE pairing, inventory, 401 handling, chunked responses, mDNS packet parsing, and a check that shipped files avoid ES2015+ syntax. The test file itself is meant for desktop Node, version 4.5 or newer.
+`tests/ui.js` checks saved-state compatibility, navigation rules, input save/cancel, wallpaper persistence, and sample-data separation without opening a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, PKCE pairing, inventory, HTTP parsing, and mDNS packet parsing. It needs `openssl` and permission to listen on `127.0.0.1`.
 
-## Known risks
-
-- **Web service apps** may be restricted on some Samsung firmware or need a partner-level certificate. Step 1 shows this immediately.
-- **mDNS** needs UDP multicast from the service. If the TV blocks it, the scan finds nothing; manual IP still works.
-- Not yet run on a real TV or under the TV's actual Node version.
+After installing a signed WGT, check the three tabs, remote focus, on-screen keyboard save/cancel, wallpaper and location after restart, hub status, pairing, inventory lists, and Diagnostics on the TV. mDNS depends on UDP multicast; manual IP remains available.

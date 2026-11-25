@@ -40,7 +40,7 @@ function check(done, fn) { return function () { try { fn.apply(null, arguments);
 
 // ---------- ES5 guard ----------
 test('shipped JavaScript avoids ES2015+ syntax', function (done) {
-  var files = ['service/hub.js', 'service/mdns.js', 'service/service.js', 'js/app.js'];
+  var files = ['service/hub.js', 'service/mdns.js', 'service/service.js', 'js/model.js', 'js/app.js'];
   var patterns = [/=>/, /`/, /\blet\s/, /\bconst\s/, /^\s*class\s/m, /\basync\s+function/, /\bawait\s/, /\.\.\.[A-Za-z_]/];
   files.forEach(function (file) {
     var text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
