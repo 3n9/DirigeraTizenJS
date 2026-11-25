@@ -1,0 +1,91 @@
+html, body {
+    margin: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #0b0e13;
+    color: #e6e9ee;
+    font-family: "SamsungOne", "Tizen Sans", sans-serif;
+    font-size: 28px;
+}
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 36px 56px 12px;
+}
+h1 { margin: 0; font-size: 52px; color: #f0b45a; font-weight: 600; }
+h1 span { font-size: 28px; color: #8d97a6; font-weight: 400; margin-left: 16px; }
+h2 { font-size: 26px; color: #8d97a6; margin: 24px 0 8px; font-weight: 500; }
+#summary { font-size: 24px; color: #8d97a6; text-align: right; }
+main {
+    display: flex;
+    padding: 0 56px;
+    height: 880px;
+}
+#rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 820px;
+    overflow: hidden;
+}
+#rows li {
+    background: #121821;
+    border: 3px solid transparent;
+    border-radius: 12px;
+    padding: 14px 24px;
+    margin-bottom: 10px;
+}
+#rows li .title { font-size: 30px; }
+#rows li .detail { font-size: 22px; color: #8d97a6; margin-top: 4px; }
+#rows li.focused { border-color: #f0b45a; background: #1c2532; }
+#rows li.disabled .title { color: #5c6573; }
+#rows li input {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 30px;
+    padding: 8px 12px;
+    margin-top: 6px;
+    background: #0b0e13;
+    color: #e6e9ee;
+    border: 2px solid #2c3746;
+    border-radius: 8px;
+}
+#rows li input:focus { border-color: #f0b45a; outline: none; }
+#side {
+    flex: 1;
+    margin-left: 40px;
+    min-width: 0;
+}
+#details {
+    background: #121821;
+    border-radius: 12px;
+    padding: 18px 24px;
+    font-size: 24px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 420px;
+    overflow: hidden;
+}
+#log {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-family: monospace;
+    font-size: 21px;
+    line-height: 1.35;
+    max-height: 360px;
+    overflow: hidden;
+}
+#log li { white-space: pre-wrap; word-break: break-word; }
+#log li.ok { color: #8fd18f; }
+#log li.error { color: #ff8b7a; }
+footer {
+    position: absolute;
+    bottom: 24px;
+    left: 56px;
+    font-size: 22px;
+    color: #5c6573;
+}
