@@ -38,7 +38,7 @@ assert.throws(() => Weather.parseForecast({}), /no current conditions/);
 // ---------- navigation ----------
 let view = Nav.initialView();
 assert.strictEqual(Nav.handleKey(view, K.LEFT, 0).view.page, 'dirigera', 'Left wraps to the last tab');
-assert.strictEqual(Nav.handleKey(view, K.DOWN, 0).view.region, 'tabs', 'Home has no rows to enter');
+assert.strictEqual(Nav.handleKey(view, K.DOWN, 0).view.region, 'weather', 'weather remains reachable without devices');
 assert.strictEqual(Nav.handleKey(view, K.BACK, 0).effect, 'quit');
 assert.strictEqual(Nav.handleKey(view, 49, 0), null, 'unhandled keys keep browser defaults');
 view = Nav.handleKey(Nav.selectTab(view, 1), K.DOWN, 3).view;
@@ -109,13 +109,19 @@ assert.deepStrictEqual(buildTiles({ ...tileState, settings: { token: null } }), 
 const grid = (index, code) => Nav.handleKey({ ...Nav.initialView(), region: 'content', rowIndex: index }, code, 7, TILE_COLUMNS);
 assert.strictEqual(grid(1, K.RIGHT).view.rowIndex, 2);
 assert.strictEqual(grid(2, K.RIGHT).view.rowIndex, 2, 'Right stops at the end of a row');
-assert.strictEqual(grid(3, K.LEFT).view.rowIndex, 3, 'Left stops at the start of a row');
+assert.strictEqual(grid(3, K.LEFT).view.region, 'weather', 'Left from the first device column reaches weather');
 assert.strictEqual(grid(4, K.DOWN).view.rowIndex, 6, 'Down to a shorter last row goes to its last tile');
 assert.strictEqual(grid(6, K.DOWN).view.rowIndex, 6);
 assert.strictEqual(grid(5, K.UP).view.rowIndex, 2);
 assert.strictEqual(grid(1, K.UP).view.region, 'tabs');
 assert.strictEqual(grid(1, K.CHANNEL_UP).effect, 'adjustUp');
 assert.strictEqual(grid(1, K.ENTER).effect, 'activate');
+const weatherView = Nav.handleKey(Nav.initialView(), K.DOWN, 7, TILE_COLUMNS).view;
+assert.strictEqual(Nav.handleKey(weatherView, K.RIGHT, 7, TILE_COLUMNS).view.region, 'content');
+assert.strictEqual(Nav.handleKey(weatherView, K.ENTER, 7, TILE_COLUMNS).view.region, 'forecast');
+const forecastView = { ...weatherView, region: 'forecast' };
+assert.strictEqual(Nav.handleKey(forecastView, K.DOWN, 7, TILE_COLUMNS).effect, 'scrollDown');
+assert.strictEqual(Nav.handleKey(forecastView, K.BACK, 7, TILE_COLUMNS).view.region, 'weather');
 
 // ---------- inventory tree ----------
 const { buildTree } = require('../js/tree.js');
@@ -194,7 +200,12 @@ async function run() {
   press(K.DOWN); // two keys before a redraw: the second must see the first's result
   await press(K.RIGHT);
   await press(K.LEFT);
+  assert($('.weather.focused'), 'Left returns from the first tile to weather');
+  await press(K.RIGHT);
   assert.strictEqual(text('.tile.focused .tile-title'), 'Coffee machine');
+  await press(K.LEFT);
+  assert($('.weather.focused'), 'Left from the device grid focuses the weather card');
+  await press(K.RIGHT);
   assert(/brightness/.test(text('#hint')));
   await press(K.RIGHT);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 40%');
@@ -328,6 +339,29 @@ async function run() {
   assert.strictEqual(document.querySelectorAll('.forecast-day').length, 6);
   assert(!/Today/.test(text('.forecast')), 'the six forecast days start tomorrow');
   assert(/Sample city/.test(text('.weather')));
+  await press(K.DOWN);
+  assert($('.weather.focused'), 'Down from Home menu focuses weather even without paired devices');
+  assert(/14-day forecast/.test(text('.weather-hint')));
+  await press(K.ENTER);
+  assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
+  assert(/Precipitation 0\.2 mm/.test(text('.forecast-expanded-grid')));
+  assert(/Peak chance 25%/.test(text('.forecast-expanded-grid')));
+  const expandedGrid = $('.forecast-expanded-grid');
+  let forecastScroll = 0;
+  Object.defineProperty(expandedGrid, 'clientHeight', { value: 200 });
+  Object.defineProperty(expandedGrid, 'scrollTop', { get: () => forecastScroll, set: value => { forecastScroll = value; } });
+  await press(K.DOWN);
+  assert.strictEqual(forecastScroll, 60, 'Down scrolls the expanded forecast');
+  await press(K.CHANNEL_DOWN);
+  assert.strictEqual(forecastScroll, 230, 'Channel Down pages through the forecast');
+  await press(K.BACK);
+  assert($('.weather.focused'), 'Back returns to the weather card');
+  $('.weather').click();
+  await settle();
+  assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14, 'weather is clickable in preview');
+  $('.forecast-expanded-head button').click();
+  await settle();
+  assert($('.weather.focused'));
 
   window.close();
   console.log('UI tests passed');

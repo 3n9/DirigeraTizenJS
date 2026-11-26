@@ -44,7 +44,7 @@ function focusPanel(view) {
     return { ...view, region: 'panel' };
 }
 
-// Focus regions: 'tabs' (top menu) -> 'content' (choices on the left) -> 'panel' (details on the right).
+// Focus regions: 'tabs', Home 'weather' / 'content' / 'forecast', and list 'content' / 'panel'.
 // Returns null when the key is not handled (the browser keeps its default),
 // otherwise { view, effect } where effect is null, 'activate', 'quit', 'scrollUp', 'scrollDown',
 // 'pageUp', 'pageDown', 'adjustUp' or 'adjustDown'. Channel Up/Down (Page Up/Down in a browser) move a page at a time.
@@ -94,7 +94,7 @@ function handleGridKey(view, code, count, columns, result) {
         const lastRow = Math.floor((count - 1) / columns);
         return Math.floor(index / columns) < lastRow ? move(Math.min(index + columns, count - 1)) : result();
     }
-    if (code === KEY.LEFT) return index % columns > 0 ? move(index - 1) : result();
+    if (code === KEY.LEFT) return index % columns > 0 ? move(index - 1) : result({ ...view, region: 'weather' });
     if (code === KEY.RIGHT) return index % columns < columns - 1 && index + 1 < count ? move(index + 1) : result();
     if (isPageUp(code)) return result(null, 'adjustUp');
     if (isPageDown(code)) return result(null, 'adjustDown');
@@ -108,6 +108,22 @@ function handleKey(view, code, rowCount, columns, panelNodes) {
     if (view.editing) return null; // the text entry handles its own keys
     const result = (next, effect) => ({ view: next || view, effect: effect || null });
     const back = code === KEY.BACK || code === KEY.ESC;
+
+    if (view.page === 'home' && view.region === 'forecast') {
+        if (back || code === KEY.ENTER) return result({ ...view, region: 'weather' });
+        if (code === KEY.UP) return result(null, 'scrollUp');
+        if (code === KEY.DOWN) return result(null, 'scrollDown');
+        if (isPageUp(code)) return result(null, 'pageUp');
+        if (isPageDown(code)) return result(null, 'pageDown');
+        return null;
+    }
+    if (view.page === 'home' && view.region === 'weather') {
+        if (back || code === KEY.UP) return result({ ...view, region: 'tabs' });
+        if (code === KEY.RIGHT && rowCount) return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
+        if (code === KEY.ENTER) return result({ ...view, region: 'forecast' });
+        if (code === KEY.LEFT || code === KEY.DOWN) return result();
+        return null;
+    }
 
     if (view.region === 'panel') {
         if (back) return result({ ...view, region: 'content' });
@@ -128,6 +144,7 @@ function handleKey(view, code, rowCount, columns, panelNodes) {
     if (view.region === 'tabs') {
         if (code === KEY.LEFT) return result(selectTab(view, wrap(view.tabIndex, -1, TABS.length)));
         if (code === KEY.RIGHT) return result(selectTab(view, wrap(view.tabIndex, 1, TABS.length)));
+        if (code === KEY.DOWN && view.page === 'home') return result({ ...view, region: 'weather' });
         if (code === KEY.DOWN && rowCount) {
             return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
         }

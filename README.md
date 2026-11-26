@@ -4,7 +4,7 @@ A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Pre
 
 ## Screens
 
-- **Home:** an always-on dashboard: clock and date, current weather plus the next six days for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes (sensors and remotes are left out). The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
+- **Home:** an always-on dashboard: clock and date, current weather plus the next six days for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes (sensors and remotes are left out). Focus the weather card and press OK for a 14-day forecast with temperatures and precipitation. The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
 - **Settings:** location for the weather (for example "Vilnius, Lithuania"; the part after the comma chooses between places with the same name), three built-in wallpapers, and room/accessory placeholders.
 - **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the inventory in the details panel as a tree: rooms (with device counts and how many are on), devices without a room, and scenes.
 - **Diagnostics:** service version and interfaces, estimated Chromium version, a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
@@ -13,14 +13,14 @@ The bottom line of the screen always shows the keys that work where the focus is
 
 ## Remote control
 
-Focus is in one of four places: the **top menu**, the **choices** on the left (or the **tiles** on Home), the **details panel** on the right, or a **text entry**. Each screen remembers its focused row while the app runs.
+Focus is in the **top menu**, a **weather card** or **device tile** on Home, the **choices** or **details panel** on other screens, or a **text entry**. Each screen remembers its focused row while the app runs.
 
 **Top menu**
 
 | Key | Action |
 |---|---|
 | Left / Right | Previous / next screen (wraps around) |
-| Down | Into the screen: the choices, or the tiles on Home |
+| Down | Into the screen: the choices, or the weather card on Home |
 | Back | Exit the app (in the browser preview the tab stays open) |
 
 **Choices list** (Settings, Dirigera, Diagnostics)
@@ -38,10 +38,22 @@ Focus is in one of four places: the **top menu**, the **choices** on the left (o
 
 | Key | Action |
 |---|---|
-| Arrows | Move between tiles; Up on the top row goes to the top menu |
+| Arrows | Move between tiles; Left from the first column reaches weather; Up on the top row goes to the top menu |
 | OK | Switch the light or outlet on/off, or run the scene |
 | CH▲ / CH▼ | Brightness up / down by 10% (from 1% to 100%). CH▲ on a light that is off turns it on at 10%. |
 | Back | Top menu |
+
+**Weather card and expanded forecast**
+
+| Key | Action |
+|---|---|
+| Down from Home menu | Focus the weather card, even when no devices are paired |
+| OK on weather card | Open the 14-day forecast with daily high/low temperatures, precipitation total, and peak chance |
+| Right on weather card | Focus the device tiles when available |
+| Up / Back on weather card | Return to the top menu |
+| Up / Down in expanded forecast | Scroll the forecast if it exceeds the screen |
+| CH▲ / CH▼ in expanded forecast | Scroll a page |
+| Back / OK in expanded forecast | Return to the weather card |
 
 **Details panel: scrolling text** (Settings, Diagnostics log, Dirigera before the inventory is loaded)
 
@@ -71,7 +83,7 @@ Focus is in one of four places: the **top menu**, the **choices** on the left (o
 
 Leaving the field in any other way also discards the text. **Forget pairing** needs OK twice within 5 seconds.
 
-In the desktop preview, use the arrow keys, Enter for OK, Esc for Back and Page Up/Down for CH▲/CH▼. The mouse also works: click tabs, rows, tiles and rooms, and scroll the panel with the wheel.
+In the desktop preview, use the arrow keys, Enter for OK, Esc for Back and Page Up/Down for CH▲/CH▼. The mouse also works: click tabs, rows, tiles, weather and rooms, and scroll the panel with the wheel.
 
 ## Pairing and device control
 

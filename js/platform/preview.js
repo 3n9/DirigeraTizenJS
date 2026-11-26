@@ -4,6 +4,7 @@
 
 const Protocol = require('../../shared/protocol.js');
 const Model = require('../model.js');
+const Weather = require('../weather.js');
 
 const PREVIEW_KEY = 'dirigerajs.preview.settings';
 const CMD = Protocol.COMMANDS;
@@ -29,7 +30,7 @@ const SAMPLE_INVENTORY = {
 const REPLY_DELAY_MS = 150;
 const CACHE_PREFIX = 'dirigerajs.preview.cache.';
 const SAMPLE_PLACE = { results: [{ name: 'Sample city', country: 'Sample country', country_code: 'XX', latitude: 54.69, longitude: 25.28 }] };
-const sampleDates = Array.from({ length: 7 }, (_, offset) => {
+const sampleDates = Array.from({ length: Weather.FORECAST_DAYS }, (_, offset) => {
     const date = new Date();
     date.setDate(date.getDate() + offset);
     return [date.getFullYear(), ('0' + (date.getMonth() + 1)).slice(-2), ('0' + date.getDate()).slice(-2)].join('-');
@@ -38,9 +39,11 @@ const SAMPLE_FORECAST = {
     current: { temperature_2m: 3.4, apparent_temperature: -0.6, weather_code: 3, is_day: 1, wind_speed_10m: 14.2 },
     daily: {
         time: sampleDates,
-        weather_code: [3, 61, 71, 0, 2, 63, 1],
-        temperature_2m_max: [4.1, 5.0, 1.2, -0.4, 2.5, 3.0, 4.0],
-        temperature_2m_min: [-0.8, 1.3, -2.6, -5.1, -1.0, 0.2, 1.1]
+        weather_code: sampleDates.map((_, index) => [3, 61, 71, 0, 2, 63, 1][index % 7]),
+        temperature_2m_max: sampleDates.map((_, index) => [4.1, 5.0, 1.2, -0.4, 2.5, 3.0, 4.0][index % 7]),
+        temperature_2m_min: sampleDates.map((_, index) => [-0.8, 1.3, -2.6, -5.1, -1.0, 0.2, 1.1][index % 7]),
+        precipitation_sum: sampleDates.map((_, index) => [0.2, 4.5, 1.0, 0, 0.4, 6.1, 0][index % 7]),
+        precipitation_probability_max: sampleDates.map((_, index) => [25, 80, 55, 5, 20, 90, 10][index % 7])
     }
 };
 

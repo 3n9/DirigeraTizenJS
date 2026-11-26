@@ -218,6 +218,7 @@ function create(platform, options) {
             : { location, place: null, forecast: null, fetchedAt: 0, loading: false, error: null };
         if (weather.loading && !force) return;
         if (!force && weather.forecast && weather.forecast.daily.length >= Weather.FORECAST_DAYS &&
+            weather.forecast.daily[0].precipitation !== undefined &&
             Date.now() - weather.fetchedAt < Weather.REFRESH_MS) return;
 
         const generation = ++weatherGeneration;

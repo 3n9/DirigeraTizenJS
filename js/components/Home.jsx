@@ -43,20 +43,23 @@ function dayName(date) {
     return format(new Date(date + 'T12:00:00'), { weekday: 'short' });
 }
 
-function WeatherCard({ weather, location }) {
+function WeatherCard({ weather, location, focused, onClick }) {
+    const className = 'weather' + (focused ? ' focused' : '');
     if (!location) {
-        return <div class="weather muted">Set a location in Settings to show the weather.</div>;
+        return <div class={className + ' muted'} role="button" onClick={onClick}>
+            Set a location in Settings to show the weather.
+        </div>;
     }
     const forecast = weather && weather.forecast;
     if (!forecast) {
         const text = weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading weather for ' + location + '…';
-        return <div class="weather muted">{text}</div>;
+        return <div class={className + ' muted'} role="button" onClick={onClick}>{text}</div>;
     }
     const current = forecast.current;
     const now = Weather.describe(current.code, current.isDay);
     const place = weather.place && weather.place.name ? weather.place.name : location;
     return (
-        <div class="weather">
+        <div class={className} role="button" onClick={onClick}>
             <div class="weather-now">
                 <span class="weather-symbol">{now.symbol}</span>
                 <span class="weather-temp">{Weather.degrees(current.temperature)}</span>
@@ -69,7 +72,7 @@ function WeatherCard({ weather, location }) {
                 </div>
             </div>
             <div class="forecast">
-                {forecast.daily.slice(1, Weather.FORECAST_DAYS).map(day => {
+                {forecast.daily.slice(1, Weather.COMPACT_DAYS).map(day => {
                     const look = Weather.describe(day.code, true);
                     return (
                         <div key={day.date} class="forecast-day">
@@ -80,6 +83,45 @@ function WeatherCard({ weather, location }) {
                     );
                 })}
             </div>
+            <div class="weather-hint">OK for 14-day forecast</div>
+        </div>
+    );
+}
+
+function ForecastDetails({ weather, location, forecastRef, onClose }) {
+    const days = weather && weather.forecast ? weather.forecast.daily.slice(0, Weather.FORECAST_DAYS) : [];
+    const place = weather && weather.place && weather.place.name ? weather.place.name : location;
+    return (
+        <div class="forecast-expanded">
+            <div class="forecast-expanded-head">
+                <div>
+                    <h1>14-day weather forecast</h1>
+                    <p>{place || 'Set a location in Settings to see the forecast.'}</p>
+                </div>
+                <button type="button" onClick={onClose}>Back to Home</button>
+            </div>
+            {days.length ? (
+                <div class="forecast-expanded-grid" ref={forecastRef}>
+                    {days.map(day => {
+                        const condition = Weather.describe(day.code, true);
+                        const amount = day.precipitation === null || day.precipitation === undefined
+                            ? '–' : day.precipitation.toFixed(1) + ' mm';
+                        const chance = day.precipitationProbability === null || day.precipitationProbability === undefined
+                            ? '–' : Math.round(day.precipitationProbability) + '%';
+                        return (
+                            <div class="forecast-expanded-day" key={day.date}>
+                                <div class="forecast-expanded-date">{format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+                                <div class="forecast-expanded-symbol" title={condition.text}>{condition.symbol}</div>
+                                <div class="forecast-expanded-condition">{condition.text}</div>
+                                <div class="forecast-expanded-temp">{Weather.degrees(day.max)} / {Weather.degrees(day.min)}</div>
+                                <div class="forecast-expanded-precip">Precipitation {amount}</div>
+                                <div class="forecast-expanded-chance">Peak chance {chance}</div>
+                            </div>
+                        );
+                    })}
+                </div>
+            ) : <p class="muted">{!location ? 'Set a location in Settings to see the forecast.'
+                : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading forecast…'}</p>}
         </div>
     );
 }
@@ -120,14 +162,17 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
     );
 }
 
-export function Home({ state, tiles, focusedIndex, onClickTile }) {
+export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, onClickWeather, onCloseForecast, onClickTile }) {
     const shiftTime = useNow(SHIFT_EVERY_MS);
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
+    if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}
+        forecastRef={forecastRef} onClose={onCloseForecast} />;
     return (
         <div class="home" style={{ transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' }}>
             <div class="home-info">
                 <Clock />
-                <WeatherCard weather={state.weather} location={state.settings.location} />
+                <WeatherCard weather={state.weather} location={state.settings.location} focused={weatherFocused}
+                    onClick={onClickWeather} />
             </div>
             <Devices state={state} tiles={tiles} focusedIndex={focusedIndex} onClickTile={onClickTile} />
         </div>

@@ -250,10 +250,12 @@ test('subscribers are notified and can unsubscribe', () => {
 const FORECAST = {
   current: { temperature_2m: 3.4, apparent_temperature: -0.6, weather_code: 3, is_day: 1, wind_speed_10m: 14 },
   daily: {
-    time: ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'],
-    weather_code: [3, 61, 71, 0, 2, 63, 1],
-    temperature_2m_max: [4, 5, 1, 0, 2, 3, 4],
-    temperature_2m_min: [-1, 1, -2, -5, -1, 0, 1]
+    time: Array.from({ length: 14 }, (_, index) => new Date(Date.UTC(2026, 10, 26 + index)).toISOString().slice(0, 10)),
+    weather_code: Array(14).fill(3),
+    temperature_2m_max: Array(14).fill(4),
+    temperature_2m_min: Array(14).fill(-1),
+    precipitation_sum: Array(14).fill(2.5),
+    precipitation_probability_max: Array(14).fill(70)
   }
 };
 const PLACES = { results: [
@@ -275,10 +277,12 @@ test('location finds the place, loads the forecast and caches it', () => {
   assert.strictEqual(state.weather.loading, true);
   platform.respond(null, PLACES);
   assert(/latitude=1&longitude=2/.test(platform.requests[0].url), 'the country after the comma picks the result');
-  assert(/forecast_days=7/.test(platform.requests[0].url), 'today and six upcoming days are requested');
+  assert(/forecast_days=14/.test(platform.requests[0].url), 'the expanded forecast requests fourteen days');
+  assert(/precipitation_sum,precipitation_probability_max/.test(platform.requests[0].url));
   platform.respond(null, FORECAST);
   assert.strictEqual(state.weather.loading, false);
   assert.strictEqual(state.weather.forecast.current.temperature, 3.4);
+  assert.deepStrictEqual([state.weather.forecast.daily[0].precipitation, state.weather.forecast.daily[0].precipitationProbability], [2.5, 70]);
   assert.strictEqual(platform.cached.weather.location, 'Vilnius, US');
   store.refreshWeather();
   assert.strictEqual(platform.requests.length, 0, 'a fresh forecast is not fetched again');
@@ -290,7 +294,7 @@ test('cached forecast shows immediately for the same location only', () => {
   const cached = { weather: { location: 'Vilnius', place: { latitude: 1, longitude: 2 }, forecast: { current: {}, daily: [] }, fetchedAt: Date.now() } };
   const same = setup({ settings: { location: 'Vilnius' }, cached });
   assert.strictEqual(same.state.weather.location, 'Vilnius');
-  assert(/forecast_days=7/.test(same.platform.requests[0].url), 'short cached forecasts are upgraded promptly');
+  assert(/forecast_days=14/.test(same.platform.requests[0].url), 'short cached forecasts are upgraded promptly');
   const other = setup({ settings: { location: 'Kaunas' }, cached });
   assert.strictEqual(other.state.weather.forecast, null, 'a forecast for another location is not shown');
   assert(/name=Kaunas/.test(other.platform.requests[0].url), 'init loads the forecast for the saved location');

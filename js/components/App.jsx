@@ -24,6 +24,8 @@ function modeText(platform, state) {
 
 function hintText(view, hasTree) {
     if (view.editing) return 'OK: save · Back: cancel';
+    if (view.page === 'home' && view.region === 'forecast') return 'Up/Down: scroll · CH▲/▼: page · Back/OK: weather card';
+    if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
     if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · CH▲/▼: brightness · Back: menu';
     if (view.region === 'panel' && hasTree) return 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
@@ -31,7 +33,7 @@ function hintText(view, hasTree) {
         const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
         return 'Up/Down: move · CH▲/▼: page · OK: select · ' + details + ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
     }
-    if (view.page === 'home') return 'Left/Right: menu · Down: devices · Back: exit';
+    if (view.page === 'home') return 'Left/Right: menu · Down: weather · Back: exit';
     return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
 }
 
@@ -157,6 +159,9 @@ export function App({ store, platform }) {
             </div>
             <div id="content">
                 {view.page === 'home' ? <Home state={state} tiles={rows} focusedIndex={view.region === 'content' ? rowIndex : -1}
+                    weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}
+                    onClickWeather={() => setView(current => ({ ...current, region: 'forecast' }))}
+                    onCloseForecast={() => setView(current => ({ ...current, region: 'weather' }))}
                     onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
                     <div class="layout">
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
