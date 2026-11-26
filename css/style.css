@@ -46,8 +46,7 @@ main { flex: 1; min-height: 0; padding: 4vh 4vw; }
 .weather-symbol { font-size: 3.6rem; color: #f1c988; }
 .weather-temp { font-size: 3.6rem; font-weight: 300; }
 .weather-text { font-size: 1rem; line-height: 1.5; }
-.forecast { display: flex; margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .12); }
-.forecast > * + * { margin-left: 2.2rem; }
+.forecast { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: .9rem 1.2rem; margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .12); }
 .forecast-day { text-align: center; font-size: .95rem; }
 .forecast-symbol { height: 2.6rem; line-height: 2.6rem; font-size: 1.8rem; margin: .2rem 0; color: #f1c988; }
 .layout { display: flex; align-items: flex-start; }

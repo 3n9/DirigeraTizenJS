@@ -325,7 +325,8 @@ async function run() {
   await settle();
   assert(/Pair with your DIRIGERA hub/.test(text('.devices-empty')), 'no tiles after forgetting the pairing');
   assert(/3°/.test(text('.weather-temp')), 'current temperature');
-  assert.strictEqual(document.querySelectorAll('.forecast-day').length, 4);
+  assert.strictEqual(document.querySelectorAll('.forecast-day').length, 6);
+  assert(!/Today/.test(text('.forecast')), 'the six forecast days start tomorrow');
   assert(/Sample city/.test(text('.weather')));
 
   window.close();

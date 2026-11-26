@@ -217,7 +217,8 @@ function create(platform, options) {
         const weather = state.weather && state.weather.location === location ? state.weather
             : { location, place: null, forecast: null, fetchedAt: 0, loading: false, error: null };
         if (weather.loading && !force) return;
-        if (!force && weather.forecast && Date.now() - weather.fetchedAt < Weather.REFRESH_MS) return;
+        if (!force && weather.forecast && weather.forecast.daily.length >= Weather.FORECAST_DAYS &&
+            Date.now() - weather.fetchedAt < Weather.REFRESH_MS) return;
 
         const generation = ++weatherGeneration;
         const current = () => generation === weatherGeneration;

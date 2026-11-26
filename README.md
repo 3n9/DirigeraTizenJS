@@ -4,7 +4,7 @@ A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Pre
 
 ## Screens
 
-- **Home:** an always-on dashboard: clock and date, weather for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes (sensors and remotes are left out). The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
+- **Home:** an always-on dashboard: clock and date, current weather plus the next six days for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes (sensors and remotes are left out). The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
 - **Settings:** location for the weather (for example "Vilnius, Lithuania"; the part after the comma chooses between places with the same name), three built-in wallpapers, and room/accessory placeholders.
 - **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the inventory in the details panel as a tree: rooms (with device counts and how many are on), devices without a room, and scenes.
 - **Diagnostics:** service version and interfaces, estimated Chromium version, a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.

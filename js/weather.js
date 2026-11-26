@@ -3,6 +3,7 @@
 'use strict';
 
 const REFRESH_MS = 20 * 60 * 1000;   // how often the forecast is renewed
+const FORECAST_DAYS = 7;             // today plus the next six days
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 
@@ -57,7 +58,7 @@ function pickPlace(location, response) {
 function forecastUrl(place) {
     return FORECAST_URL + '?latitude=' + place.latitude + '&longitude=' + place.longitude +
         '&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m' +
-        '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4';
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=' + FORECAST_DAYS;
 }
 
 const number = value => (typeof value === 'number' && isFinite(value) ? value : null);
@@ -87,4 +88,4 @@ function parseForecast(response) {
 
 const degrees = value => (value === null || value === undefined ? '–' : Math.round(value) + '°');
 
-module.exports = { REFRESH_MS, describe, splitLocation, geocodeUrl, pickPlace, forecastUrl, parseForecast, degrees };
+module.exports = { REFRESH_MS, FORECAST_DAYS, describe, splitLocation, geocodeUrl, pickPlace, forecastUrl, parseForecast, degrees };

@@ -29,13 +29,18 @@ const SAMPLE_INVENTORY = {
 const REPLY_DELAY_MS = 150;
 const CACHE_PREFIX = 'dirigerajs.preview.cache.';
 const SAMPLE_PLACE = { results: [{ name: 'Sample city', country: 'Sample country', country_code: 'XX', latitude: 54.69, longitude: 25.28 }] };
+const sampleDates = Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    return [date.getFullYear(), ('0' + (date.getMonth() + 1)).slice(-2), ('0' + date.getDate()).slice(-2)].join('-');
+});
 const SAMPLE_FORECAST = {
     current: { temperature_2m: 3.4, apparent_temperature: -0.6, weather_code: 3, is_day: 1, wind_speed_10m: 14.2 },
     daily: {
-        time: ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'],
-        weather_code: [3, 61, 71, 0],
-        temperature_2m_max: [4.1, 5.0, 1.2, -0.4],
-        temperature_2m_min: [-0.8, 1.3, -2.6, -5.1]
+        time: sampleDates,
+        weather_code: [3, 61, 71, 0, 2, 63, 1],
+        temperature_2m_max: [4.1, 5.0, 1.2, -0.4, 2.5, 3.0, 4.0],
+        temperature_2m_min: [-0.8, 1.3, -2.6, -5.1, -1.0, 0.2, 1.1]
     }
 };
 

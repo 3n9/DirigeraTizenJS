@@ -39,8 +39,7 @@ function Clock() {
     );
 }
 
-function dayName(date, index) {
-    if (index === 0) return 'Today';
+function dayName(date) {
     return format(new Date(date + 'T12:00:00'), { weekday: 'short' });
 }
 
@@ -70,11 +69,11 @@ function WeatherCard({ weather, location }) {
                 </div>
             </div>
             <div class="forecast">
-                {forecast.daily.slice(0, 4).map((day, index) => {
+                {forecast.daily.slice(1, Weather.FORECAST_DAYS).map(day => {
                     const look = Weather.describe(day.code, true);
                     return (
                         <div key={day.date} class="forecast-day">
-                            <div class="muted">{dayName(day.date, index)}</div>
+                            <div class="muted">{dayName(day.date)}</div>
                             <div class="forecast-symbol" title={look.text}>{look.symbol}</div>
                             <div>{Weather.degrees(day.max) + ' / ' + Weather.degrees(day.min)}</div>
                         </div>
