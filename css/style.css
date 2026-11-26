@@ -118,6 +118,37 @@ footer { display: flex; justify-content: space-between; padding: 1.3vh 4vw 2vh; 
 #hint { margin-right: 1rem; }
 #toast { color: var(--theme-accent); text-align: right; }
 
+/* ---------- styles ---------- */
+/* Metro: flat and square, structure from type rather than boxes; a light focus frame. */
+.style-metro { --radius: 0; --radius-small: 0; --tab-radius: 0; background: var(--theme-base); }
+.style-metro .topbar { background: transparent; }
+.style-metro .tab { font-size: 1.15rem; text-transform: lowercase; }
+.style-metro .tab.selected { background: transparent; color: var(--theme-text); font-weight: bold; }
+.style-metro .tab.focused { background: transparent; }
+.style-metro #page-heading h1 { font-size: 2.6rem; font-weight: 300; text-transform: lowercase; }
+.style-metro .tab.focused, .style-metro .row.focused, .style-metro .panel.focused, .style-metro .tile.focused,
+.style-metro .weather.focused, .style-metro .tree-node.focused { box-shadow: 0 0 0 2px var(--theme-focus); }
+
+/* Material: tonal surfaces on a plain page, pill tabs, large rounded cards that grow on focus. */
+.style-material { --radius: 1.2rem; --radius-small: .9rem; --tab-radius: 2rem; --lift: scale(1.03); background: var(--theme-base); }
+.style-material .topbar { background: var(--theme-base); }
+.style-material .tab.selected { background: var(--theme-tile-on); color: var(--theme-tile-on-text); }
+
+/* Glass: translucent panes over two soft glows; focus lifts the pane towards the viewer. */
+.style-glass {
+    --radius: 1.4rem; --radius-small: 1rem; --tab-radius: 2rem; --lift: scale(1.04);
+    background:
+        radial-gradient(ellipse at 12% 15%, var(--theme-glow-a) 0%, transparent 62%),
+        radial-gradient(ellipse at 88% 88%, var(--theme-glow-b) 0%, transparent 58%),
+        var(--theme-base);
+}
+.style-glass .tile.focused, .style-glass .weather.focused { box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, .5); }
+.style-glass .tile.focused:not(.on), .style-glass .weather.focused { background: var(--theme-raised); }
+.style-glass .tile.on.focused { box-shadow: 0 0 0 3px var(--theme-accent), 0 1rem 2.4rem rgba(0, 0, 0, .5); } /* white frame on a white pane would vanish */
+
+/* Soft (editor palettes): gentle radius, flat page. */
+.style-soft { --radius: .7rem; --radius-small: .5rem; --tab-radius: .5rem; }
+
 @media (max-width: 1100px) {
     html { font-size: 18px; }
     .forecast-expanded-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
