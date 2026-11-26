@@ -78,7 +78,9 @@ function WeatherCard({ weather, location, focused, onClick }) {
                         <div key={day.date} class="forecast-day">
                             <div class="muted">{dayName(day.date)}</div>
                             <div class="forecast-symbol" title={look.text}>{look.symbol}</div>
-                            <div>{Weather.degrees(day.max) + ' / ' + Weather.degrees(day.min)}</div>
+                            <div class="forecast-temps" title="Day / night">
+                                {Weather.degrees(day.max) + '/' + Weather.degrees(day.min)}
+                            </div>
                         </div>
                     );
                 })}
