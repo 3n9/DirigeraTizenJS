@@ -1,10 +1,8 @@
 /* Row lists for each page as pure functions of store state + view state (no DOM). */
 'use strict';
 
-const Model = require('./model.js');
 const Tiles = require('./tiles.js');
-
-const WALLPAPER_DETAILS = { midnight: 'Dark blue and charcoal', ocean: 'Deep blue', forest: 'Deep green' };
+const Themes = require('./themes.js');
 
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
 const groupedFingerprint = pin => (pin ? pin.match(/.{1,4}/g).join(' ') : 'Not trusted');
@@ -13,10 +11,7 @@ function settingsRows(state) {
     const settings = state.settings;
     return [
         { key: 'location', id: 'location', title: 'Location', detail: settings.location || 'Not set · used for the weather on Home' },
-        ...Model.WALLPAPERS.map(name => ({
-            key: 'wallpaper-' + name, id: 'wallpaper', wallpaper: name, title: capitalize(name) + ' wallpaper',
-            detail: settings.wallpaper === name ? 'Selected' : WALLPAPER_DETAILS[name]
-        })),
+        { key: 'theme', id: 'theme', title: 'Theme', detail: Themes.get(settings.theme).label + ' · OK/Right: choose' },
         { key: 'rooms', id: 'placeholder', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
         { key: 'accessories', id: 'placeholder', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true }
     ];

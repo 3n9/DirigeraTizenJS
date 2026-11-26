@@ -2,8 +2,7 @@
 'use strict';
 
 const Validate = require('../shared/validate.js');
-
-const WALLPAPERS = ['midnight', 'ocean', 'forest'];
+const Themes = require('./themes.js');
 
 // Accepts anything read from storage; returns a complete, valid settings object.
 // The token is never read from storage: it lives in the platform's secure store.
@@ -14,13 +13,13 @@ function normalize(saved) {
         fingerprint: Validate.validFingerprint(saved.fingerprint) ? saved.fingerprint.toUpperCase() : null,
         token: null,
         location: typeof saved.location === 'string' ? saved.location.trim().slice(0, 80) : '',
-        wallpaper: WALLPAPERS.indexOf(saved.wallpaper) >= 0 ? saved.wallpaper : 'midnight'
+        theme: Themes.has(saved.theme) ? saved.theme : (Themes.has(saved.wallpaper) ? saved.wallpaper : 'midnight')
     };
 }
 
 // The fields that may be written to plain storage.
 function publicState(settings) {
-    return { address: settings.address, fingerprint: settings.fingerprint, location: settings.location, wallpaper: settings.wallpaper };
+    return { address: settings.address, fingerprint: settings.fingerprint, location: settings.location, theme: settings.theme };
 }
 
-module.exports = { WALLPAPERS, validAddress: Validate.validAddress, normalize, publicState };
+module.exports = { validAddress: Validate.validAddress, normalize, publicState };

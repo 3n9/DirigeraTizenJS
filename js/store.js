@@ -4,6 +4,7 @@
 
 const Protocol = require('../shared/protocol.js');
 const Model = require('./model.js');
+const Themes = require('./themes.js');
 const Weather = require('./weather.js');
 
 const CMD = Protocol.COMMANDS;
@@ -17,7 +18,7 @@ function create(platform, options) {
     const log = options && options.log || noop;
     const listeners = [];
     const state = {
-        settings: platform.loadSettings(), // address, fingerprint, token (memory only), location, wallpaper
+        settings: platform.loadSettings(), // address, fingerprint, token (memory only), location, theme
         credentialReady: false,
         hubs: [],
         proposed: null,                     // { address, fingerprint } awaiting the user's trust
@@ -255,11 +256,11 @@ function create(platform, options) {
         });
     }
 
-    function setWallpaper(name) {
-        if (Model.WALLPAPERS.indexOf(name) < 0) return;
-        state.settings.wallpaper = name;
+    function setTheme(name) {
+        if (!Themes.has(name)) return;
+        state.settings.theme = name;
         persist();
-        notice('Wallpaper saved.');
+        notice(Themes.get(name).label + ' theme selected.');
     }
 
     // ---------- hub ----------
@@ -515,7 +516,7 @@ function create(platform, options) {
         heartbeat,
         quit,
         setLocation,
-        setWallpaper,
+        setTheme,
         refreshWeather,
         setAddress,
         pickHub,

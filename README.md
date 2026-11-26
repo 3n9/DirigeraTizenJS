@@ -5,7 +5,7 @@ A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Pre
 ## Screens
 
 - **Home:** an always-on dashboard: clock and date, current weather plus the next six days for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes (sensors and remotes are left out). Focus the weather card and press OK for a 14-day forecast with temperatures and precipitation. The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
-- **Settings:** location for the weather (for example "Vilnius, Lithuania"; the part after the comma chooses between places with the same name), three built-in wallpapers, and room/accessory placeholders.
+- **Settings:** location for the weather (the part after a comma chooses between places with the same name), a Theme tree, and room/accessory placeholders. Default contains Midnight, Deep blue, and Forest. Fox contains all seven [Nightfox](https://github.com/edeneast/nightfox.nvim) variants; the other groups contain [Kanagawa](https://github.com/rebelot/kanagawa.nvim), [Rosé Pine](https://github.com/rose-pine/neovim), and [Catppuccin](https://github.com/catppuccin/catppuccin) variants. Dayfox, Dawnfox, Kanagawa Lotus, Rosé Pine Dawn, and Catppuccin Latte are light choices. These palettes are bundled in the app and recolor the whole UI.
 - **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the inventory in the details panel as a tree: rooms (with device counts and how many are on), devices without a room, and scenes.
 - **Diagnostics:** service version and interfaces, estimated Chromium version, a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
 
@@ -33,6 +33,8 @@ Focus is in the **top menu**, a **weather card** or **device tile** on Home, the
 | Right | Into the details panel |
 | Left | Top menu |
 | Back | Top menu; on Diagnostics, back to Dirigera |
+
+On Settings, focus **Theme** and press OK or Right to enter its tree. Up/Down moves through groups and themes, OK or Right opens a group, and OK on a theme applies it immediately. Left closes a group or returns to the choices; Back returns to the choices.
 
 **Home tiles** (3 per row)
 
@@ -98,9 +100,9 @@ npm install
 npm run preview   # http://127.0.0.1:8000/, rebuilt on every reload
 ```
 
-Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVIEW** and uses reserved sample hub data. It sends no hub network requests. Location and wallpaper choices are saved under a separate preview settings key; the sample token and hub identity are never saved. This supports local layout and navigation work, while hub behavior still requires the TV.
+Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVIEW** and uses reserved sample hub data. It sends no hub network requests. Location and theme choices are saved under a separate preview settings key; the sample token and hub identity are never saved. This supports local layout and navigation work, while hub behavior still requires the TV.
 
-The layout fills the viewport and adapts to narrower browser windows. Home remains deliberately empty apart from its wallpaper.
+The layout fills the viewport and adapts to narrower browser windows.
 
 ## Build and install
 
@@ -115,7 +117,7 @@ Sign and install `build/DirigeraJS.wgt` with apps2Samsung-cli, using the same ce
 
 The package ID remains `DrgTzJS001`, so an update signed with the same certificate keeps the app's saved state. The TV will not install the unsigned WGT.
 
-The app stores the hub address, SHA-256 certificate pin, location label, and wallpaper in its private `localStorage` under `dirigerajs.state`. The bearer token is stored in the TV's [KeyManager secure repository](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/security/secure-key.md), not in `localStorage`. KeyManager provides platform protection; this app does not add a separate password prompt. Any old plaintext token is discarded on launch and is **not migrated**; pair once again after updating from version 0.2.0. If KeyManager is unavailable or saving fails, the app reports the error and does not fall back to plaintext storage. No personal location or hub address is included in source defaults.
+The app stores the hub address, SHA-256 certificate pin, location label, and theme in its private `localStorage` under `dirigerajs.state`. An existing Midnight, Deep blue, or Forest wallpaper selection carries over to the new Theme setting. The bearer token is stored in the TV's [KeyManager secure repository](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/security/secure-key.md), not in `localStorage`. KeyManager provides platform protection; this app does not add a separate password prompt. Any old plaintext token is discarded on launch and is **not migrated**; pair once again after updating from version 0.2.0. If KeyManager is unavailable or saving fails, the app reports the error and does not fall back to plaintext storage. No personal location or hub address is included in source defaults.
 
 ## Runtime targets
 
@@ -154,6 +156,6 @@ npm install   # once
 npm test      # lint + all test files below
 ```
 
-`tests/store.js` drives the store against a scripted fake platform: token restore and orphan removal, address changes and reset, certificate trust and change, rejected tokens, one-operation-at-a-time, every pairing phase including cancellation and storage failure, and heartbeat reporting. `tests/tizen-platform.js` checks the Tizen wiring with a fake `tizen` object: trusted ports only, service launch on first call, reply matching, timeouts, quit, and that the token never reaches `localStorage`. `tests/ui.js` checks navigation and row building directly, then runs the real esbuild bundle in jsdom (browser-preview mode) with remote key codes: tabs, text entry save/cancel, wallpaper, mouse clicks, Diagnostics, sample pairing, and two-step Forget. It also checks that the bundle parses as ES2018. `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks pairing retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, PKCE pairing, inventory, HTTP parsing, and mDNS packet parsing; it needs `openssl` and permission to listen on `127.0.0.1`.
+`tests/store.js` drives the store against a scripted fake platform: token restore and orphan removal, address changes and reset, certificate trust and change, rejected tokens, one-operation-at-a-time, every pairing phase including cancellation and storage failure, and heartbeat reporting. `tests/tizen-platform.js` checks the Tizen wiring with a fake `tizen` object: trusted ports only, service launch on first call, reply matching, timeouts, quit, and that the token never reaches `localStorage`. `tests/ui.js` checks navigation and row building directly, then runs the real esbuild bundle in jsdom (browser-preview mode) with remote key codes: tabs, text entry save/cancel, theme tree and persistence, mouse clicks, Diagnostics, sample pairing, and two-step Forget. It also checks that the bundle parses as ES2018. `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks pairing retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, PKCE pairing, inventory, HTTP parsing, and mDNS packet parsing; it needs `openssl` and permission to listen on `127.0.0.1`.
 
 After installing a signed WGT, check that Diagnostics shows the service and the browser engine (trusted ports need both parts signed by the same certificate). Pair once, restart the TV app, and check that the KeyManager pairing survives while `dirigerajs.state` contains no token. Then check automatic pairing after a hub button press, cancellation, inventory, and Forget pairing on the TV. mDNS depends on UDP multicast; manual IP remains available.

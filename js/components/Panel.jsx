@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { capitalize, groupedFingerprint } from '../rows.js';
+import { groupedFingerprint } from '../rows.js';
+import Themes from '../themes.js';
 
 const pad = value => (value < 10 ? '0' : '') + value;
 const clock = time => pad(time.getHours()) + ':' + pad(time.getMinutes()) + ':' + pad(time.getSeconds());
@@ -49,12 +50,15 @@ function weatherStatus(state) {
     return 'Weather: ' + place + (weather.error ? ' (last update failed)' : '');
 }
 
-function SettingsPanel({ state }) {
+function SettingsPanel({ state, tree, focusedNode, onClickNode }) {
     const settings = state.settings;
     return (
         <>
+            <h2>Theme</h2>
+            <p class="status">Current: {Themes.get(settings.theme).label}</p>
+            <p class="muted">OK/Right: open a group · OK on a theme: apply it</p>
+            <InventoryTree nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
             <h2>Home preview</h2>
-            <p>Wallpaper: {capitalize(settings.wallpaper)}</p>
             <p class="muted">Location: {settings.location || 'Not set'}</p>
             <p class="muted">{weatherStatus(state)}</p>
             <p class="muted">Weather data by Open-Meteo.com</p>
@@ -73,11 +77,13 @@ function TreeNode({ node, focused, first, onClick }) {
         else if (element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
     }, [focused]);
     const marker = node.kind === 'group' ? (node.expanded ? '▾' : '▸') : '';
-    const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '');
+    const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '') +
+        (node.selected ? ' selected' : '');
     return (
         <div ref={element} class={className} role={node.kind === 'group' ? 'button' : null} onClick={onClick}>
             <span class="tree-marker">{marker}</span>
             <span class="tree-title">{node.title}</span>
+            {node.swatch ? <span class="theme-swatch" style={{ backgroundColor: node.swatch, borderColor: node.swatchAccent }} /> : null}
             <span class="tree-detail">{node.detail}</span>
         </div>
     );
@@ -136,7 +142,7 @@ function DiagnosticsPanel({ state }) {
 }
 
 function PanelContent({ page, state, tree, focusedNode, onClickNode }) {
-    if (page === 'settings') return <SettingsPanel state={state} />;
+    if (page === 'settings') return <SettingsPanel state={state} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
     if (page === 'dirigera') return <DirigeraPanel state={state} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
     return <DiagnosticsPanel state={state} />;
 }

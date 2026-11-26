@@ -34,7 +34,7 @@ function fakePlatform(options) {
         return null;
       }
     },
-    loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, location: '', wallpaper: 'midnight' }, opts.settings),
+    loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, location: '', theme: 'midnight' }, opts.settings),
     saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
     directHttpsTest: (address, callback) => callback(null, { status: 200 }),
     cached: Object.assign({}, opts.cached),
@@ -241,9 +241,9 @@ test('subscribers are notified and can unsubscribe', () => {
   const { store } = setup({});
   let calls = 0;
   const unsubscribe = store.subscribe(() => calls++);
-  store.setWallpaper('ocean');
+  store.setTheme('ocean');
   unsubscribe();
-  store.setWallpaper('forest');
+  store.setTheme('forest');
   assert.strictEqual(calls, 1);
 });
 

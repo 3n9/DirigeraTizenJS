@@ -23,7 +23,8 @@ function initialView() {
 
 function withPage(view, page, region) {
     const positions = { ...view.positions, [view.page]: view.rowIndex };
-    return { ...view, positions, page, region, rowIndex: positions[page] || 0 };
+    return { ...view, positions, page, region, rowIndex: positions[page] || 0,
+        panelIndex: page === view.page ? view.panelIndex : 0 };
 }
 
 const wrap = (index, direction, count) => (count ? (index + direction + count) % count : 0);
@@ -56,7 +57,7 @@ function toggleGroup(view, groupId, index) {
     return { ...view, region: 'panel', expanded, panelIndex: index };
 }
 
-// A tree in the details panel (nodes from tree.js): Up/Down move, OK opens or closes a group,
+// A tree in the details panel: Up/Down move, OK opens or closes a group or selects a theme,
 // Right opens a group (or enters an open one), Left closes it or goes to the parent group,
 // and Left on a closed group returns to the choices.
 function handleTreeKey(view, code, nodes, result) {
@@ -71,7 +72,8 @@ function handleTreeKey(view, code, nodes, result) {
     if (code === KEY.DOWN) return move(index + 1);
     if (isPageUp(code)) return move(index - ROWS_PER_PAGE);
     if (isPageDown(code)) return move(index + ROWS_PER_PAGE);
-    if (code === KEY.ENTER) return node.kind === 'group' ? result(toggleGroup(view, node.groupId, index)) : result();
+    if (code === KEY.ENTER) return node.kind === 'group' ? result(toggleGroup(view, node.groupId, index))
+        : result({ ...view, panelIndex: index }, node.themeId ? 'activateNode' : null);
     if (code === KEY.RIGHT) {
         if (node.kind !== 'group') return result();
         if (!node.expanded) return result(toggleGroup(view, node.groupId, index));

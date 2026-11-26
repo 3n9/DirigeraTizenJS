@@ -9,6 +9,7 @@ const espree = require('espree');
 const { JSDOM } = require('jsdom');
 const { bundleOptions } = require('../scripts/build.js');
 const Model = require('../js/model.js');
+const Themes = require('../js/themes.js');
 const Nav = require('../js/nav.js');
 const { buildRows } = require('../js/rows.js');
 
@@ -16,13 +17,16 @@ const root = path.join(__dirname, '..');
 const K = Nav.KEY;
 
 // ---------- model ----------
-assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, location: '', wallpaper: 'midnight' });
+assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, location: '', theme: 'midnight' });
 const pin = 'a'.repeat(64);
 const oldState = Model.normalize({ address: '192.168.1.20', fingerprint: pin, token: 'old-token' });
 assert.strictEqual(oldState.fingerprint, pin.toUpperCase());
 assert.strictEqual(oldState.token, null, 'plaintext tokens from older versions are never loaded');
 assert.strictEqual(JSON.stringify(Model.publicState(oldState)).indexOf('old-token'), -1);
-assert.strictEqual(Model.normalize({ wallpaper: 'invalid' }).wallpaper, 'midnight');
+assert.strictEqual(Model.normalize({ theme: 'invalid' }).theme, 'midnight');
+assert.strictEqual(Model.normalize({ wallpaper: 'ocean' }).theme, 'ocean', 'old wallpaper choice survives the update');
+assert.strictEqual(Model.normalize({ theme: 'fox-dayfox', wallpaper: 'forest' }).theme, 'fox-dayfox');
+assert.strictEqual(Model.publicState(Model.normalize({ wallpaper: 'forest' })).wallpaper, undefined);
 assert.strictEqual(Model.normalize({ location: '  Test city  ' }).location, 'Test city');
 
 // ---------- weather ----------
@@ -69,11 +73,19 @@ assert.strictEqual(Nav.handleKey(panelView, K.BACK, 3).view.region, 'content');
 assert.strictEqual(Nav.handleKey(Nav.showPage(panelView, 'diagnostics'), K.RIGHT, 3).view.region, 'panel');
 
 // ---------- rows ----------
+assert.strictEqual(Themes.ids.length, 20, 'all default and upstream variants are offered');
+assert.strictEqual(new Set(Themes.ids).size, Themes.ids.length, 'theme IDs are unique');
+assert.deepStrictEqual(Themes.buildTree('midnight', {}).map(node => node.title),
+  ['Default', 'Fox', 'Kanagawa', 'Rosé Pine', 'Catppuccin']);
+assert.deepStrictEqual(Themes.buildTree('fox-dayfox', { 'theme-fox': true }).filter(node => node.themeId).map(node => node.title),
+  ['Nightfox', 'Dayfox', 'Dawnfox', 'Duskfox', 'Nordfox', 'Terafox', 'Carbonfox']);
+assert.strictEqual(Themes.buildTree('fox-dayfox', { 'theme-fox': true }).find(node => node.themeId === 'fox-dayfox').selected, true);
 const baseState = {
   settings: Model.normalize({ address: '192.168.1.20', fingerprint: pin }), credentialReady: true, hubs: [],
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'placeholder', 'placeholder']);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
@@ -187,7 +199,7 @@ const saved = key => JSON.parse(window.localStorage.getItem(key) || 'null');
 
 async function run() {
   await settle();
-  assert.strictEqual(document.body.className, 'wallpaper-midnight');
+  assert.strictEqual(document.body.className, 'theme-midnight');
   assert(/SAMPLE DATA/.test(text('#mode')));
   assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
 
@@ -243,9 +255,21 @@ async function run() {
   assert.strictEqual(saved('dirigerajs.preview.settings').location, 'Test city');
   assert.strictEqual(focusedTitle(), 'Location', 'focus stays on the row after cancelling');
 
-  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Ocean wallpaper
-  assert.strictEqual(document.body.className, 'wallpaper-ocean');
-  assert.strictEqual(saved('dirigerajs.preview.settings').wallpaper, 'ocean');
+  await press(K.DOWN); await press(K.ENTER); // Theme tree
+  assert($('.panel.focused'), 'OK on Theme enters the tree');
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node.group .tree-title')).map(node => node.textContent),
+    ['Default', 'Fox', 'Kanagawa', 'Rosé Pine', 'Catppuccin']);
+  await press(K.ENTER); // Open Default
+  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Deep blue
+  assert.strictEqual(document.body.className, 'theme-ocean');
+  assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'ocean');
+  assert.strictEqual(saved('dirigerajs.preview.settings').wallpaper, undefined);
+  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Open Fox
+  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Dayfox
+  assert.strictEqual(document.body.className, 'theme-fox-dayfox');
+  assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'fox-dayfox');
+  assert.strictEqual(document.body.style.getPropertyValue('--theme-base'), '#f6f2ee');
+  assert(/Selected/.test(text('.tree-node.selected .tree-detail')));
 
   // Mouse works in the preview too.
   document.querySelectorAll('.tab')[2].click();

@@ -3,6 +3,7 @@ import * as Nav from '../nav.js';
 import { buildRows } from '../rows.js';
 import { TILE_COLUMNS } from '../tiles.js';
 import { buildTree } from '../tree.js';
+import Themes from '../themes.js';
 import { useStore } from './useStore.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
@@ -27,7 +28,9 @@ function hintText(view, hasTree) {
     if (view.page === 'home' && view.region === 'forecast') return 'Up/Down: scroll · CH▲/▼: page · Back/OK: weather card';
     if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
     if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · CH▲/▼: brightness · Back: menu';
-    if (view.region === 'panel' && hasTree) return 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
+    if (view.region === 'panel' && hasTree) return view.page === 'settings'
+        ? 'Up/Down: move · OK: open/select · Right: open · Left: close · Back: choices'
+        : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
         const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
@@ -55,7 +58,8 @@ export function App({ store, platform }) {
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
-    const treeFor = current => (current.page === 'dirigera' ? buildTree(state.inventory, current.expanded) : []);
+    const treeFor = current => (current.page === 'dirigera' ? buildTree(state.inventory, current.expanded)
+        : current.page === 'settings' ? Themes.buildTree(settings.theme, current.expanded) : []);
     const tree = treeFor(view);
     const panelIndex = Math.min(view.panelIndex, Math.max(tree.length - 1, 0));
 
@@ -67,7 +71,7 @@ export function App({ store, platform }) {
         return () => clearInterval(timer);
     }, [pairingWaiting]);
 
-    useLayoutEffect(() => { document.body.className = 'wallpaper-' + settings.wallpaper; }, [settings.wallpaper]);
+    useLayoutEffect(() => { Themes.apply(document.body, settings.theme); }, [settings.theme]);
 
     function confirmForget() {
         if (Date.now() >= view.forgetArmedUntil) {
@@ -91,7 +95,7 @@ export function App({ store, platform }) {
     const actions = {
         location: () => startEdit('location'),
         address: () => startEdit('address'),
-        wallpaper: row => store.setWallpaper(row.wallpaper),
+        theme: () => setView(current => Nav.focusPanel(current)),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),
         status: store.checkStatus,
@@ -128,6 +132,10 @@ export function App({ store, platform }) {
         if (!result) return;
         event.preventDefault();
         if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
+        else if (result.effect === 'activateNode') {
+            const node = treeFor(current)[result.view.panelIndex];
+            if (node && node.themeId) store.setTheme(node.themeId);
+        }
         else if (result.effect === 'quit') store.quit();
         else if (result.effect === 'adjustUp' || result.effect === 'adjustDown') {
             const tile = rows[result.view.rowIndex];
@@ -170,8 +178,11 @@ export function App({ store, platform }) {
                         <Panel page={view.page} state={state} panelRef={panel} focused={view.region === 'panel'}
                             onClick={() => setView(current => Nav.focusPanel(current))}
                             tree={tree} focusedNode={panelIndex}
-                            onClickNode={(node, index) => setView(current => (node.kind === 'group'
-                                ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: 'panel', panelIndex: index }))} />
+                            onClickNode={(node, index) => {
+                                setView(current => (node.kind === 'group'
+                                    ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: 'panel', panelIndex: index }));
+                                if (node.themeId) store.setTheme(node.themeId);
+                            }} />
                     </div>
                 )}
             </div>
