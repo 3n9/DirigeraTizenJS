@@ -53,7 +53,21 @@ function useKeepInView(focused) {
 
 // A miniature of the theme: page, top bar with accent, a tile that is on and one that is off.
 function ThemeCard({ card, focused, onClick }) {
-    const element = useKeepInView(focused);
+    const element = useRef(null);
+    useLayoutEffect(() => { // before paint, so the panel does not jump
+        const node = element.current;
+        if (!focused || !node) return;
+        // The first group scrolls the panel to the top, so the heading and the current theme show
+        // again; other groups bring their title into view together with the card.
+        const panel = node.closest ? node.closest('.panel') : null;
+        if (card.line === 0 && panel) {
+            panel.scrollTop = 0;
+            return;
+        }
+        const group = node.closest ? node.closest('.theme-group') : null;
+        const target = group || node;
+        if (target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
+    }, [focused]);
     const c = card.colors;
     const page = card.style === 'glass'
         ? 'radial-gradient(ellipse at 15% 15%, ' + c.glowA + ' 0%, transparent 70%), radial-gradient(ellipse at 90% 95%, ' +
@@ -247,7 +261,15 @@ function PanelContent({ page, state, settingsSection, tree, focusedNode, onClick
 // The right-hand details pane. It scrolls on its own (Right focuses it, Up/Down scroll),
 // and starts at the top again whenever the page changes.
 export function Panel({ page, state, settingsSection, focused, panelRef, onClick, tree, focusedNode, onClickNode }) {
-    useLayoutEffect(() => { if (panelRef.current) panelRef.current.scrollTop = 0; }, [page]);
+    // Only on a page change: a new panel starts at the top anyway, and resetting it then would
+    // undo a focused item that has just scrolled itself into view (the theme gallery opening on
+    // a theme near the bottom).
+    const shownPage = useRef(page);
+    useLayoutEffect(() => {
+        if (shownPage.current === page) return;
+        shownPage.current = page;
+        if (panelRef.current) panelRef.current.scrollTop = 0;
+    }, [page]);
     useEffect(() => { // on narrow screens the panel sits below the choices
         if (focused && panelRef.current && panelRef.current.scrollIntoView) panelRef.current.scrollIntoView(false);
     }, [focused]);

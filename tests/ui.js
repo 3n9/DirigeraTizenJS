@@ -344,6 +344,13 @@ async function run() {
   await press(K.BACK);
   await press(K.RIGHT); // re-enter: Teal focused
   assert.strictEqual(text('.theme-card.focused .theme-name'), 'Teal');
+  // Scrolled down the gallery, reaching the first group shows the panel heading again.
+  let galleryScroll = 900;
+  Object.defineProperty($('.panel'), 'scrollTop', { configurable: true, get: () => galleryScroll, set: value => { galleryScroll = value; } });
+  await press(K.UP); // Deep blue, in the first group
+  assert.strictEqual(galleryScroll, 0, 'the first group scrolls the panel back to its heading');
+  await press(K.DOWN);
+  assert.strictEqual(text('.theme-card.focused .theme-name'), 'Teal');
 
   // Clock options live together in one section and persist independently.
   await press(K.BACK);
