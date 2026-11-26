@@ -6,7 +6,7 @@ A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Pre
 
 - **Home:** an always-on dashboard: clock and date, weather for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes. OK switches a device or runs a scene; Channel Up/Down change brightness. The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
 - **Settings:** location for the weather (for example "Vilnius, Lithuania"; the part after the comma chooses between places with the same name), three built-in wallpapers, and room/accessory placeholders.
-- **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the room/device/scene inventory in the details panel.
+- **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the inventory in the details panel as a tree: rooms (with device counts and how many are on), devices without a room, and scenes. Right moves into the tree; Up/Down move, OK or Right opens a room, Left closes it or returns to the choices.
 - **Diagnostics:** service version and interfaces, estimated Chromium version, a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
 
 Use Left/Right on the top menu, Down to enter a screen, Up/Down to move through choices, and OK to select. Right moves into the details panel, where Up/Down scroll; Left or Back return. Channel Up/Down (Page Up/Down in the preview) move a page at a time. Each screen remembers its focused row. The row whose action is running shows its progress. Back cancels text entry, returns from the panel, from Diagnostics or from a screen to the menu, then exits the TV app. A mouse also works in the desktop preview.
@@ -58,7 +58,7 @@ The app stores the hub address, SHA-256 certificate pin, location label, and wal
 | `js/main.jsx` | Entry point: picks the platform, creates the store, renders `<App>`, starts the heartbeat. |
 | `js/components/` | Preact components: `App` (view state, actions, keys), `Home` (clock, weather, device tiles), `TabBar`, `RowList` (rows + TV text entry), `Panel` (scrollable details), `useStore` hook. |
 | `js/nav.js` | Remote-key navigation as a pure function: `handleKey(view, key, rowCount, columns)` → new view and effect; lists, the details panel and the Home tile grid. |
-| `js/rows.js`, `js/tiles.js` | Row lists for each page and Home tiles, as pure functions of store and view state. |
+| `js/rows.js`, `js/tiles.js`, `js/tree.js` | Row lists for each page, Home tiles and the inventory tree, as pure functions of store and view state. |
 | `js/weather.js` | Open-Meteo URLs, place choice and forecast parsing (pure). |
 | `js/store.js` | App state and actions (address, certificate trust, pairing phases `idle → starting → waiting → saving`, inventory, device control, weather, log). No DOM; notifies subscribers on change. |
 | `js/platform/tizen.js` | Service calls over trusted message ports, KeyManager token, `localStorage` settings and cache, public JSON requests, screen saver, exit. |

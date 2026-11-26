@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import * as Nav from '../nav.js';
 import { buildRows } from '../rows.js';
 import { TILE_COLUMNS } from '../tiles.js';
+import { buildTree } from '../tree.js';
 import { useStore } from './useStore.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
@@ -21,9 +22,10 @@ function modeText(platform, state) {
     return state.settings.token ? 'PAIRED' : 'NOT PAIRED';
 }
 
-function hintText(view) {
+function hintText(view, hasTree) {
     if (view.editing) return 'OK: save · Back: cancel';
     if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · CH▲/▼: brightness · Back: menu';
+    if (view.region === 'panel' && hasTree) return 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
         const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
@@ -51,6 +53,9 @@ export function App({ store, platform }) {
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
+    const treeFor = current => (current.page === 'dirigera' ? buildTree(state.inventory, current.expanded) : []);
+    const tree = treeFor(view);
+    const panelIndex = Math.min(view.panelIndex, Math.max(tree.length - 1, 0));
 
     // Count down the pairing window once a second.
     const pairingWaiting = state.pairing.phase === 'waiting';
@@ -117,7 +122,7 @@ export function App({ store, platform }) {
         const current = latestView.current;
         const columns = current.page === 'home' ? TILE_COLUMNS : 1;
         const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
-            event.keyCode, rows.length, columns);
+            event.keyCode, rows.length, columns, treeFor(current));
         if (!result) return;
         event.preventDefault();
         if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
@@ -158,13 +163,16 @@ export function App({ store, platform }) {
                             settings={settings} onFinishEdit={finishEdit}
                             onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
                         <Panel page={view.page} state={state} panelRef={panel} focused={view.region === 'panel'}
-                            onClick={() => setView(current => Nav.focusPanel(current))} />
+                            onClick={() => setView(current => Nav.focusPanel(current))}
+                            tree={tree} focusedNode={panelIndex}
+                            onClickNode={(node, index) => setView(current => (node.kind === 'group'
+                                ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: 'panel', panelIndex: index }))} />
                     </div>
                 )}
             </div>
         </main>,
         <footer key="footer">
-            <span id="hint">{hintText(view)}</span>
+            <span id="hint">{hintText(view, tree.length > 0)}</span>
             <span id="toast" role="status">{state.lastNotice}</span>
         </footer>
     ];

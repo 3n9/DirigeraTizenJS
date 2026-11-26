@@ -14,7 +14,11 @@ const TABS = ['home', 'settings', 'dirigera'];
 
 function initialView() {
     // positions: the last focused row of each page, restored when the page is shown again
-    return { page: 'home', region: 'tabs', tabIndex: 0, rowIndex: 0, positions: {}, editing: null, forgetArmedUntil: 0 };
+    // panelIndex/expanded: focused node and open groups of a tree in the details panel
+    return {
+        page: 'home', region: 'tabs', tabIndex: 0, rowIndex: 0, positions: {}, panelIndex: 0, expanded: {},
+        editing: null, forgetArmedUntil: 0
+    };
 }
 
 function withPage(view, page, region) {
@@ -44,6 +48,43 @@ function focusPanel(view) {
 // Returns null when the key is not handled (the browser keeps its default),
 // otherwise { view, effect } where effect is null, 'activate', 'quit', 'scrollUp', 'scrollDown',
 // 'pageUp', 'pageDown', 'adjustUp' or 'adjustDown'. Channel Up/Down (Page Up/Down in a browser) move a page at a time.
+// Opens or closes a tree group and focuses it.
+function toggleGroup(view, groupId, index) {
+    const expanded = { ...view.expanded };
+    if (expanded[groupId]) delete expanded[groupId];
+    else expanded[groupId] = true;
+    return { ...view, region: 'panel', expanded, panelIndex: index };
+}
+
+// A tree in the details panel (nodes from tree.js): Up/Down move, OK opens or closes a group,
+// Right opens a group (or enters an open one), Left closes it or goes to the parent group,
+// and Left on a closed group returns to the choices.
+function handleTreeKey(view, code, nodes, result) {
+    const index = Math.min(view.panelIndex || 0, nodes.length - 1);
+    const node = nodes[index];
+    const move = to => result({ ...view, panelIndex: Math.max(0, Math.min(to, nodes.length - 1)) });
+    const parent = () => {
+        for (let i = index; i >= 0; i--) if (nodes[i].kind === 'group') return i;
+        return 0;
+    };
+    if (code === KEY.UP) return move(index - 1);
+    if (code === KEY.DOWN) return move(index + 1);
+    if (isPageUp(code)) return move(index - ROWS_PER_PAGE);
+    if (isPageDown(code)) return move(index + ROWS_PER_PAGE);
+    if (code === KEY.ENTER) return node.kind === 'group' ? result(toggleGroup(view, node.groupId, index)) : result();
+    if (code === KEY.RIGHT) {
+        if (node.kind !== 'group') return result();
+        if (!node.expanded) return result(toggleGroup(view, node.groupId, index));
+        return node.childCount ? move(index + 1) : result();
+    }
+    if (code === KEY.LEFT) {
+        if (node.kind === 'group' && node.expanded) return result(toggleGroup(view, node.groupId, index));
+        if (node.kind !== 'group') return move(parent());
+        return result({ ...view, region: 'content' });
+    }
+    return null;
+}
+
 // A grid of tiles (Home): arrows move in two directions, Channel Up/Down adjust the focused tile.
 function handleGridKey(view, code, count, columns, result) {
     const index = view.rowIndex;
@@ -62,13 +103,16 @@ function handleGridKey(view, code, count, columns, result) {
 }
 
 // columns > 1 lays the content out as a grid (Home tiles); otherwise it is a vertical list.
-function handleKey(view, code, rowCount, columns) {
+// panelNodes: tree nodes shown in the details panel (or none: the panel just scrolls).
+function handleKey(view, code, rowCount, columns, panelNodes) {
     if (view.editing) return null; // the text entry handles its own keys
     const result = (next, effect) => ({ view: next || view, effect: effect || null });
     const back = code === KEY.BACK || code === KEY.ESC;
 
     if (view.region === 'panel') {
-        if (back || code === KEY.LEFT) return result({ ...view, region: 'content' });
+        if (back) return result({ ...view, region: 'content' });
+        if (panelNodes && panelNodes.length) return handleTreeKey(view, code, panelNodes, result);
+        if (code === KEY.LEFT) return result({ ...view, region: 'content' });
         if (code === KEY.UP) return result(null, 'scrollUp');
         if (code === KEY.DOWN) return result(null, 'scrollDown');
         if (isPageUp(code)) return result(null, 'pageUp');
@@ -101,4 +145,4 @@ function handleKey(view, code, rowCount, columns) {
     return null;
 }
 
-module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, handleKey };
+module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, toggleGroup, handleKey };

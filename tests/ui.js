@@ -117,6 +117,43 @@ assert.strictEqual(grid(1, K.UP).view.region, 'tabs');
 assert.strictEqual(grid(1, K.CHANNEL_UP).effect, 'adjustUp');
 assert.strictEqual(grid(1, K.ENTER).effect, 'activate');
 
+// ---------- inventory tree ----------
+const { buildTree } = require('../js/tree.js');
+const treeInventory = {
+  rooms: [{ id: 'r2', name: 'Kitchen' }, { id: 'r1', name: 'Bedroom' }, { id: 'r3', name: 'Attic' }],
+  devices: [
+    device('k2', 'Worktop', 'Kitchen', { roomId: 'r2', isOn: true, lightLevel: 40 }),
+    device('k1', 'Coffee', 'Kitchen', { roomId: 'r2', type: 'outlet', canDim: false }),
+    device('b1', 'Bedside', 'Bedroom', { roomId: null, reachable: false }),  // matched by room name
+    device('x1', 'Remote', null, { type: 'controller', canToggle: false, isOn: null })
+  ],
+  scenes: [{ id: 's', name: 'Evening' }]
+};
+const closed = buildTree(treeInventory, {});
+assert.deepStrictEqual(closed.map(node => node.title), ['Attic', 'Bedroom', 'Kitchen', 'No room', 'Scenes']);
+assert.deepStrictEqual(closed.map(node => node.detail),
+  ['0 devices', '1 device · 1 unreachable', '2 devices · 1 on', '1 device', '1 scene']);
+const open = buildTree(treeInventory, { 'room-r2': true, 'no-room': true });
+assert.deepStrictEqual(open.map(node => node.title), ['Attic', 'Bedroom', 'Kitchen', 'Coffee', 'Worktop', 'No room', 'Remote', 'Scenes']);
+assert.deepStrictEqual([open[4].detail, open[6].detail], ['light · On · 40%', 'controller']);
+assert.deepStrictEqual(buildTree(null, {}), []);
+
+// tree keys in the panel
+const treeKey = (index, code, expanded) => {
+  const nodes = buildTree(treeInventory, expanded || {});
+  return Nav.handleKey({ ...Nav.initialView(), page: 'dirigera', region: 'panel', panelIndex: index, expanded: expanded || {} },
+    code, 5, 1, nodes);
+};
+assert.deepStrictEqual(treeKey(2, K.ENTER).view.expanded, { 'room-r2': true }, 'OK opens a room');
+assert.deepStrictEqual(treeKey(2, K.ENTER, { 'room-r2': true }).view.expanded, {}, 'OK closes an open room');
+assert.strictEqual(treeKey(2, K.RIGHT, { 'room-r2': true }).view.panelIndex, 3, 'Right enters an open room');
+assert.strictEqual(treeKey(0, K.RIGHT, { 'room-r3': true }).view.panelIndex, 0, 'an empty room has nothing to enter');
+assert.strictEqual(treeKey(4, K.LEFT, { 'room-r2': true }).view.panelIndex, 2, 'Left on a device goes to its room');
+assert.strictEqual(treeKey(2, K.LEFT).view.region, 'content');
+assert.strictEqual(treeKey(4, K.DOWN).view.panelIndex, 4, 'Down stops at the last node');
+assert.strictEqual(treeKey(0, K.CHANNEL_DOWN).view.panelIndex, 4);
+assert.strictEqual(treeKey(3, K.BACK).view.region, 'content');
+
 // ---------- bundle ----------
 const bundle = esbuild.buildSync(bundleOptions({ write: false })).outputFiles[0].text;
 espree.parse(bundle, { ecmaVersion: 2018, sourceType: 'script' }); // Chrome 63 parses ES2018 syntax
@@ -251,8 +288,29 @@ async function run() {
   // The inventory is shown in the panel, not as rows.
   row('Refresh rooms, devices and scenes').click();
   await settle(250);
-  assert(/Floor lamp · light · Living room/.test(text('#panel')));
-  assert.strictEqual(row('Floor lamp · light'), null);
+  assert.strictEqual(row('Floor lamp'), null);
+  const nodeTitles = () => Array.from(document.querySelectorAll('.tree-node .tree-title')).map(node => node.textContent);
+  const focusedNode = () => text('.tree-node.focused .tree-title');
+  assert.deepStrictEqual(nodeTitles(), ['Kitchen', 'Living room', 'Scenes'], 'rooms start closed');
+  await press(K.RIGHT);
+  assert.strictEqual(focusedNode(), 'Kitchen');
+  assert(/OK\/Right: open/.test(text('#hint')));
+  await press(K.DOWN);
+  assert(/3 devices · 1 on/.test(text('.tree-node.focused .tree-detail')));
+  await press(K.ENTER);
+  assert.deepStrictEqual(nodeTitles(), ['Kitchen', 'Living room', 'Ceiling light', 'Floor lamp', 'Temperature sensor', 'Scenes']);
+  assert(/light · On · 70%/.test(Array.from(document.querySelectorAll('.tree-node.item'))[1].textContent));
+  await press(K.RIGHT);
+  assert.strictEqual(focusedNode(), 'Ceiling light', 'Right enters an open room');
+  await press(K.LEFT);
+  assert.strictEqual(focusedNode(), 'Living room', 'Left goes to the room');
+  await press(K.LEFT);
+  assert.deepStrictEqual(nodeTitles(), ['Kitchen', 'Living room', 'Scenes'], 'Left closes the room');
+  $('.tree-node.group').click(); // mouse opens a room too
+  await settle();
+  assert(nodeTitles().indexOf('Coffee machine') > 0);
+  await press(K.UP); await press(K.LEFT); await press(K.LEFT);
+  assert(!$('#panel').classList.contains('focused'), 'Left on a closed room returns to the choices');
 
   // Forget needs two presses.
   row('Forget pairing').click();

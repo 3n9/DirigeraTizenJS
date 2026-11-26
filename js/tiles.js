@@ -45,4 +45,4 @@ function buildTiles(state) {
     return devices.concat(scenes);
 }
 
-module.exports = { TILE_COLUMNS, buildTiles };
+module.exports = { TILE_COLUMNS, buildTiles, deviceDetail };

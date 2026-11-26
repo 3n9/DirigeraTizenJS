@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { capitalize, groupedFingerprint } from '../rows.js';
 
 const pad = value => (value < 10 ? '0' : '') + value;
@@ -62,20 +62,39 @@ function SettingsPanel({ state }) {
     );
 }
 
-const deviceText = device => [device.name, device.type, device.roomName].filter(Boolean).join(' · ') +
-    (device.reachable ? '' : ' (unreachable)');
-
-function InventoryList({ heading, names }) {
+// One row of the inventory tree. The focused node is kept in view; the first one scrolls the
+// panel to the top, so the connection details above the tree are visible again.
+function TreeNode({ node, focused, first, onClick }) {
+    const element = useRef(null);
+    useEffect(() => {
+        if (!focused || !element.current) return;
+        const panel = element.current.closest ? element.current.closest('.panel') : null;
+        if (first && panel) panel.scrollTop = 0;
+        else if (element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
+    }, [focused]);
+    const marker = node.kind === 'group' ? (node.expanded ? '▾' : '▸') : '';
+    const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '');
     return (
-        <div class="inventory">
-            <div class="list-heading">{heading + ' (' + names.length + ')'}</div>
-            {names.length ? names.map((name, index) => <p key={index} class="inventory-row">{name}</p>)
-                : <p class="inventory-row muted">None found</p>}
+        <div ref={element} class={className} role={node.kind === 'group' ? 'button' : null} onClick={onClick}>
+            <span class="tree-marker">{marker}</span>
+            <span class="tree-title">{node.title}</span>
+            <span class="tree-detail">{node.detail}</span>
         </div>
     );
 }
 
-function DirigeraPanel({ state }) {
+function InventoryTree({ nodes, focusedIndex, onClickNode }) {
+    return (
+        <div class="tree" role="tree">
+            {nodes.map((node, index) => (
+                <TreeNode key={node.key} node={node} focused={index === focusedIndex} first={index === 0}
+                    onClick={() => onClickNode(node, index)} />
+            ))}
+        </div>
+    );
+}
+
+function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
     const { settings, proposed, inventory } = state;
     const connection = settings.token ? 'Paired' : settings.fingerprint ? 'Certificate trusted · pair next' : 'Not paired';
     return (
@@ -90,9 +109,8 @@ function DirigeraPanel({ state }) {
             {inventory ? [
                 <h2 key="heading">Inventory</h2>,
                 <p key="counts">{inventory.rooms.length} rooms · {inventory.devices.length} devices · {inventory.scenes.length} scenes</p>,
-                <InventoryList key="rooms" heading="Rooms" names={inventory.rooms.map(room => room.name)} />,
-                <InventoryList key="devices" heading="Devices" names={inventory.devices.map(deviceText)} />,
-                <InventoryList key="scenes" heading="Scenes" names={inventory.scenes.map(scene => scene.name)} />
+                <p key="hint" class="muted">Right: browse · OK: open or close a room</p>,
+                <InventoryTree key="tree" nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
             ] : null}
         </>
     );
@@ -117,22 +135,22 @@ function DiagnosticsPanel({ state }) {
     );
 }
 
-function PanelContent({ page, state }) {
+function PanelContent({ page, state, tree, focusedNode, onClickNode }) {
     if (page === 'settings') return <SettingsPanel state={state} />;
-    if (page === 'dirigera') return <DirigeraPanel state={state} />;
+    if (page === 'dirigera') return <DirigeraPanel state={state} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
     return <DiagnosticsPanel state={state} />;
 }
 
 // The right-hand details pane. It scrolls on its own (Right focuses it, Up/Down scroll),
 // and starts at the top again whenever the page changes.
-export function Panel({ page, state, focused, panelRef, onClick }) {
+export function Panel({ page, state, focused, panelRef, onClick, tree, focusedNode, onClickNode }) {
     useLayoutEffect(() => { if (panelRef.current) panelRef.current.scrollTop = 0; }, [page]);
     useEffect(() => { // on narrow screens the panel sits below the choices
         if (focused && panelRef.current && panelRef.current.scrollIntoView) panelRef.current.scrollIntoView(false);
     }, [focused]);
     return (
         <section ref={panelRef} id="panel" class={'panel' + (focused ? ' focused' : '')} onClick={onClick}>
-            <PanelContent page={page} state={state} />
+            <PanelContent page={page} state={state} tree={tree} focusedNode={focused ? focusedNode : -1} onClickNode={onClickNode} />
         </section>
     );
 }
