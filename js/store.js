@@ -31,7 +31,6 @@ function create(platform, options) {
         operation: null,                    // running one-shot request: { row, label }
         deviceSync: { error: null },        // background inventory refresh (Home tiles)
         vocTrends: {},                      // sensor id -> { reference, referenceAt, trend } (climate.js)
-        keyLog: [],                         // newest first: { id, at, type: 'down' | 'up', code, repeat } (Diagnostics)
         weather: null,                      // { location, place, forecast, fetchedAt, loading, error } for Home
         logs: [],                           // newest first: { id, text, kind, at }
         lastNotice: ''
@@ -509,15 +508,6 @@ function create(platform, options) {
         });
     }
 
-    // Remote keys as the TV delivers them, for Diagnostics: shows whether the TV reports key
-    // releases and repeats, which the long press on OK relies on.
-    const KEY_LOG_SIZE = 40;
-    let nextKeyId = 1;
-    function logKey(type, code, repeat) {
-        state.keyLog = [{ id: nextKeyId++, at: Date.now(), type, code, repeat: !!repeat }].concat(state.keyLog).slice(0, KEY_LOG_SIZE);
-        changed();
-    }
-
     // New inventory from the hub; sensor VOC readings feed their trend.
     function setInventory(inventory) {
         state.inventory = inventory;
@@ -603,7 +593,6 @@ function create(platform, options) {
         colourPreset,
         shiftHue,
         shiftSaturation,
-        logKey,
         triggerScene,
         syncDevices,
         forgetPairing,

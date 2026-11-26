@@ -513,8 +513,6 @@ async function run() {
   assert.strictEqual(text('#page-heading h1'), 'Diagnostics');
   assert(document.querySelectorAll('#log li').length > 0);
   assert(/Browser engine:/.test(document.querySelector('.panel').textContent));
-  assert(/Remote keys \(40\)/.test(text('.panel')), 'Diagnostics lists the latest remote keys');
-  assert(/up OK \(13\)/.test(text('.key-log')) && /down OK \(13\)/.test(text('.key-log')), 'presses and releases are both logged');
   row('Browser-only HTTPS test').click();
   await settle();
   assert(/no hub request/.test(text('#toast')));

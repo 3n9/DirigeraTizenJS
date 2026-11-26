@@ -219,36 +219,6 @@ function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
     );
 }
 
-// Remote keys as the TV delivers them, newest first, with the time since the event before. Holding
-// OK should show repeated "down" events and one "up" at the end; the long press relies on that.
-const KEY_NAMES = { 13: 'OK', 37: 'Left', 38: 'Up', 39: 'Right', 40: 'Down', 10009: 'Back', 27: 'Esc', 427: 'CH▲', 428: 'CH▼',
-    10252: 'Play/Pause', 415: 'Play' };
-const time = at => {
-    const date = new Date(at);
-    return clock(date) + '.' + ('00' + date.getMilliseconds()).slice(-3);
-};
-
-function KeyLog({ entries }) {
-    return (
-        <>
-            <h2>Remote keys ({entries.length})</h2>
-            {entries.length ? (
-                <ol class="log key-log">
-                    {entries.map((entry, index) => {
-                        const before = entries[index + 1];
-                        return (
-                            <li key={entry.id}>
-                                {time(entry.at) + '  ' + entry.type + ' ' + (KEY_NAMES[entry.code] || 'key') + ' (' + entry.code + ')' +
-                                    (entry.repeat ? ' repeat' : '') + (before ? '  +' + (entry.at - before.at) + ' ms' : '')}
-                            </li>
-                        );
-                    })}
-                </ol>
-            ) : <p class="muted">Hold OK on a light tile on Home, then come back here to see what the remote sent.</p>}
-        </>
-    );
-}
-
 // Every sensor's numeric attributes under the hub's own names: shows what the hub really sends,
 // to check the field names the climate display relies on (README, "Indoor climate").
 function SensorReadings({ inventory }) {
@@ -281,7 +251,6 @@ function DiagnosticsPanel({ state }) {
             <p class="muted">Browser engine: {browserEngine()}</p>
             <p class="muted">User agent: {typeof navigator === 'undefined' ? 'unknown' : navigator.userAgent}</p>
             <SensorReadings inventory={state.inventory} />
-            <KeyLog entries={state.keyLog || []} />
             <h2>Log ({state.logs.length})</h2>
             <ol id="log" class="log">
                 {state.logs.map(entry => (

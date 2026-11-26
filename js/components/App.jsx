@@ -198,7 +198,6 @@ export function App({ store, platform }) {
     latestView.current = view;
     const onKey = useRef(null);
     onKey.current = event => {
-        store.logKey('down', event.keyCode, event.repeat);
         const current = latestView.current;
         // OK held on a device tile. While a hold is under way every OK press belongs to it (key
         // repeats, or press/release pairs), including after the settings have opened.
@@ -276,7 +275,6 @@ export function App({ store, platform }) {
     // the release does nothing.
     const onKeyUp = useRef(null);
     onKeyUp.current = event => {
-        store.logKey('up', event.keyCode, event.repeat);
         const pressed = hold.current;
         if (event.keyCode !== Nav.KEY.ENTER || !pressed) return;
         event.preventDefault();
