@@ -1,7 +1,15 @@
 /* Remote-control navigation as a pure function of the view state (no DOM). */
 'use strict';
 
-const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385 };
+const KEY = {
+    LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385,
+    CHANNEL_UP: 427, CHANNEL_DOWN: 428, PAGE_UP: 33, PAGE_DOWN: 34
+};
+// TV keys that must be registered with tizen.tvinputdevice before the app receives them.
+const TV_KEYS = ['ChannelUp', 'ChannelDown'];
+const ROWS_PER_PAGE = 5;
+const isPageUp = code => code === KEY.CHANNEL_UP || code === KEY.PAGE_UP;
+const isPageDown = code => code === KEY.CHANNEL_DOWN || code === KEY.PAGE_DOWN;
 const TABS = ['home', 'settings', 'dirigera'];
 
 function initialView() {
@@ -34,7 +42,8 @@ function focusPanel(view) {
 
 // Focus regions: 'tabs' (top menu) -> 'content' (choices on the left) -> 'panel' (details on the right).
 // Returns null when the key is not handled (the browser keeps its default),
-// otherwise { view, effect } where effect is null, 'activate', 'quit', 'scrollUp' or 'scrollDown'.
+// otherwise { view, effect } where effect is null, 'activate', 'quit', 'scrollUp', 'scrollDown',
+// 'pageUp' or 'pageDown'. Channel Up/Down (Page Up/Down in a browser) move a page at a time.
 function handleKey(view, code, rowCount) {
     if (view.editing) return null; // the text entry handles its own keys
     const result = (next, effect) => ({ view: next || view, effect: effect || null });
@@ -44,6 +53,8 @@ function handleKey(view, code, rowCount) {
         if (back || code === KEY.LEFT) return result({ ...view, region: 'content' });
         if (code === KEY.UP) return result(null, 'scrollUp');
         if (code === KEY.DOWN) return result(null, 'scrollDown');
+        if (isPageUp(code)) return result(null, 'pageUp');
+        if (isPageDown(code)) return result(null, 'pageDown');
         if (code === KEY.RIGHT || code === KEY.ENTER) return result();
         return null;
     }
@@ -63,10 +74,12 @@ function handleKey(view, code, rowCount) {
     }
     if (code === KEY.UP) return result(view.rowIndex > 0 ? { ...view, rowIndex: view.rowIndex - 1 } : { ...view, region: 'tabs' });
     if (code === KEY.DOWN) return result({ ...view, rowIndex: Math.min(view.rowIndex + 1, Math.max(rowCount - 1, 0)) });
+    if (isPageUp(code)) return result({ ...view, rowIndex: Math.max(view.rowIndex - ROWS_PER_PAGE, 0) });
+    if (isPageDown(code)) return result({ ...view, rowIndex: Math.min(view.rowIndex + ROWS_PER_PAGE, Math.max(rowCount - 1, 0)) });
     if (code === KEY.LEFT) return result({ ...view, region: 'tabs' });
     if (code === KEY.RIGHT) return result(focusPanel(view));
     if (code === KEY.ENTER) return result(null, 'activate');
     return null;
 }
 
-module.exports = { KEY, TABS, initialView, selectTab, showPage, focusRow, focusPanel, handleKey };
+module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, handleKey };

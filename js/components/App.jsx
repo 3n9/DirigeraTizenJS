@@ -21,19 +21,22 @@ function modeText(platform, state) {
 
 function hintText(view) {
     if (view.editing) return 'OK: save · Back: cancel';
-    if (view.region === 'panel') return 'Up/Down: scroll · Left/Back: choices';
+    if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
         const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
-        return 'Up/Down: move · OK: select · ' + details + ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
+        return 'Up/Down: move · CH▲/▼: page · OK: select · ' + details + ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
     }
     return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
 }
 
-// Scroll by most of the visible height, keeping a little overlap so the reader keeps their place.
-function scrollPanel(element, direction) {
+// Arrows scroll a few lines; Channel Up/Down scroll most of the visible height, with a little
+// overlap so the reader keeps their place.
+const SCROLL_FRACTION = { scrollUp: -0.3, scrollDown: 0.3, pageUp: -0.85, pageDown: 0.85 };
+
+function scrollPanel(element, effect) {
     if (!element) return;
-    const step = Math.max(80, Math.round(element.clientHeight * 0.75));
-    element.scrollTop = Math.max(0, element.scrollTop + direction * step);
+    const step = Math.round(Math.max(200, element.clientHeight) * SCROLL_FRACTION[effect]);
+    element.scrollTop = Math.max(0, element.scrollTop + step);
 }
 
 export function App({ store, platform }) {
@@ -98,8 +101,7 @@ export function App({ store, platform }) {
         event.preventDefault();
         if (result.effect === 'activate') activate(rows[rowIndex]);
         else if (result.effect === 'quit') store.quit();
-        else if (result.effect === 'scrollUp') scrollPanel(panel.current, -1);
-        else if (result.effect === 'scrollDown') scrollPanel(panel.current, 1);
+        else if (SCROLL_FRACTION[result.effect]) scrollPanel(panel.current, result.effect);
         else setView(result.view);
     };
     useLayoutEffect(() => {
