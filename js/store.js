@@ -32,6 +32,7 @@ function create(platform, options) {
         lastNotice: ''
     };
     let pairGeneration = 0;
+    let hubGeneration = 0;    // invalidates replies from a forgotten or replaced pairing
     let weatherGeneration = 0;
     let controlVersion = 0;   // bumped by every device change; older background syncs are dropped
     const controls = {};      // deviceId -> { inFlight, queued, confirmed } for device changes
@@ -103,6 +104,9 @@ function create(platform, options) {
         }
         state.settings.token = null;
         state.inventory = null;
+        state.deviceSync = { error: null };
+        hubGeneration++;
+        Object.keys(controls).forEach(id => { delete controls[id]; });
         return true;
     }
 
@@ -396,10 +400,12 @@ function create(platform, options) {
 
     function sendDeviceChange(device) {
         const control = controls[device.id];
+        const generation = hubGeneration;
         const attributes = control.queued;
         control.queued = null;
         control.inFlight = true;
         platform.call(CMD.DEVICE_SET, hubArgs({ token: state.settings.token, id: device.id, attributes }), 15000, error => {
+            if (generation !== hubGeneration) return;
             control.inFlight = false;
             if (error) {
                 Object.assign(device, control.confirmed);
@@ -438,7 +444,9 @@ function create(platform, options) {
     function triggerScene(id) {
         const scene = state.inventory ? state.inventory.scenes.filter(item => item.id === id)[0] : null;
         if (!scene || !canControl()) return;
+        const generation = hubGeneration;
         platform.call(CMD.SCENE_TRIGGER, hubArgs({ token: state.settings.token, id }), 15000, error => {
+            if (generation !== hubGeneration) return;
             if (error) handleError('Scene ' + scene.name, error);
             else notice('Scene "' + scene.name + '" started.', 'ok');
             if (!error) syncDevices(); // the scene changed lights; show their new state
@@ -448,8 +456,10 @@ function create(platform, options) {
     // Quiet inventory refresh for the Home tiles: no log entry unless the error changes.
     function syncDevices() {
         if (!state.settings.token || !state.credentialReady || state.operation || state.pairing.phase !== 'idle') return;
+        const generation = hubGeneration;
         const version = controlVersion;
         platform.call(CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, (error, inventory) => {
+            if (generation !== hubGeneration) return;
             if (error) {
                 const repeated = state.deviceSync.error === error.message;
                 state.deviceSync = { error: error.message };

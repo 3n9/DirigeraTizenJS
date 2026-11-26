@@ -406,6 +406,46 @@ test('background sync: errors logged once, older results dropped, rejected token
   assert.strictEqual(state.inventory, null);
 });
 
+test('late inventory from a forgotten pairing cannot restore old rooms', () => {
+  const { platform, store, state } = paired();
+  store.syncDevices();
+  store.forgetPairing();
+  const oldInventory = INVENTORY();
+  platform.reply(CMD.INVENTORY, null, oldInventory);
+  assert.strictEqual(state.settings.token, null);
+  assert.strictEqual(state.inventory, null);
+});
+
+test('late error from a previous hub cannot clear the new pairing', () => {
+  const { platform, store, state } = paired();
+  store.syncDevices();
+  assert(store.setAddress('192.168.1.30'));
+  state.settings.fingerprint = PIN_B;
+  state.settings.token = 'new-token';
+  platform.secret = 'new-token';
+  platform.reply(CMD.INVENTORY, { code: 'UNAUTHORIZED', message: 'old token rejected' });
+  assert.strictEqual(state.settings.token, 'new-token');
+  assert.strictEqual(platform.secret, 'new-token');
+  assert.strictEqual(state.deviceSync.error, null);
+});
+
+test('late device error cannot affect a new hub with the same device ID', () => {
+  const { platform, store, state } = paired();
+  store.toggleDevice('lamp');
+  assert(store.setAddress('192.168.1.30'));
+  state.settings.fingerprint = PIN_B;
+  state.settings.token = 'new-token';
+  platform.secret = 'new-token';
+  state.inventory = INVENTORY();
+  store.toggleDevice('lamp');
+  assert.strictEqual(platform.pending(CMD.DEVICE_SET), 2);
+  platform.reply(CMD.DEVICE_SET, { code: 'UNAUTHORIZED', message: 'old token rejected' });
+  assert.strictEqual(state.settings.token, 'new-token');
+  assert.strictEqual(lamp(state).isOn, true);
+  platform.reply(CMD.DEVICE_SET, null, {});
+  assert.strictEqual(state.settings.token, 'new-token');
+});
+
 test('no device requests without pairing', () => {
   const { platform, store, state } = setup({});
   store.syncDevices();
