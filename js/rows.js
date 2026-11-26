@@ -75,6 +75,12 @@ function pageRows(page, state, view, now) {
     return Tiles.buildTiles(state); // home
 }
 
+// 'theme' or 'clock' when that Settings row (which opens options in the panel) is at `index`.
+function settingsSection(state, index) {
+    const row = settingsRows(state)[index];
+    return row && (row.id === 'theme' || row.id === 'clock') ? row.id : null;
+}
+
 function buildRows(page, state, view, now) {
     return pageRows(page, state, view, now).map(row => {
         const busy = progress(row, state, now);
@@ -82,4 +88,4 @@ function buildRows(page, state, view, now) {
     });
 }
 
-module.exports = { buildRows, capitalize, groupedFingerprint };
+module.exports = { buildRows, settingsSection, capitalize, groupedFingerprint };

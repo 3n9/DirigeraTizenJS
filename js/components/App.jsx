@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import * as Nav from '../nav.js';
-import { buildRows } from '../rows.js';
+import { buildRows, settingsSection as sectionAt } from '../rows.js';
 import { TILE_COLUMNS } from '../tiles.js';
 import { buildTree } from '../tree.js';
 import Themes from '../themes.js';
@@ -61,14 +61,13 @@ export function App({ store, platform }) {
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
-    const settingsSection = current => {
-        const item = buildRows('settings', state, current, Date.now())[current.rowIndex];
-        return item && (item.id === 'clock' || item.id === 'theme') ? item.id : null;
-    };
+    const settingsSection = current => (current.page === 'settings' ? sectionAt(state, current.rowIndex) : null);
+    const section = settingsSection(view);
     const treeFor = current => {
         if (current.page === 'dirigera') return buildTree(state.inventory, current.expanded);
-        if (current.page !== 'settings' || current.region !== 'panel' || !settingsSection(current)) return [];
-        if (settingsSection(current) !== 'clock') return Themes.buildTree(settings.theme, current.expanded);
+        const shown = current.region === 'panel' ? settingsSection(current) : null;
+        if (!shown) return [];
+        if (shown === 'theme') return Themes.buildTree(settings.theme, current.expanded);
         return [
             { key: 'clock-timeFormat', kind: 'option', clockOption: 'timeFormat', title: 'Time format',
                 detail: settings.timeFormat === '24' ? '24-hour · OK: switch' : '12-hour · OK: switch' },
@@ -208,7 +207,7 @@ export function App({ store, platform }) {
                             settings={settings} onFinishEdit={finishEdit}
                             onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
                         {view.page !== 'settings' || view.region === 'panel' ? <Panel page={view.page} state={state}
-                            settingsSection={settingsSection(view)} panelRef={panel} focused={view.region === 'panel'}
+                            settingsSection={section} panelRef={panel} focused={view.region === 'panel'}
                             onClick={() => setView(current => Nav.focusPanel(current))}
                             tree={tree} focusedNode={panelIndex}
                             onClickNode={(node, index) => {
@@ -223,7 +222,7 @@ export function App({ store, platform }) {
             </div>
         </main>,
         <footer key="footer">
-            <span id="hint">{hintText(view, tree.length > 0, settingsSection(view))}</span>
+            <span id="hint">{hintText(view, tree.length > 0, section)}</span>
             <span id="toast" role="status">{state.lastNotice}</span>
         </footer>
     ];

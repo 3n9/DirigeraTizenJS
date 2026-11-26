@@ -12,7 +12,7 @@ const Model = require('../js/model.js');
 const ClockText = require('../js/clock.js');
 const Themes = require('../js/themes.js');
 const Nav = require('../js/nav.js');
-const { buildRows } = require('../js/rows.js');
+const { buildRows, settingsSection } = require('../js/rows.js');
 
 const root = path.join(__dirname, '..');
 const K = Nav.KEY;
@@ -100,6 +100,7 @@ const baseState = {
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
 assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'placeholder', 'placeholder']);
+assert.deepStrictEqual([0, 1, 2, 3, 9].map(index => settingsSection(baseState, index)), [null, 'theme', 'clock', null, null]);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
