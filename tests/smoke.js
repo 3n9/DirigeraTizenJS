@@ -137,7 +137,7 @@ var server = https.createServer({ key: fs.readFileSync(path.join(dir, 'key.pem')
       attributes: { customName: 'Lamp', isOn: true, lightLevel: 40, colorTemperature: 2700, colorTemperatureMin: 4000, colorTemperatureMax: 2202 },
       capabilities: { canReceive: ['customName', 'isOn', 'lightLevel', 'colorTemperature'] }
     }, { id: 'd2', type: 'sensor', isReachable: false, attributes: { customName: 'Motion' }, capabilities: {} }, {
-      id: 'd3', type: 'sensor', deviceType: 'environmentSensor', isReachable: true, room: { id: 'r1', name: 'Living room' },
+      id: 'd3', relationId: 'rel-air', type: 'sensor', deviceType: 'environmentSensor', isReachable: true, room: { id: 'r1', name: 'Living room' },
       attributes: { customName: 'Air', currentTemperature: 21.4, currentRH: 45, currentPM25: 4, vocIndex: 102, currentCO2: 'n/a',
         batteryPercentage: 80, firmwareVersion: '1.0' },
       capabilities: { canReceive: ['customName'] }
@@ -222,19 +222,19 @@ test('inventory with token', function (done) {
     assert.ifError(error);
     assert.deepStrictEqual(inventory.rooms, [{ id: 'r1', name: 'Living room' }, { id: '', name: '(unnamed)' }]);
     assert.deepStrictEqual(inventory.devices, [{
-      id: 'd1_1', name: 'Lamp', type: 'light', roomId: 'r1', roomName: 'Living room', reachable: true,
+      id: 'd1_1', relationId: null, name: 'Lamp', type: 'light', roomId: 'r1', roomName: 'Living room', reachable: true,
       isOn: true, lightLevel: 40, canToggle: true, canDim: true, colorTemperature: 2700,
       warmthRange: { warm: 2202, cool: 4000 }, canWarmth: true, sensor: null, raw: null
     }, {
-      id: 'd2', name: 'Motion', type: 'sensor', roomId: null, roomName: null, reachable: false,
+      id: 'd2', relationId: null, name: 'Motion', type: 'sensor', roomId: null, roomName: null, reachable: false,
       isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, sensor: null, raw: {}
     }, {
-      id: 'd3', name: 'Air', type: 'environmentSensor', roomId: 'r1', roomName: 'Living room', reachable: true,
+      id: 'd3', relationId: 'rel-air', name: 'Air', type: 'environmentSensor', roomId: 'r1', roomName: 'Living room', reachable: true,
       isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false,
       sensor: { temperature: 21.4, humidity: 45, pm25: 4, voc: 102, battery: 80 },
       raw: { batteryPercentage: 80, currentPM25: 4, currentRH: 45, currentTemperature: 21.4, vocIndex: 102 }
     }, {
-      id: 'd4', name: 'Remote', type: 'lightController', roomId: null, roomName: null, reachable: true,
+      id: 'd4', relationId: null, name: 'Remote', type: 'lightController', roomId: null, roomName: null, reachable: true,
       isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, sensor: null, raw: null
     }]);
     assert.deepStrictEqual(inventory.scenes, [{ id: 's1', name: 'Evening' }]);

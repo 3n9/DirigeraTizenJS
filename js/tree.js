@@ -32,7 +32,7 @@ function deviceNode(device, groupId) {
 function groups(inventory) {
     const rooms = inventory.rooms.slice().sort(byName).map(room => ({ id: 'room-' + room.id, name: room.name, room, devices: [] }));
     const noRoom = { id: NO_ROOM, name: 'No room', devices: [] };
-    inventory.devices.forEach(device => {
+    Climate.combineDevices(inventory.devices).forEach(device => { // a sensor's parts are one device
         const group = rooms.filter(item => (device.roomId && item.room.id === device.roomId) ||
             (!device.roomId && device.roomName && item.name === device.roomName))[0] || noRoom;
         group.devices.push(device);

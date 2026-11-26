@@ -224,7 +224,9 @@ function SensorReadings({ inventory }) {
                 const fields = Object.keys(device.raw).map(key => key + ' ' + device.raw[key]).join(', ');
                 return (
                     <p key={device.id} class="raw-readings">
-                        {device.name + ' · ' + device.type + (device.roomName ? ' · ' + device.roomName : '') + ': ' + (fields || 'no numeric attributes')}
+                        {device.name + ' · ' + device.type + (device.roomName ? ' · ' + device.roomName : '') +
+                            ' · id ' + device.id + (device.relationId ? ' · relation ' + device.relationId : '') + ': ' +
+                            (fields || 'no numeric attributes')}
                     </p>
                 );
             })}

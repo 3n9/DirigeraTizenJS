@@ -17,8 +17,8 @@ const sampleLight = (id, name, roomId, roomName, isOn, lightLevel, canDim, kelvi
     colorTemperature: kelvin || null, warmthRange: kelvin ? { warm: 2202, cool: 4000 } : null, canWarmth: !!kelvin
 });
 // The three IKEA climate sensors, with raw attributes as the service passes them along.
-const sampleSensor = (id, name, roomId, roomName, raw) => ({
-    id, name, type: 'environmentSensor', roomId, roomName, reachable: true, isOn: null, lightLevel: null,
+const sampleSensor = (id, name, roomId, roomName, raw, relationId) => ({
+    id, relationId: relationId || null, name, type: 'environmentSensor', roomId, roomName, reachable: true, isOn: null, lightLevel: null,
     canToggle: false, canDim: false, raw,
     sensor: [['temperature', 'currentTemperature'], ['humidity', 'currentRH'], ['pm25', 'currentPM25'], ['voc', 'vocIndex'],
         ['co2', 'currentCO2'], ['battery', 'batteryPercentage']].reduce((readings, pair) => {
@@ -38,8 +38,9 @@ const SAMPLE_INVENTORY = {
             { currentPM25: 4, currentRH: 45, currentTemperature: 21.4, vocIndex: 102 }),
         sampleSensor('sensor-2', 'ALPSTUGA', 'room-2', 'Kitchen',
             { currentCO2: 1180, currentPM25: 6, currentRH: 41, currentTemperature: 22.3 }),
-        sampleSensor('sensor-3', 'TIMMERFLOTTE', 'room-3', 'Bedroom',
-            { batteryPercentage: 12, currentRH: 52, currentTemperature: 19.6 })
+        // TIMMERFLOTTE arrives as two hub devices (temperature, humidity), as Matter sensors do.
+        sampleSensor('sensor-3_1', 'TIMMERFLOTTE', 'room-3', 'Bedroom', { batteryPercentage: 12, currentTemperature: 19.6 }, 'relation-3'),
+        sampleSensor('sensor-3_2', 'TIMMERFLOTTE', 'room-3', 'Bedroom', { currentRH: 52 }, 'relation-3')
     ],
     scenes: [{ id: 'scene-1', name: 'Evening' }, { id: 'scene-2', name: 'Bright' }]
 };

@@ -120,6 +120,8 @@ The hub reports IKEA's climate and air sensors as `deviceType: "environmentSenso
 | CO₂ (ppm) | `currentCO2` | | ✓ | |
 | Battery (%) | `batteryPercentage` | | | ✓ |
 
+A sensor that the hub lists as several devices (TIMMERFLOTTE over Matter can arrive as one device for temperature and one for humidity) is shown as one sensor with all its readings. Parts belong together when the hub links them (`relationId`), when their ids differ only in a `_1`/`_2` suffix, or when they have the same name and room and measure different things; Diagnostics shows each hub device's id and relation, to see how a sensor was matched.
+
 - **Inside** (weather card): the median temperature and humidity of all reachable sensors, and the worst air rating (Good, Fair or Poor, from PM2.5 and CO₂).
 - **Room headings** on Home and rooms in the inventory tree: that room's median temperature and humidity.
 - **Warnings** (Home, at most three lines, worst first): CO₂ above 1000 ppm (ventilate; above 1400 open a window now), PM2.5 above 35 µg/m³ (above 120 high), humidity outside 30–60%, sensor battery at 15% or less. Nothing is shown while all readings are fine.

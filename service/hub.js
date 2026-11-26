@@ -356,6 +356,9 @@ function deviceSummary(device) {
   var room = isObject(device.room) ? device.room : {};
   return {
     id: String(device.id || ''),
+    // Links the parts of one product that the hub lists as separate devices (a Matter sensor
+    // can arrive as one device for temperature and another for humidity).
+    relationId: typeof device.relationId === 'string' && device.relationId ? device.relationId : null,
     name: name(attributes.customName),
     type: String(device.deviceType || device.type || 'unknown'),
     roomId: room.id ? String(room.id) : null,

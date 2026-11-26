@@ -71,4 +71,32 @@ trends = Climate.updateTrends(trends, withVoc(95), 17 * minute);
 assert.strictEqual(trends['1'].trend, 'down');
 assert.deepStrictEqual(Climate.updateTrends(trends, { devices: [] }, 18 * minute), {}, 'removed sensors are dropped');
 
+// one physical sensor reported as several hub devices
+const part = (id, name, readings, extra) => Object.assign({ id, relationId: null, name, roomId: 'r3', roomName: 'Bedroom', reachable: true,
+  sensor: readings }, extra);
+const merged = devices => Climate.combineDevices(devices).filter(device => device.sensor);
+let combined = merged([part('a', 'TIMMERFLOTTE', { temperature: 19.6, battery: 12 }, { relationId: 'x' }),
+  { id: 'lamp', name: 'Lamp', sensor: null }, part('b', 'TIMMERFLOTTE', { humidity: 52 }, { relationId: 'x' })]);
+assert.strictEqual(combined.length, 1, 'parts with the same relationId are one sensor');
+assert.deepStrictEqual(combined[0].sensor, { temperature: 19.6, battery: 12, humidity: 52 });
+assert.deepStrictEqual([combined[0].id, combined[0].name, combined[0].parts.length], ['a', 'TIMMERFLOTTE', 2]);
+assert.strictEqual(Climate.combineDevices([part('a', 'T', { temperature: 1 }), { id: 'lamp', sensor: null }]).length, 2, 'other devices stay');
+combined = merged([part('uuid-1_1', 'Sensor temperature', { temperature: 20 }), part('uuid-1_2', 'Sensor humidity', { humidity: 50 })]);
+assert.deepStrictEqual([combined.length, combined[0].name], [1, 'Sensor'], 'ids differing only in a suffix; the shared name');
+combined = merged([part('p', 'TIMMERFLOTTE', { temperature: 20 }), part('q', 'TIMMERFLOTTE', { humidity: 50 })]);
+assert.strictEqual(combined.length, 1, 'same name and room, measuring different things');
+assert.strictEqual(merged([part('p', 'TIMMERFLOTTE', { temperature: 20, humidity: 40 }),
+  part('q', 'TIMMERFLOTTE', { temperature: 22, humidity: 45 })]).length, 2, 'two complete sensors with one default name stay apart');
+assert.strictEqual(merged([part('p', 'TIMMERFLOTTE', { temperature: 20 }), part('q', 'TIMMERFLOTTE', { humidity: 50 }, { roomId: 'r9' })]).length, 2,
+  'different rooms stay apart');
+assert.strictEqual(merged([part('p', 'T', { temperature: 20 }, { relationId: 'x' }), part('q', 'T', { humidity: 50 }, { relationId: 'y' })]).length, 2,
+  'different relations stay apart');
+combined = merged([part('a', 'T', { temperature: 20 }, { relationId: 'x', reachable: false }), part('b', 'T', { temperature: 21, humidity: 50 }, { relationId: 'x' })]);
+assert.deepStrictEqual([combined[0].reachable, combined[0].sensor.temperature], [true, 21], 'a reachable part wins over a stale one');
+const split = { devices: [part('a', 'TIMMERFLOTTE', { temperature: 19.6, battery: 12 }, { relationId: 'x' }),
+  part('b', 'TIMMERFLOTTE', { humidity: 52 }, { relationId: 'x' })] };
+assert.strictEqual(Climate.sensorsOf(split).length, 1);
+assert.deepStrictEqual(Climate.details(Climate.sensorsOf(split)[0]).map(row => row.label), ['Temperature', 'Humidity', 'Battery'],
+  'one card with both readings');
+
 console.log('Climate tests passed');

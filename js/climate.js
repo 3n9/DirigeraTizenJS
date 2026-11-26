@@ -21,8 +21,59 @@ const RATINGS = ['Good', 'Fair', 'Poor'];
 
 const isNumber = value => typeof value === 'number' && isFinite(value);
 
-// Devices with at least one climate reading (the service sets `sensor` only for those).
-const sensorsOf = inventory => (inventory ? inventory.devices.filter(device => device.sensor) : []);
+// ---------- one physical sensor, several hub devices ----------
+// A Matter sensor such as TIMMERFLOTTE can reach the hub as one device per measurement (one for
+// temperature, one for humidity). Such parts are merged into one sensor. Parts belong together
+// when the hub links them (same relationId), when their ids differ only in a "_1"/"_2" suffix, or
+// (as a last resort) when they have the same name and room and measure different things, so two
+// complete sensors that kept the same default name are never merged.
+const readingKeys = device => Object.keys(device.sensor || {}).filter(key => key !== 'battery');
+const baseId = id => String(id).replace(/_\d+$/, '');
+
+function sameProduct(group, device) {
+    if (group.relationId || device.relationId) return group.relationId === device.relationId;
+    if (baseId(group.id) === baseId(device.id)) return true;
+    const keys = readingKeys(group);
+    return group.name === device.name && group.roomId === device.roomId && group.roomName === device.roomName &&
+        !readingKeys(device).some(key => keys.indexOf(key) >= 0);
+}
+
+// The shared start of the parts' names ("TIMMERFLOTTE temperature" + "TIMMERFLOTTE humidity" ->
+// "TIMMERFLOTTE"), or the first name when they share too little.
+function sharedName(names) {
+    let prefix = names[0];
+    names.forEach(name => { while (name.indexOf(prefix) !== 0) prefix = prefix.slice(0, -1); });
+    prefix = prefix.replace(/[\s\-–·:]+$/, '');
+    return prefix.length >= 3 ? prefix : names[0];
+}
+
+// The device list with the parts of each sensor merged: the sensor takes the first part's place,
+// its readings are the union of the parts' readings, and it is reachable when any part is.
+function combineDevices(devices) {
+    const list = [];
+    devices.forEach(device => {
+        if (!device.sensor) {
+            list.push(device);
+            return;
+        }
+        const group = list.filter(item => item.parts && sameProduct(item, device))[0];
+        if (!group) {
+            list.push(Object.assign({}, device, { parts: [device], sensor: Object.assign({}, device.sensor) }));
+            return;
+        }
+        group.parts.push(device);
+        // Readings from a reachable part win over a stale one from an unreachable part.
+        const ordered = group.parts.filter(part => !part.reachable).concat(group.parts.filter(part => part.reachable));
+        group.sensor = ordered.reduce((readings, part) => Object.assign(readings, part.sensor), {});
+        group.reachable = group.parts.some(part => part.reachable);
+        group.name = sharedName(group.parts.map(part => part.name));
+    });
+    return list;
+}
+
+// Sensors with at least one climate reading (the service sets `sensor` only for those), each
+// physical sensor once.
+const sensorsOf = inventory => (inventory ? combineDevices(inventory.devices).filter(device => device.sensor) : []);
 const live = sensors => sensors.filter(sensor => sensor.reachable);
 
 function median(values) {
@@ -145,4 +196,4 @@ function updateTrends(previous, inventory, now) {
     return next;
 }
 
-module.exports = { LIMITS, sensorsOf, median, summary, climateText, inRoom, warnings, details, shortText, updateTrends, airLevel };
+module.exports = { LIMITS, combineDevices, sensorsOf, median, summary, climateText, inRoom, warnings, details, shortText, updateTrends, airLevel };
