@@ -19,6 +19,7 @@ function normalize(saved) {
         title: normalizeTitle(saved.title),
         location: typeof saved.location === 'string' ? saved.location.trim().slice(0, 80) : '',
         theme: Themes.migrate(saved.theme) || Themes.migrate(saved.wallpaper) || 'midnight',
+        temperatureUnit: saved.temperatureUnit === 'F' ? 'F' : 'C',
         timeFormat: saved.timeFormat === '24' ? '24' : '12',
         showSeconds: saved.showSeconds === true,
         navigationSounds: saved.navigationSounds === true,
@@ -29,7 +30,7 @@ function normalize(saved) {
 // The fields that may be written to plain storage.
 function publicState(settings) {
     return { address: settings.address, fingerprint: settings.fingerprint, title: normalizeTitle(settings.title),
-        location: settings.location, theme: settings.theme,
+        location: settings.location, theme: settings.theme, temperatureUnit: settings.temperatureUnit,
         timeFormat: settings.timeFormat, showSeconds: settings.showSeconds, navigationSounds: settings.navigationSounds,
         screenMovement: settings.screenMovement };
 }

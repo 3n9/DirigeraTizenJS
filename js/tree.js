@@ -30,18 +30,18 @@ function groupDetail(devices) {
     return devices.length + (devices.length === 1 ? ' device' : ' devices');
 }
 
-function deviceNode(device, groupId) {
+function deviceNode(device, groupId, temperatureUnit) {
     const state = deviceDetail(device);
     return {
         key: 'device-' + device.id, kind: 'item', groupId, depth: 1, title: device.name, icon: deviceIcon(device.type),
-        detail: device.sensor ? Climate.shortText(device) || 'Sensor' : [typeName(device.type), state].filter(Boolean).join(' · '),
+        detail: device.sensor ? Climate.shortText(device, temperatureUnit) || 'Sensor' : [typeName(device.type), state].filter(Boolean).join(' · '),
         dim: !device.reachable, battery: batteryOf(device), lowBattery: lowBattery(device),
         on: device.reachable && device.isOn === true
     };
 }
 
 // Groups in display order: rooms by name, then devices without a known room, then scenes.
-function groups(inventory) {
+function groups(inventory, temperatureUnit) {
     const rooms = inventory.rooms.slice().sort(byName).map(room => ({ id: 'room-' + room.id, name: room.name, room, devices: [] }));
     const noRoom = { id: NO_ROOM, name: 'No room', devices: [] };
     Climate.combineDevices(inventory.devices).forEach(device => { // a sensor's parts are one device
@@ -51,7 +51,7 @@ function groups(inventory) {
     });
     const list = rooms.concat(noRoom.devices.length ? [noRoom] : []).map(group => ({
         id: group.id, title: group.name, detail: groupDetail(group.devices), icon: group.id === NO_ROOM ? 'device' : 'room',
-        children: group.devices.slice().sort(byName).map(device => deviceNode(device, group.id))
+        children: group.devices.slice().sort(byName).map(device => deviceNode(device, group.id, temperatureUnit))
     }));
     if (inventory.scenes.length) {
         list.push({
@@ -64,11 +64,11 @@ function groups(inventory) {
     return list;
 }
 
-function buildTree(inventory, expanded) {
+function buildTree(inventory, expanded, temperatureUnit) {
     if (!inventory) return [];
     const open = expanded || {};
     const nodes = [];
-    groups(inventory).forEach(group => {
+    groups(inventory, temperatureUnit).forEach(group => {
         const isOpen = open[group.id] === true;
         nodes.push({ key: 'group-' + group.id, kind: 'group', groupId: group.id, depth: 0, title: group.title, icon: group.icon,
             detail: group.detail, expanded: isOpen, childCount: group.children.length });

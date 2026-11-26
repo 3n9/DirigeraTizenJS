@@ -51,7 +51,7 @@ const sensorsOnly = show({
 });
 assert.strictEqual(text(sensorsOnly, '.devices-empty'), 'No lights, outlets or scenes on the hub yet.');
 assert.strictEqual(text(sensorsOnly, '.climate-warnings li'), 'Office CO₂ 1500 ppm · open a window now', 'warnings show without tiles');
-assert.strictEqual(text(sensorsOnly, '.weather__inside .weather__stats'), 'Temperature21.0°Humidity45%AirPoor',
+assert.strictEqual(text(sensorsOnly, '.weather__inside .weather__stats'), 'Temperature21.0°CHumidity45%AirPoor',
     'Inside uses three sensor stat boxes');
 assert.strictEqual(show({ settings: { token: 'token', location: '', timeFormat: '24', showSeconds: false,
     screenMovement: false } }).querySelector('.home').style.transform, '', 'screen movement can be disabled');

@@ -19,7 +19,9 @@ const K = Nav.KEY;
 
 // ---------- model ----------
 assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, title: 'DIRIGERA', location: '', theme: 'midnight',
-  timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true });
+  temperatureUnit: 'C', timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true });
+assert.strictEqual(Model.normalize({ temperatureUnit: 'F' }).temperatureUnit, 'F');
+assert.strictEqual(Model.normalize({ temperatureUnit: 'fahrenheit' }).temperatureUnit, 'C');
 assert.strictEqual(Model.normalize({ screenMovement: false }).screenMovement, false);
 assert.strictEqual(Model.normalize({ screenMovement: 'false' }).screenMovement, true);
 assert.strictEqual(Model.normalize({ title: '  My   home  ' }).title, 'My home');
@@ -55,7 +57,8 @@ assert.deepStrictEqual(Weather.splitLocation(' Paris , France '), { name: 'Paris
 assert.strictEqual(Weather.describe(0, false).symbol, '☾');
 assert.strictEqual(Weather.describe(63, true).text, 'Rain');
 assert.strictEqual(Weather.describe(1234).text, 'Unknown');
-assert.strictEqual(Weather.degrees(-0.4), '0°');
+assert.strictEqual(Weather.degrees(-0.4), '0°C');
+assert.strictEqual(Weather.degrees(0, 'F'), '32°F');
 assert.strictEqual(Weather.pickPlace('X', { results: [{ name: 'X' }] }), null, 'places without coordinates are rejected');
 assert.throws(() => Weather.parseForecast({}), /no current conditions/);
 
@@ -119,10 +122,11 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'movement', 'accessibility', 'placeholder', 'placeholder']);
-assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 9].map(index => settingsSection(baseState, index)),
-  [null, 'theme', 'clock', null, null, null, null]);
-assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[5].toggle, false);
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'movement', 'temperatureUnit', 'accessibility', 'placeholder', 'placeholder']);
+assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6, 9].map(index => settingsSection(baseState, index)),
+  [null, 'theme', 'clock', null, null, null, null, null]);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[6].toggle, false);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[5].value, '°C');
 assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[4].toggle, true);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
@@ -291,9 +295,9 @@ async function run() {
   assert.strictEqual(document.querySelectorAll('.tile .icon').length, 6, 'every tile and chip has an icon');
   // Indoor climate from the sample sensors: medians inside, the room's climate in its heading,
   // and warnings only for readings that need attention.
-  assert.strictEqual(text('.weather__inside .weather__stats'), 'Temperature21.4°Humidity45%AirFair',
+  assert.strictEqual(text('.weather__inside .weather__stats'), 'Temperature21.4°CHumidity45%AirFair',
     'Inside shows median temperature, humidity and the worst air rating in three boxes');
-  assert.deepStrictEqual(Array.from(document.querySelectorAll('.section-climate')).map(node => node.textContent), ['22.3° · 41%', '21.4° · 45%']);
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.section-climate')).map(node => node.textContent), ['22.3°C · 41%', '21.4°C · 45%']);
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.climate-warnings li')).map(node => node.textContent),
     ['Kitchen CO₂ 1180 ppm · ventilate', 'TIMMERFLOTTE battery 12% · replace soon']);
   await press(K.DOWN); await press(K.ENTER); // expanded forecast
@@ -539,6 +543,30 @@ async function run() {
   await settle();
   assert.strictEqual(saved('dirigerajs.preview.settings').screenMovement, true);
 
+  row('Temperature unit').click();
+  await settle();
+  assert.strictEqual(saved('dirigerajs.preview.settings').temperatureUnit, 'F');
+  assert.strictEqual(row('Temperature unit').querySelector('.row-value').textContent, '°F');
+  assert.strictEqual($('.panel'), null, 'temperature unit changes on its row');
+  document.querySelectorAll('.tab')[0].click();
+  await settle(400); // preview geocoding and forecast each reply after 150 ms
+  assert.strictEqual(text('.weather__temp'), '38°F');
+  assert(/Temperature70\.5°F/.test(text('.weather__inside .weather__stats')));
+  assert(/72\.1°F/.test(text('.section-climate')));
+  await press(K.DOWN); await press(K.ENTER);
+  assert.strictEqual(text('.forecast-expanded-temp'), '39°F / 31°F');
+  assert(/70\.5°F/.test(text('.indoor-card .indoor-rows')));
+  await press(K.BACK);
+  document.querySelectorAll('.tab')[1].click();
+  await settle();
+  row('Temperature unit').click();
+  await settle();
+  assert.strictEqual(saved('dirigerajs.preview.settings').temperatureUnit, 'C');
+  await press(K.ENTER);
+  assert.strictEqual(saved('dirigerajs.preview.settings').temperatureUnit, 'F', 'OK also switches units');
+  await press(K.ENTER);
+  assert.strictEqual(saved('dirigerajs.preview.settings').temperatureUnit, 'C');
+
   row('App title').click();
   await settle();
   input = $('#entry');
@@ -621,7 +649,7 @@ async function run() {
   await press(K.ENTER);
   assert.deepStrictEqual(nodeTitles(), ['Bedroom', 'Kitchen', 'Living room', 'Ceiling light', 'Floor lamp', 'VINDSTYRKA', 'Scenes']);
   assert(/light · On · 70%/.test(Array.from(document.querySelectorAll('.tree-node.item'))[1].textContent));
-  assert(/21\.4° · 45% · PM2\.5 4 · VOC 102/.test(Array.from(document.querySelectorAll('.tree-node.item'))[2].textContent),
+  assert(/21\.4°C · 45% · PM2\.5 4 · VOC 102/.test(Array.from(document.querySelectorAll('.tree-node.item'))[2].textContent),
     'a sensor shows its readings');
   await press(K.RIGHT);
   assert.strictEqual(focusedNode(), 'Ceiling light', 'Right enters an open room');
@@ -662,13 +690,13 @@ async function run() {
   document.querySelectorAll('.tab')[0].click();
   await settle();
   assert(/Pair with your DIRIGERA hub/.test(text('.devices-empty')), 'no tiles after forgetting the pairing');
-  assert.strictEqual(text('.weather__temp'), '3°', 'current temperature');
+  assert.strictEqual(text('.weather__temp'), '3°C', 'current temperature');
   assert.strictEqual(text('#weather-title'), 'Sample city');
   assert.strictEqual(document.querySelectorAll('.weather > .weather__stats > div').length, 3);
   assert.strictEqual(document.querySelectorAll('.hourly li').length, 6, 'six upcoming hours');
   assert.strictEqual($('.weather__hourly').nextElementSibling.className, 'weather__inside',
     'Inside follows the hourly forecast');
-  assert(/H 4° L -1°/.test(text('.weather__feels')));
+  assert(/H 4°C L -1°C/.test(text('.weather__feels')));
   assert.strictEqual($('.weather-hint'), null, 'the weather card has no forecast hint');
   await press(K.DOWN);
   assert($('.weather.focused'), 'Down from Home menu focuses weather even without paired devices');

@@ -18,6 +18,8 @@ function settingsRows(state) {
         { key: 'title', id: 'title', section: 'App', title: 'App title', detail: settings.title || 'DIRIGERA' },
         { key: 'movement', id: 'movement', section: 'App', title: 'Screen movement', toggle: settings.screenMovement,
             detail: 'Shifts the screen slightly to help reduce burn-in from static content' },
+        { key: 'temperatureUnit', id: 'temperatureUnit', section: 'App', title: 'Temperature unit',
+            detail: 'Applies to weather and indoor sensors', value: settings.temperatureUnit === 'F' ? '°F' : '°C' },
         { key: 'accessibility', id: 'accessibility', section: 'Accessibility', title: 'Navigation sounds',
             toggle: settings.navigationSounds, detail: 'Plays a quiet tick when remote focus moves' },
         { key: 'rooms', id: 'placeholder', section: 'Coming later', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },

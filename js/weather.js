@@ -2,6 +2,8 @@
    response parsing as pure functions. The store does the requests through the platform. */
 'use strict';
 
+const Temperature = require('./temperature.js');
+
 const REFRESH_MS = 20 * 60 * 1000;   // how often the forecast is renewed
 // Stored with cached forecasts; bump it whenever parseForecast's output changes, so older
 // caches are fetched again once instead of being shown with missing fields.
@@ -116,7 +118,7 @@ function parseForecast(response) {
     };
 }
 
-const degrees = value => (value === null || value === undefined ? '–' : Math.round(value) + '°');
+const degrees = (value, unit) => Temperature.format(value, unit);
 
 module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_HOURS, describe, iconName, splitLocation, geocodeUrl, pickPlace,
     forecastUrl, parseForecast, degrees };

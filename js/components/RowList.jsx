@@ -48,9 +48,10 @@ function Row({ row, focused, editing, initialValue, onClick, onFinishEdit }) {
 
     const hasSwitch = typeof row.toggle === 'boolean';
     const className = 'row' + (focused ? ' focused' : '') + (row.busy ? ' busy' : row.disabled ? ' disabled' : '') +
-        (hasSwitch ? ' has-switch' : '');
+        (hasSwitch ? ' has-switch' : '') + (row.value ? ' has-value' : '');
     return (
         <div ref={element} class={className} role="button" aria-pressed={hasSwitch ? row.toggle : undefined}
+            aria-label={row.value ? row.title + ': ' + row.value + '. OK to change.' : undefined}
             onClick={event => { if (event.target.tagName !== 'INPUT') onClick(); }}>
             {row.opens ? <span class="row-chevron" aria-hidden="true">›</span> : null}
             <span class="title">{row.title}</span>
@@ -58,6 +59,7 @@ function Row({ row, focused, editing, initialValue, onClick, onFinishEdit }) {
             {hasSwitch ? <span class={'switch row-switch' + (row.toggle ? ' on' : '')} aria-hidden="true">
                 <span class="switch-label">{row.toggle ? 'On' : 'Off'}</span><span class="knob" />
             </span> : null}
+            {row.value ? <span class="row-value" aria-hidden="true">{row.value}</span> : null}
             {editing ? <TextEntry field={row.id} initial={initialValue} onFinish={onFinishEdit} /> : null}
         </div>
     );

@@ -300,6 +300,13 @@ function create(platform, options) {
         notice(enabled ? 'Screen movement on.' : 'Screen movement off.');
     }
 
+    function setTemperatureUnit(unit) {
+        if (unit !== 'C' && unit !== 'F') return;
+        state.settings.temperatureUnit = unit;
+        persist();
+        notice((unit === 'F' ? 'Fahrenheit' : 'Celsius') + ' selected.');
+    }
+
     // ---------- hub ----------
 
     function setAddress(address) {
@@ -593,6 +600,7 @@ function create(platform, options) {
         setShowSeconds,
         setNavigationSounds,
         setScreenMovement,
+        setTemperatureUnit,
         refreshWeather,
         setAddress,
         pickHub,

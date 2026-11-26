@@ -93,7 +93,7 @@ export function App({ store, platform }) {
     const settingsSection = current => (current.page === 'settings' ? sectionAt(state, current.rowIndex) : null);
     const section = settingsSection(view);
     const treeFor = current => {
-        if (current.page === 'dirigera') return buildTree(state.inventory, current.expanded);
+        if (current.page === 'dirigera') return buildTree(state.inventory, current.expanded, settings.temperatureUnit);
         const shown = current.region === 'panel' ? settingsSection(current) : null;
         if (!shown) return [];
         if (shown === 'theme') return Themes.buildCards(settings.theme);
@@ -149,6 +149,7 @@ export function App({ store, platform }) {
         theme: () => setView(openSection),
         clock: () => setView(openSection),
         movement: () => store.setScreenMovement(!settings.screenMovement),
+        temperatureUnit: () => store.setTemperatureUnit(settings.temperatureUnit === 'F' ? 'C' : 'F'),
         accessibility: () => store.setNavigationSounds(!settings.navigationSounds),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),

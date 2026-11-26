@@ -9,6 +9,8 @@
      and never rated on its own. */
 'use strict';
 
+const Temperature = require('./temperature.js');
+
 const LIMITS = {
     humidityLow: 30, humidityHigh: 60,
     pm25Fair: 35, pm25Poor: 120,
@@ -86,7 +88,7 @@ function median(values) {
     return list.length % 2 ? list[middle] : (list[middle - 1] + list[middle]) / 2;
 }
 
-const temperature = value => (Math.round(value * 10) / 10).toFixed(1) + '°';
+const temperature = (value, unit) => Temperature.format(value, unit, 1);
 const percent = value => Math.round(value) + '%';
 const ppm = value => Math.round(value) + ' ppm';
 const micrograms = value => Math.round(value) + ' µg/m³';
@@ -118,9 +120,9 @@ function summary(sensors) {
     };
 }
 
-// "21.4° · 45%" (what is known), or ''.
-function climateText(values) {
-    return [isNumber(values.temperature) ? temperature(values.temperature) : '',
+// "21.4°C · 45%" (what is known), or ''.
+function climateText(values, unit) {
+    return [isNumber(values.temperature) ? temperature(values.temperature, unit) : '',
         isNumber(values.humidity) ? percent(values.humidity) : ''].filter(Boolean).join(' · ');
 }
 
@@ -157,11 +159,11 @@ function warnings(inventory) {
 const ARROWS = { up: ' ↑', down: ' ↓', steady: '' };
 
 // Rows for the expanded forecast's "Indoors" cards: [{ label, value, note }].
-function details(device, trend) {
+function details(device, trend, unit) {
     const r = device.sensor;
     const rows = [];
     const level = value => RATINGS[airLevel(value)];
-    if (isNumber(r.temperature)) rows.push({ label: 'Temperature', value: temperature(r.temperature), note: '' });
+    if (isNumber(r.temperature)) rows.push({ label: 'Temperature', value: temperature(r.temperature, unit), note: '' });
     if (isNumber(r.humidity)) rows.push({ label: 'Humidity', value: percent(r.humidity), note: humidityNote(r.humidity) });
     if (isNumber(r.pm25)) rows.push({ label: 'PM2.5', value: micrograms(r.pm25), note: level({ pm25: r.pm25 }) });
     if (isNumber(r.co2)) rows.push({ label: 'CO₂', value: ppm(r.co2), note: level({ co2: r.co2 }) });
@@ -170,10 +172,10 @@ function details(device, trend) {
     return rows;
 }
 
-// Short readings for a sensor's line in the inventory tree: "21.4° · 45% · PM2.5 4".
-function shortText(device) {
+// Short readings for a sensor's line in the inventory tree: "21.4°C · 45% · PM2.5 4".
+function shortText(device, unit) {
     const r = device.sensor;
-    return [climateText(r), isNumber(r.pm25) ? 'PM2.5 ' + Math.round(r.pm25) : '', isNumber(r.co2) ? 'CO₂ ' + Math.round(r.co2) : '',
+    return [climateText(r, unit), isNumber(r.pm25) ? 'PM2.5 ' + Math.round(r.pm25) : '', isNumber(r.co2) ? 'CO₂ ' + Math.round(r.co2) : '',
         isNumber(r.voc) ? 'VOC ' + Math.round(r.voc) : ''].filter(Boolean).join(' · ');
 }
 

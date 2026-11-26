@@ -36,7 +36,7 @@ function fakePlatform(options) {
       }
     },
     loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, title: 'DIRIGERA', location: '', theme: 'midnight',
-      timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true }, opts.settings),
+      temperatureUnit: 'C', timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true }, opts.settings),
     saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
     directHttpsTest: (address, callback) => callback(null, { status: 200 }),
     cached: Object.assign({}, opts.cached),
@@ -280,6 +280,17 @@ test('screen movement preference persists and rejects non-booleans', () => {
   assert.strictEqual(platform.saved[platform.saved.length - 1].screenMovement, false);
   const count = platform.saved.length;
   store.setScreenMovement('false');
+  assert.strictEqual(platform.saved.length, count);
+});
+
+test('temperature unit persists and rejects unknown units', () => {
+  const { platform, store, state } = setup({});
+  assert.strictEqual(state.settings.temperatureUnit, 'C');
+  store.setTemperatureUnit('F');
+  assert.strictEqual(state.settings.temperatureUnit, 'F');
+  assert.strictEqual(platform.saved[platform.saved.length - 1].temperatureUnit, 'F');
+  const count = platform.saved.length;
+  store.setTemperatureUnit('fahrenheit');
   assert.strictEqual(platform.saved.length, count);
 });
 

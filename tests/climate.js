@@ -18,7 +18,8 @@ const sensors = Climate.sensorsOf(inventory);
 assert.deepStrictEqual(sensors.map(item => item.id), ['1', '2', '3', '4'], 'devices without readings are not sensors');
 assert.deepStrictEqual(Climate.summary(sensors), { temperature: 21.44, humidity: 45, air: 'Fair', count: 3 },
   'medians over reachable sensors; worst air rating');
-assert.strictEqual(Climate.climateText(Climate.summary(sensors)), '21.4° · 45%');
+assert.strictEqual(Climate.climateText(Climate.summary(sensors)), '21.4°C · 45%');
+assert.strictEqual(Climate.climateText(Climate.summary(sensors), 'F'), '70.6°F · 45%');
 assert.deepStrictEqual(Climate.summary([]), { temperature: null, humidity: null, air: null, count: 0 });
 assert.strictEqual(Climate.climateText({ temperature: null, humidity: 40 }), '40%');
 assert.strictEqual(Climate.median([3, 1, 2, 10]), 2.5);
@@ -47,13 +48,14 @@ assert.deepStrictEqual(Climate.warnings(null), []);
 
 // detail rows and the tree's short text
 assert.deepStrictEqual(Climate.details(sensors[0], 'up'), [
-  { label: 'Temperature', value: '21.4°', note: '' },
+  { label: 'Temperature', value: '21.4°C', note: '' },
   { label: 'Humidity', value: '45%', note: 'Comfortable' },
   { label: 'PM2.5', value: '4 µg/m³', note: 'Good' },
   { label: 'VOC index', value: '102 ↑', note: '100 = usual' }
 ]);
 assert.deepStrictEqual(Climate.details(sensors[2]).map(row => row.label + ' ' + row.note), ['Temperature ', 'Humidity Comfortable', 'Battery Low']);
-assert.strictEqual(Climate.shortText(sensors[1]), '22.3° · 41% · PM2.5 6 · CO₂ 1180');
+assert.strictEqual(Climate.shortText(sensors[1]), '22.3°C · 41% · PM2.5 6 · CO₂ 1180');
+assert.strictEqual(Climate.shortText(sensors[1], 'F'), '72.1°F · 41% · PM2.5 6 · CO₂ 1180');
 
 // VOC trend against a reference about 15 minutes old
 const minute = 60 * 1000;

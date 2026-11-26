@@ -3,6 +3,7 @@ import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import { Icon } from './Icon.jsx';
 import Climate from '../climate.js';
+import Temperature from '../temperature.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
 // OLED panels or leave retention on LCDs.
@@ -49,13 +50,13 @@ const percent = value => reading(value, number => Math.round(number) + '%');
 const hourLabel = time => time.slice(11, 16);
 
 // The hub may be unpaired or have no climate sensors; keep the Inside section in the same place.
-function Indoor({ indoor }) {
+function Indoor({ indoor, unit }) {
     return (
         <section class="weather__inside" aria-labelledby="inside-title">
             <h3 class="weather__eyebrow" id="inside-title">Inside</h3>
             {indoor && indoor.count ? (
                 <dl class="weather__stats">
-                    <div><dt>Temperature</dt><dd>{reading(indoor.temperature, value => value.toFixed(1) + '°')}</dd></div>
+                    <div><dt>Temperature</dt><dd>{Temperature.format(indoor.temperature, unit, 1)}</dd></div>
                     <div><dt>Humidity</dt><dd>{percent(indoor.humidity)}</dd></div>
                     <div><dt>Air</dt><dd class={indoor.air ? 'air-' + indoor.air.toLowerCase() : ''}>{indoor.air || '–'}</dd></div>
                 </dl>
@@ -64,7 +65,7 @@ function Indoor({ indoor }) {
     );
 }
 
-function WeatherCard({ weather, location, indoor, focused, onClick }) {
+function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
     const className = 'weather' + (focused ? ' focused' : '');
     const forecast = weather && weather.forecast;
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
@@ -84,9 +85,9 @@ function WeatherCard({ weather, location, indoor, focused, onClick }) {
                 <div class="weather__now">
                     <Icon name={Weather.iconName(current.code, current.isDay)} className="weather__icon" />
                     <div class="weather__summary">
-                        <p class="weather__temp">{Weather.degrees(current.temperature)}</p>
+                        <p class="weather__temp">{Weather.degrees(current.temperature, unit)}</p>
                         <p class="weather__cond">{now.text}</p>
-                        <p class="weather__feels">Feels like {Weather.degrees(current.apparent)} · H {Weather.degrees(today && today.max)} L {Weather.degrees(today && today.min)}</p>
+                        <p class="weather__feels">Feels like {Weather.degrees(current.apparent, unit)} · H {Weather.degrees(today && today.max, unit)} L {Weather.degrees(today && today.min, unit)}</p>
                     </div>
                 </div>
                 <dl class="weather__stats">
@@ -100,19 +101,19 @@ function WeatherCard({ weather, location, indoor, focused, onClick }) {
                         {hours.map(hour => <li key={hour.time}>
                             <time dateTime={hour.time}>{hourLabel(hour.time)}</time>
                             <Icon name={Weather.iconName(hour.code, hour.isDay)} />
-                            <span class="hourly__temp">{Weather.degrees(hour.temperature)}</span>
+                            <span class="hourly__temp">{Weather.degrees(hour.temperature, unit)}</span>
                         </li>)}
                     </ol> : <p class="weather__unavailable">Hourly forecast unavailable.</p>}
                 </section>
             </> : <p class="weather-message">{!location ? 'Set a location in Settings to show the weather.'
                 : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading weather for ' + location + '…'}</p>}
-            <Indoor indoor={indoor} />
+            <Indoor indoor={indoor} unit={unit} />
         </section>
     );
 }
 
 // Indoor readings in the expanded forecast: every reading of every sensor, one card each.
-function IndoorDetails({ sensors, trends }) {
+function IndoorDetails({ sensors, trends, unit }) {
     if (!sensors.length) return null;
     // Cards are named by room; the sensor's own name only tells two sensors in one room apart.
     const shared = sensor => sensors.filter(other => other.roomName === sensor.roomName).length > 1;
@@ -131,7 +132,7 @@ function IndoorDetails({ sensors, trends }) {
                             </div>
                         </div>
                         <dl class="indoor-rows">
-                            {Climate.details(sensor, trends[sensor.id] && trends[sensor.id].trend).map(row => [
+                            {Climate.details(sensor, trends[sensor.id] && trends[sensor.id].trend, unit).map(row => [
                                 <dt key={row.label + '-label'}>{row.label}</dt>,
                                 <dd key={row.label + '-value'}>{row.value}{row.note ? <span class="indoor-note">{row.note}</span> : null}</dd>
                             ])}
@@ -143,7 +144,7 @@ function IndoorDetails({ sensors, trends }) {
     );
 }
 
-function ForecastDetails({ weather, location, sensors, trends, forecastRef, style }) {
+function ForecastDetails({ weather, location, sensors, trends, unit, forecastRef, style }) {
     const days = weather && weather.forecast ? weather.forecast.daily.slice(0, Weather.FORECAST_DAYS) : [];
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
     return (
@@ -152,7 +153,7 @@ function ForecastDetails({ weather, location, sensors, trends, forecastRef, styl
                 <h1>{place || 'Weather forecast'}</h1>
             </div>
             <div class="forecast-expanded-body" ref={forecastRef}>
-            <IndoorDetails sensors={sensors} trends={trends} />
+            <IndoorDetails sensors={sensors} trends={trends} unit={unit} />
             {days.length ? <h2 class="section-title">Forecast</h2> : null}
             {days.length ? (
                 <div class="forecast-expanded-grid">
@@ -171,7 +172,7 @@ function ForecastDetails({ weather, location, sensors, trends, forecastRef, styl
                                 <div class={'forecast-expanded-symbol' + (condition.text.indexOf('Snow') === 0 ? ' snow' : '')}
                                     title={condition.text}>{condition.symbol}</div>
                                 <div class="forecast-expanded-condition">{condition.text}</div>
-                                <div class="forecast-expanded-temp">{Weather.degrees(day.max)} / {Weather.degrees(day.min)}</div>
+                                <div class="forecast-expanded-temp">{Weather.degrees(day.max, unit)} / {Weather.degrees(day.min, unit)}</div>
                                 <div class="forecast-expanded-precip">Precipitation {amount}</div>
                                 <div class="forecast-expanded-chance">Peak chance {chance}</div>
                             </div>
@@ -290,12 +291,13 @@ export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, for
     // The expanded forecast can stay open for hours too, so it shifts the same way.
     const sensors = state.settings.token ? Climate.sensorsOf(state.inventory) : [];
     if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}
-        sensors={sensors} trends={state.vocTrends || {}} forecastRef={forecastRef} style={style} />;
+        sensors={sensors} trends={state.vocTrends || {}} unit={state.settings.temperatureUnit} forecastRef={forecastRef} style={style} />;
     return (
         <div class="home" style={style}>
             <div class="home-info">
                 <Clock timeFormat={state.settings.timeFormat} showSeconds={state.settings.showSeconds} />
-                <WeatherCard weather={state.weather} location={state.settings.location} indoor={Climate.summary(sensors)} focused={weatherFocused}
+                <WeatherCard weather={state.weather} location={state.settings.location} indoor={Climate.summary(sensors)}
+                    unit={state.settings.temperatureUnit} focused={weatherFocused}
                     onClick={onClickWeather} />
             </div>
             <Devices state={state} tiles={tiles} focusedIndex={focusedIndex} onClickTile={onClickTile} />

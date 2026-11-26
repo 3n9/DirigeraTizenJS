@@ -65,9 +65,10 @@ function buildTiles(state) {
 
     const sensors = Climate.sensorsOf(inventory);
     roomSections(inventory).forEach(room => {
-        // The room's climate in its heading ("21.4° · 45%"), like a Home Assistant area card.
+        // The room's climate in its heading ("21.4°C · 45%"), like a Home Assistant area card.
         const climate = room.key === 'no-room' ? ''
-            : Climate.climateText(Climate.summary(Climate.inRoom(sensors, room.room ? room.room.id : null, room.title)));
+            : Climate.climateText(Climate.summary(Climate.inRoom(sensors, room.room ? room.room.id : null, room.title)),
+                state.settings.temperatureUnit);
         const section = { key: room.key, kind: 'room', title: room.title, climate, detail: sectionDetail(room.devices) };
         room.devices.sort(byName).forEach((device, index) => tiles.push({
             key: 'device-' + device.id, id: 'device', deviceId: device.id, icon: deviceIcon(device.type),
