@@ -1,0 +1,148 @@
+/* Indoor climate from the hub's environment sensors (VINDSTYRKA, ALPSTUGA, TIMMERFLOTTE) as pure
+   functions: summaries for the Home weather card and room headings, warnings that appear only
+   when a reading needs attention, and the detail rows of the expanded forecast.
+   Limits (sources in the README, "Indoor climate"):
+   - humidity: 30–60% (ASHRAE comfort range; 40–60% is the stricter common target);
+   - PM2.5: IKEA's VINDSTYRKA bands, good up to 35 µg/m³, poor above 120;
+   - CO₂: 1000 ppm is the usual "ventilate" level (Health Canada), 1400 ppm poor;
+   - VOC index: relative, 100 is the sensor's own 24-hour average, so it is shown as a trend
+     and never rated on its own. */
+'use strict';
+
+const LIMITS = {
+    humidityLow: 30, humidityHigh: 60,
+    pm25Fair: 35, pm25Poor: 120,
+    co2Fair: 1000, co2Poor: 1400,
+    batteryLow: 15,
+    vocChange: 10,                  // index points that count as rising or falling
+    trendWindowMs: 15 * 60 * 1000   // compared with the reading about this long ago
+};
+const RATINGS = ['Good', 'Fair', 'Poor'];
+
+const isNumber = value => typeof value === 'number' && isFinite(value);
+
+// Devices with at least one climate reading (the service sets `sensor` only for those).
+const sensorsOf = inventory => (inventory ? inventory.devices.filter(device => device.sensor) : []);
+const live = sensors => sensors.filter(sensor => sensor.reachable);
+
+function median(values) {
+    const list = values.filter(isNumber).sort((a, b) => a - b);
+    if (!list.length) return null;
+    const middle = Math.floor(list.length / 2);
+    return list.length % 2 ? list[middle] : (list[middle - 1] + list[middle]) / 2;
+}
+
+const temperature = value => (Math.round(value * 10) / 10).toFixed(1) + '°';
+const percent = value => Math.round(value) + '%';
+const ppm = value => Math.round(value) + ' ppm';
+const micrograms = value => Math.round(value) + ' µg/m³';
+
+// 0 good, 1 fair, 2 poor, or -1 when the sensor measures neither PM2.5 nor CO₂.
+function airLevel(readings) {
+    let level = -1;
+    if (isNumber(readings.pm25)) level = Math.max(level, readings.pm25 > LIMITS.pm25Poor ? 2 : readings.pm25 > LIMITS.pm25Fair ? 1 : 0);
+    if (isNumber(readings.co2)) level = Math.max(level, readings.co2 > LIMITS.co2Poor ? 2 : readings.co2 > LIMITS.co2Fair ? 1 : 0);
+    return level;
+}
+
+function humidityNote(value) {
+    if (value < LIMITS.humidityLow) return 'Dry';
+    if (value > LIMITS.humidityHigh) return 'Humid';
+    return 'Comfortable';
+}
+
+// { temperature, humidity, air ('Good' | 'Fair' | 'Poor' | null), count } over the reachable
+// sensors; medians, so one sensor next to a radiator does not skew the result.
+function summary(sensors) {
+    const list = live(sensors);
+    const level = list.reduce((worst, sensor) => Math.max(worst, airLevel(sensor.sensor)), -1);
+    return {
+        temperature: median(list.map(sensor => sensor.sensor.temperature)),
+        humidity: median(list.map(sensor => sensor.sensor.humidity)),
+        air: level < 0 ? null : RATINGS[level],
+        count: list.length
+    };
+}
+
+// "21.4° · 45%" (what is known), or ''.
+function climateText(values) {
+    return [isNumber(values.temperature) ? temperature(values.temperature) : '',
+        isNumber(values.humidity) ? percent(values.humidity) : ''].filter(Boolean).join(' · ');
+}
+
+// The sensors of one room. A room from the hub's room list (roomId set) takes sensors with that
+// id, or without an id but with its name; a room known only by name takes sensors of that name.
+function inRoom(sensors, roomId, roomName) {
+    return sensors.filter(sensor => (roomId
+        ? sensor.roomId === roomId || (!sensor.roomId && sensor.roomName === roomName)
+        : sensor.roomName === roomName));
+}
+
+// Readings that need attention, worst first: [{ key, level: 'fair' | 'poor', text }].
+function warnings(inventory) {
+    const list = [];
+    live(sensorsOf(inventory)).forEach(device => {
+        const r = device.sensor;
+        const place = device.roomName || device.name;
+        const add = (kind, level, text) => list.push({ key: device.id + '-' + kind, level, text });
+        if (isNumber(r.co2) && r.co2 > LIMITS.co2Fair) {
+            add('co2', r.co2 > LIMITS.co2Poor ? 'poor' : 'fair', place + ' CO₂ ' + ppm(r.co2) + ' · ' +
+                (r.co2 > LIMITS.co2Poor ? 'open a window now' : 'ventilate'));
+        }
+        if (isNumber(r.pm25) && r.pm25 > LIMITS.pm25Fair) {
+            add('pm25', r.pm25 > LIMITS.pm25Poor ? 'poor' : 'fair', place + ' PM2.5 ' + micrograms(r.pm25) + ' · ' +
+                (r.pm25 > LIMITS.pm25Poor ? 'particles high' : 'particles raised'));
+        }
+        if (isNumber(r.humidity) && r.humidity < LIMITS.humidityLow) add('humidity', 'fair', place + ' humidity ' + percent(r.humidity) + ' · air is dry');
+        if (isNumber(r.humidity) && r.humidity > LIMITS.humidityHigh) add('humidity', 'fair', place + ' humidity ' + percent(r.humidity) + ' · ventilate against damp');
+        if (isNumber(r.battery) && r.battery <= LIMITS.batteryLow) add('battery', 'fair', device.name + ' battery ' + percent(r.battery) + ' · replace soon');
+    });
+    return list.filter(item => item.level === 'poor').concat(list.filter(item => item.level !== 'poor'));
+}
+
+const ARROWS = { up: ' ↑', down: ' ↓', steady: '' };
+
+// Rows for the expanded forecast's "Indoors now" cards: [{ label, value, note }].
+function details(device, trend) {
+    const r = device.sensor;
+    const rows = [];
+    const level = value => RATINGS[airLevel(value)];
+    if (isNumber(r.temperature)) rows.push({ label: 'Temperature', value: temperature(r.temperature), note: '' });
+    if (isNumber(r.humidity)) rows.push({ label: 'Humidity', value: percent(r.humidity), note: humidityNote(r.humidity) });
+    if (isNumber(r.pm25)) rows.push({ label: 'PM2.5', value: micrograms(r.pm25), note: level({ pm25: r.pm25 }) });
+    if (isNumber(r.co2)) rows.push({ label: 'CO₂', value: ppm(r.co2), note: level({ co2: r.co2 }) });
+    if (isNumber(r.voc)) rows.push({ label: 'VOC index', value: Math.round(r.voc) + (ARROWS[trend] || ''), note: '100 = usual' });
+    if (isNumber(r.battery)) rows.push({ label: 'Battery', value: percent(r.battery), note: r.battery <= LIMITS.batteryLow ? 'Low' : '' });
+    return rows;
+}
+
+// Short readings for a sensor's line in the inventory tree: "21.4° · 45% · PM2.5 4".
+function shortText(device) {
+    const r = device.sensor;
+    return [climateText(r), isNumber(r.pm25) ? 'PM2.5 ' + Math.round(r.pm25) : '', isNumber(r.co2) ? 'CO₂ ' + Math.round(r.co2) : '',
+        isNumber(r.voc) ? 'VOC ' + Math.round(r.voc) : ''].filter(Boolean).join(' · ');
+}
+
+// VOC trends: each sensor's reading is compared with a reference taken about 15 minutes earlier
+// (readings arrive every minute, too close together to show a change). Returns the new map
+// { deviceId: { reference, referenceAt, trend } }.
+function updateTrends(previous, inventory, now) {
+    const next = {};
+    sensorsOf(inventory).forEach(device => {
+        const value = device.sensor.voc;
+        if (!isNumber(value)) return;
+        const old = previous && previous[device.id];
+        if (!old) {
+            next[device.id] = { reference: value, referenceAt: now, trend: 'steady' };
+            return;
+        }
+        const change = value - old.reference;
+        const trend = change >= LIMITS.vocChange ? 'up' : change <= -LIMITS.vocChange ? 'down' : 'steady';
+        next[device.id] = now - old.referenceAt >= LIMITS.trendWindowMs
+            ? { reference: value, referenceAt: now, trend }
+            : { reference: old.reference, referenceAt: old.referenceAt, trend: trend === 'steady' ? old.trend : trend };
+    });
+    return next;
+}
+
+module.exports = { LIMITS, sensorsOf, median, summary, climateText, inRoom, warnings, details, shortText, updateTrends, airLevel };

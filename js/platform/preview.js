@@ -14,16 +14,30 @@ const SAMPLE_TOKEN = 'sample-token';
 const sampleLight = (id, name, roomId, roomName, isOn, lightLevel, canDim) => ({
     id, name, type: 'light', roomId, roomName, reachable: true, isOn, lightLevel, canToggle: true, canDim
 });
+// The three IKEA climate sensors, with raw attributes as the service passes them along.
+const sampleSensor = (id, name, roomId, roomName, raw) => ({
+    id, name, type: 'environmentSensor', roomId, roomName, reachable: true, isOn: null, lightLevel: null,
+    canToggle: false, canDim: false, raw,
+    sensor: [['temperature', 'currentTemperature'], ['humidity', 'currentRH'], ['pm25', 'currentPM25'], ['voc', 'vocIndex'],
+        ['co2', 'currentCO2'], ['battery', 'batteryPercentage']].reduce((readings, pair) => {
+        if (typeof raw[pair[1]] === 'number') readings[pair[0]] = raw[pair[1]];
+        return readings;
+    }, {})
+});
 const SAMPLE_INVENTORY = {
-    rooms: [{ id: 'room-1', name: 'Living room' }, { id: 'room-2', name: 'Kitchen' }],
+    rooms: [{ id: 'room-1', name: 'Living room' }, { id: 'room-2', name: 'Kitchen' }, { id: 'room-3', name: 'Bedroom' }],
     devices: [
         sampleLight('light-1', 'Floor lamp', 'room-1', 'Living room', true, 70, true),
         sampleLight('light-2', 'Ceiling light', 'room-1', 'Living room', false, 100, true),
         sampleLight('light-3', 'Worktop light', 'room-2', 'Kitchen', true, 40, true),
         { id: 'outlet-1', name: 'Coffee machine', type: 'outlet', roomId: 'room-2', roomName: 'Kitchen', reachable: true,
             isOn: false, lightLevel: null, canToggle: true, canDim: false },
-        { id: 'sensor-1', name: 'Temperature sensor', type: 'sensor', roomId: 'room-1', roomName: 'Living room', reachable: true,
-            isOn: null, lightLevel: null, canToggle: false, canDim: false }
+        sampleSensor('sensor-1', 'VINDSTYRKA', 'room-1', 'Living room',
+            { currentPM25: 4, currentRH: 45, currentTemperature: 21.4, vocIndex: 102 }),
+        sampleSensor('sensor-2', 'ALPSTUGA', 'room-2', 'Kitchen',
+            { currentCO2: 1180, currentPM25: 6, currentRH: 41, currentTemperature: 22.3 }),
+        sampleSensor('sensor-3', 'TIMMERFLOTTE', 'room-3', 'Bedroom',
+            { batteryPercentage: 12, currentRH: 52, currentTemperature: 19.6 })
     ],
     scenes: [{ id: 'scene-1', name: 'Evening' }, { id: 'scene-2', name: 'Bright' }]
 };

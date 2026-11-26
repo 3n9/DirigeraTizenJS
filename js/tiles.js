@@ -5,6 +5,8 @@
    screen ({ line, x }) for spatial remote navigation, and its section for the headings. */
 'use strict';
 
+const Climate = require('./climate.js');
+
 const TILE_COLUMNS = 3; // devices per line; must match .tiles grid-template-columns in css/style.css
 
 const byName = (a, b) => a.name.localeCompare(b.name);
@@ -17,7 +19,7 @@ function deviceDetail(device) {
 }
 
 const ICONS = { light: 'light', outlet: 'outlet', sensor: 'sensor' };
-const deviceIcon = type => ICONS[type] || 'device';
+const deviceIcon = type => ICONS[type] || (/sensor/i.test(type) ? 'sensor' : 'device');
 
 function sectionDetail(devices) {
     const on = devices.filter(device => device.reachable && device.isOn === true).length;
@@ -61,8 +63,12 @@ function buildTiles(state) {
         line++;
     }
 
+    const sensors = Climate.sensorsOf(inventory);
     roomSections(inventory).forEach(room => {
-        const section = { key: room.key, kind: 'room', title: room.title, detail: sectionDetail(room.devices) };
+        // The room's climate in its heading ("21.4° · 45%"), like a Home Assistant area card.
+        const climate = room.key === 'no-room' ? ''
+            : Climate.climateText(Climate.summary(Climate.inRoom(sensors, room.room ? room.room.id : null, room.title)));
+        const section = { key: room.key, kind: 'room', title: room.title, climate, detail: sectionDetail(room.devices) };
         room.devices.sort(byName).forEach((device, index) => tiles.push({
             key: 'device-' + device.id, id: 'device', deviceId: device.id, icon: deviceIcon(device.type),
             title: device.name, detail: deviceDetail(device),

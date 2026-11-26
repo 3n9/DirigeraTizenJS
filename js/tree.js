@@ -3,6 +3,7 @@
 'use strict';
 
 const { deviceDetail, deviceIcon } = require('./tiles.js');
+const Climate = require('./climate.js');
 
 const NO_ROOM = 'no-room';
 const SCENES = 'scenes';
@@ -12,7 +13,8 @@ const byName = (a, b) => a.name.localeCompare(b.name);
 function groupDetail(devices) {
     const on = devices.filter(device => device.reachable && device.isOn === true).length;
     const offline = devices.filter(device => !device.reachable).length;
-    return [devices.length + (devices.length === 1 ? ' device' : ' devices'),
+    const climate = Climate.climateText(Climate.summary(devices.filter(device => device.sensor)));
+    return [climate, devices.length + (devices.length === 1 ? ' device' : ' devices'),
         on ? on + ' on' : '', offline ? offline + ' unreachable' : ''].filter(Boolean).join(' · ');
 }
 
@@ -20,7 +22,8 @@ function deviceNode(device, groupId) {
     const state = deviceDetail(device);
     return {
         key: 'device-' + device.id, kind: 'item', groupId, depth: 1, title: device.name, icon: deviceIcon(device.type),
-        detail: [device.type, state].filter(Boolean).join(' · '), dim: !device.reachable,
+        detail: device.sensor ? Climate.shortText(device) || 'Sensor' : [device.type, state].filter(Boolean).join(' · '),
+        dim: !device.reachable,
         on: device.reachable && device.isOn === true
     };
 }

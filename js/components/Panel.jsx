@@ -198,6 +198,26 @@ function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
     );
 }
 
+// Every sensor's numeric attributes under the hub's own names: shows what the hub really sends,
+// to check the field names the climate display relies on (README, "Indoor climate").
+function SensorReadings({ inventory }) {
+    const sensors = inventory ? inventory.devices.filter(device => device.raw) : [];
+    if (!sensors.length) return null;
+    return (
+        <>
+            <h2>Sensor readings ({sensors.length})</h2>
+            {sensors.map(device => {
+                const fields = Object.keys(device.raw).map(key => key + ' ' + device.raw[key]).join(', ');
+                return (
+                    <p key={device.id} class="raw-readings">
+                        {device.name + ' · ' + device.type + (device.roomName ? ' · ' + device.roomName : '') + ': ' + (fields || 'no numeric attributes')}
+                    </p>
+                );
+            })}
+        </>
+    );
+}
+
 function DiagnosticsPanel({ state }) {
     const info = state.serviceInfo;
     return (
@@ -207,6 +227,7 @@ function DiagnosticsPanel({ state }) {
             <p class="muted">{info ? 'TV IPv4: ' + (info.interfaces.join(', ') || 'none') : 'Run service check to view details.'}</p>
             <p class="muted">Browser engine: {browserEngine()}</p>
             <p class="muted">User agent: {typeof navigator === 'undefined' ? 'unknown' : navigator.userAgent}</p>
+            <SensorReadings inventory={state.inventory} />
             <h2>Log ({state.logs.length})</h2>
             <ol id="log" class="log">
                 {state.logs.map(entry => (

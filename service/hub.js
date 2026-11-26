@@ -305,6 +305,41 @@ function canReceive(device, attribute) {
   return Array.isArray(list) && list.indexOf(attribute) >= 0;
 }
 
+// Climate and air readings of IKEA environment sensors (VINDSTYRKA, ALPSTUGA, TIMMERFLOTTE), by
+// the hub's attribute names as used by community clients; unconfirmed on a real hub, which is
+// why the raw numeric attributes are passed along too (shown in Diagnostics).
+var SENSOR_FIELDS = {
+  temperature: 'currentTemperature', // °C
+  humidity: 'currentRH',             // %
+  pm25: 'currentPM25',               // µg/m³
+  voc: 'vocIndex',                   // relative index, 100 = the sensor's 24-hour average
+  co2: 'currentCO2',                 // ppm
+  battery: 'batteryPercentage'       // %
+};
+var CLIMATE_FIELDS = ['temperature', 'humidity', 'pm25', 'voc', 'co2'];
+var RAW_LIMIT = 16;
+
+var isNumber = function (value) { return typeof value === 'number' && isFinite(value); };
+
+// { temperature, humidity, pm25, voc, co2, battery } (only those present), or null when the
+// device reports no climate reading (a remote with just a battery level is not a sensor here).
+function sensorReadings(attributes) {
+  var readings = {};
+  Object.keys(SENSOR_FIELDS).forEach(function (key) {
+    if (isNumber(attributes[SENSOR_FIELDS[key]])) readings[key] = attributes[SENSOR_FIELDS[key]];
+  });
+  var climate = CLIMATE_FIELDS.some(function (key) { return key in readings; });
+  return climate ? readings : null;
+}
+
+// Every numeric attribute by its hub name, for checking what a sensor really sends.
+function rawReadings(attributes) {
+  var raw = {};
+  Object.keys(attributes).sort().filter(function (key) { return isNumber(attributes[key]); }).slice(0, RAW_LIMIT)
+    .forEach(function (key) { raw[key] = attributes[key]; });
+  return raw;
+}
+
 // What the UI needs of a hub device: identity, room and the state it can show or change.
 function deviceSummary(device) {
   var attributes = isObject(device.attributes) ? device.attributes : {};
@@ -319,7 +354,9 @@ function deviceSummary(device) {
     isOn: typeof attributes.isOn === 'boolean' ? attributes.isOn : null,
     lightLevel: typeof attributes.lightLevel === 'number' ? attributes.lightLevel : null,
     canToggle: canReceive(device, 'isOn'),
-    canDim: canReceive(device, 'lightLevel')
+    canDim: canReceive(device, 'lightLevel'),
+    sensor: sensorReadings(attributes),
+    raw: /sensor/i.test(String(device.deviceType || device.type || '')) ? rawReadings(attributes) : null
   };
 }
 

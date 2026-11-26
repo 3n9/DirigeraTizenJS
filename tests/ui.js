@@ -257,6 +257,18 @@ async function run() {
     ['Scenes', 'Kitchen', 'Living room'], 'scenes, then a section per room');
   assert(/1 on/.test(text('.device-section.room .section-detail')));
   assert.strictEqual(document.querySelectorAll('.tile .icon').length, 6, 'every tile and chip has an icon');
+  // Indoor climate from the sample sensors: medians inside, the room's climate in its heading,
+  // and warnings only for readings that need attention.
+  assert.strictEqual(text('.indoor-values'), '21.4° · 45%', 'Inside shows the median of all rooms');
+  assert.strictEqual(text('.indoor .air'), 'Air fair', 'the worst air rating (Kitchen CO₂)');
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.section-climate')).map(node => node.textContent), ['22.3° · 41%', '21.4° · 45%']);
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.climate-warnings li')).map(node => node.textContent),
+    ['Kitchen CO₂ 1180 ppm · ventilate', 'TIMMERFLOTTE battery 12% · replace soon']);
+  await press(K.DOWN); await press(K.ENTER); // expanded forecast
+  assert.strictEqual(document.querySelectorAll('.indoor-card').length, 3, 'Indoors now: one card per sensor');
+  assert(/CO₂1180 ppmFair/.test(text('.indoor-cards')));
+  assert(/VOC index102100 = usual/.test(text('.indoor-cards')));
+  await press(K.BACK); await press(K.UP); // weather card, then the menu
   press(K.DOWN); // two keys before a redraw: the second must see the first's result
   await press(K.RIGHT);
   await press(K.LEFT);
@@ -422,24 +434,27 @@ async function run() {
   assert.strictEqual(row('Floor lamp'), null);
   const nodeTitles = () => Array.from(document.querySelectorAll('.tree-node .tree-title')).map(node => node.textContent);
   const focusedNode = () => text('.tree-node.focused .tree-title');
-  assert.deepStrictEqual(nodeTitles(), ['Kitchen', 'Living room', 'Scenes'], 'rooms start closed');
+  assert.deepStrictEqual(nodeTitles(), ['Bedroom', 'Kitchen', 'Living room', 'Scenes'], 'rooms start closed');
   await press(K.RIGHT);
-  assert.strictEqual(focusedNode(), 'Kitchen');
+  assert.strictEqual(focusedNode(), 'Bedroom');
+  assert.strictEqual(text('.tree-node.focused .tree-detail'), '19.6° · 52% · 1 device', 'a room shows its climate');
   assert(/OK\/Right: open/.test(text('#hint')));
-  await press(K.DOWN);
-  assert(/3 devices · 1 on/.test(text('.tree-node.focused .tree-detail')));
+  await press(K.DOWN); await press(K.DOWN);
+  assert(/21\.4° · 45% · 3 devices · 1 on/.test(text('.tree-node.focused .tree-detail')));
   await press(K.ENTER);
-  assert.deepStrictEqual(nodeTitles(), ['Kitchen', 'Living room', 'Ceiling light', 'Floor lamp', 'Temperature sensor', 'Scenes']);
+  assert.deepStrictEqual(nodeTitles(), ['Bedroom', 'Kitchen', 'Living room', 'Ceiling light', 'Floor lamp', 'VINDSTYRKA', 'Scenes']);
   assert(/light · On · 70%/.test(Array.from(document.querySelectorAll('.tree-node.item'))[1].textContent));
+  assert(/21\.4° · 45% · PM2\.5 4 · VOC 102/.test(Array.from(document.querySelectorAll('.tree-node.item'))[2].textContent),
+    'a sensor shows its readings');
   await press(K.RIGHT);
   assert.strictEqual(focusedNode(), 'Ceiling light', 'Right enters an open room');
   await press(K.LEFT);
   assert.strictEqual(focusedNode(), 'Living room', 'Left goes to the room');
   await press(K.LEFT);
-  assert.deepStrictEqual(nodeTitles(), ['Kitchen', 'Living room', 'Scenes'], 'Left closes the room');
+  assert.deepStrictEqual(nodeTitles(), ['Bedroom', 'Kitchen', 'Living room', 'Scenes'], 'Left closes the room');
   $('.tree-node.group').click(); // mouse opens a room too
   await settle();
-  assert(nodeTitles().indexOf('Coffee machine') > 0);
+  assert(nodeTitles().indexOf('TIMMERFLOTTE') > 0);
   await press(K.UP); await press(K.LEFT); await press(K.LEFT);
   assert(!$('#panel').classList.contains('focused'), 'Left on a closed room returns to the choices');
 
@@ -473,7 +488,7 @@ async function run() {
   assert(document.querySelectorAll('.forecast-expanded-symbol.snow').length > 0, 'snow symbols use the larger icon sizing');
   assert(/Precipitation 0\.2 mm/.test(text('.forecast-expanded-grid')));
   assert(/Peak chance 25%/.test(text('.forecast-expanded-grid')));
-  const expandedGrid = $('.forecast-expanded-grid');
+  const expandedGrid = $('.forecast-expanded-body');
   let forecastScroll = 0;
   Object.defineProperty(expandedGrid, 'clientHeight', { value: 200 });
   Object.defineProperty(expandedGrid, 'scrollTop', { get: () => forecastScroll, set: value => { forecastScroll = value; } });

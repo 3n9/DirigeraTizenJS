@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import { Icon } from './Icon.jsx';
+import Climate from '../climate.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
 // OLED panels or leave retention on LCDs.
@@ -47,17 +48,32 @@ function dayName(date) {
     return format(new Date(date + 'T12:00:00'), { weekday: 'short' });
 }
 
-function WeatherCard({ weather, location, focused, onClick }) {
+// Inside the home, from the hub's climate sensors: median temperature and humidity of all rooms
+// and the worst air rating. Shown under the outdoor weather so the two can be compared.
+function Indoor({ indoor }) {
+    if (!indoor || !indoor.count) return null;
+    const values = Climate.climateText(indoor);
+    return (
+        <div class="indoor">
+            <span class="indoor-label">Inside</span>
+            {values ? <span class="indoor-values">{values}</span> : null}
+            {indoor.air ? <span class={'air air-' + indoor.air.toLowerCase()}><span class="dot" />Air {indoor.air.toLowerCase()}</span> : null}
+        </div>
+    );
+}
+
+function WeatherCard({ weather, location, indoor, focused, onClick }) {
     const className = 'weather' + (focused ? ' focused' : '');
     if (!location) {
-        return <div class={className + ' muted'} role="button" onClick={onClick}>
-            Set a location in Settings to show the weather.
+        return <div class={className} role="button" onClick={onClick}>
+            <p class="muted weather-message">Set a location in Settings to show the weather.</p>
+            <Indoor indoor={indoor} />
         </div>;
     }
     const forecast = weather && weather.forecast;
     if (!forecast) {
         const text = weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading weather for ' + location + '…';
-        return <div class={className + ' muted'} role="button" onClick={onClick}>{text}</div>;
+        return <div class={className} role="button" onClick={onClick}><p class="muted weather-message">{text}</p><Indoor indoor={indoor} /></div>;
     }
     const current = forecast.current;
     const now = Weather.describe(current.code, current.isDay);
@@ -89,12 +105,42 @@ function WeatherCard({ weather, location, focused, onClick }) {
                     );
                 })}
             </div>
-            {focused ? <div class="weather-hint">OK for 14-day forecast</div> : null}
+            <Indoor indoor={indoor} />
+            {focused ? <div class="weather-hint">OK for 14-day forecast{indoor && indoor.count ? ' and indoor details' : ''}</div> : null}
         </div>
     );
 }
 
-function ForecastDetails({ weather, location, forecastRef, style }) {
+// "Indoors now" in the expanded forecast: every reading of every sensor, one card each.
+function IndoorDetails({ sensors, trends }) {
+    if (!sensors.length) return null;
+    return (
+        <section class="indoor-details">
+            <h2 class="section-title">Indoors now</h2>
+            <div class="indoor-cards">
+                {sensors.map(sensor => (
+                    <div key={sensor.id} class={'indoor-card' + (sensor.reachable ? '' : ' dim')}>
+                        <div class="indoor-card-head">
+                            <span class="tile-icon"><Icon name="sensor" /></span>
+                            <div>
+                                <div class="indoor-card-room">{sensor.roomName || 'No room'}</div>
+                                <div class="indoor-card-name">{sensor.name + (sensor.reachable ? '' : ' · unreachable')}</div>
+                            </div>
+                        </div>
+                        <dl class="indoor-rows">
+                            {Climate.details(sensor, trends[sensor.id] && trends[sensor.id].trend).map(row => [
+                                <dt key={row.label + '-label'}>{row.label}</dt>,
+                                <dd key={row.label + '-value'}>{row.value}{row.note ? <span class="indoor-note">{row.note}</span> : null}</dd>
+                            ])}
+                        </dl>
+                    </div>
+                ))}
+            </div>
+        </section>
+    );
+}
+
+function ForecastDetails({ weather, location, sensors, trends, forecastRef, style }) {
     const days = weather && weather.forecast ? weather.forecast.daily.slice(0, Weather.FORECAST_DAYS) : [];
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
     return (
@@ -102,8 +148,11 @@ function ForecastDetails({ weather, location, forecastRef, style }) {
             <div class="forecast-expanded-head">
                 <h1>{place || 'Weather forecast'}</h1>
             </div>
+            <div class="forecast-expanded-body" ref={forecastRef}>
+            <IndoorDetails sensors={sensors} trends={trends} />
+            {sensors.length && days.length ? <h2 class="section-title">14-day forecast</h2> : null}
             {days.length ? (
-                <div class="forecast-expanded-grid" ref={forecastRef}>
+                <div class="forecast-expanded-grid">
                     {days.map((day, index) => {
                         const condition = Weather.describe(day.code, true);
                         const amount = day.precipitation === null || day.precipitation === undefined
@@ -127,6 +176,7 @@ function ForecastDetails({ weather, location, forecastRef, style }) {
             ) : <p class="muted">{!location ? 'Set a location in Settings to see the forecast.'
                 : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading forecast…'}</p>}
             <p class="forecast-credit">Weather data by Open-Meteo.com</p>
+            </div>
         </div>
     );
 }
@@ -169,6 +219,21 @@ function sectionsOf(tiles) {
     return sections;
 }
 
+// Shown only while a reading needs attention (an always-on screen should not carry permanent
+// alarms): what is wrong, where, and what to do. At most three lines.
+const WARNINGS_SHOWN = 3;
+function ClimateWarnings({ inventory }) {
+    const list = Climate.warnings(inventory);
+    if (!list.length) return null;
+    const more = list.length - WARNINGS_SHOWN;
+    return (
+        <ul class="climate-warnings">
+            {list.slice(0, WARNINGS_SHOWN).map(item => <li key={item.key} class={item.level}><span class="dot" />{item.text}</li>)}
+            {more > 0 ? <li class="more">{'+ ' + more + ' more · OK on the weather card for details'}</li> : null}
+        </ul>
+    );
+}
+
 function Devices({ state, tiles, focusedIndex, onClickTile }) {
     if (!state.settings.token) {
         return <div class="devices-empty muted">Pair with your DIRIGERA hub (Dirigera tab) to control lights here.</div>;
@@ -180,11 +245,13 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
     return (
         <div class="devices">
             {state.deviceSync.error ? <div class="devices-warning">Hub unavailable · showing the last known state</div> : null}
+            <ClimateWarnings inventory={state.inventory} />
             <div class="device-sections">
                 {sectionsOf(tiles).map(section => (
                     <section key={section.info.key} class={'device-section ' + section.info.kind}>
                         <h2 class="section-title">
                             {section.info.title}
+                            {section.info.climate ? <span class="section-climate">{section.info.climate}</span> : null}
                             {section.info.detail ? <span class="section-detail">{section.info.detail}</span> : null}
                         </h2>
                         <div class={section.info.kind === 'scenes' ? 'chips' : 'tiles'}>
@@ -205,13 +272,14 @@ export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, for
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
     const style = { transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' };
     // The expanded forecast can stay open for hours too, so it shifts the same way.
+    const sensors = state.settings.token ? Climate.sensorsOf(state.inventory) : [];
     if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}
-        forecastRef={forecastRef} style={style} />;
+        sensors={sensors} trends={state.vocTrends || {}} forecastRef={forecastRef} style={style} />;
     return (
         <div class="home" style={style}>
             <div class="home-info">
                 <Clock timeFormat={state.settings.timeFormat} showSeconds={state.settings.showSeconds} />
-                <WeatherCard weather={state.weather} location={state.settings.location} focused={weatherFocused}
+                <WeatherCard weather={state.weather} location={state.settings.location} indoor={Climate.summary(sensors)} focused={weatherFocused}
                     onClick={onClickWeather} />
             </div>
             <Devices state={state} tiles={tiles} focusedIndex={focusedIndex} onClickTile={onClickTile} />

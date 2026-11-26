@@ -444,6 +444,20 @@ test('background sync: errors logged once, older results dropped, rejected token
   assert.strictEqual(state.inventory, null);
 });
 
+test('sensor VOC readings feed a trend that is cleared with the pairing', () => {
+  const { platform, store, state } = paired();
+  const withVoc = voc => Object.assign(INVENTORY(), { devices: INVENTORY().devices.concat([{ id: 'air', name: 'Air', roomId: null,
+    roomName: 'Living room', reachable: true, sensor: { temperature: 21, voc } }]) });
+  store.syncDevices();
+  platform.reply(CMD.INVENTORY, null, withVoc(100));
+  assert.strictEqual(state.vocTrends.air.trend, 'steady');
+  store.syncDevices();
+  platform.reply(CMD.INVENTORY, null, withVoc(130));
+  assert.strictEqual(state.vocTrends.air.trend, 'up');
+  store.forgetPairing();
+  assert.deepStrictEqual(state.vocTrends, {});
+});
+
 test('late inventory from a forgotten pairing cannot restore old rooms', () => {
   const { platform, store, state } = paired();
   store.syncDevices();

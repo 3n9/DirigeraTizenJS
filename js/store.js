@@ -6,6 +6,7 @@ const Protocol = require('../shared/protocol.js');
 const Model = require('./model.js');
 const Themes = require('./themes.js');
 const Weather = require('./weather.js');
+const Climate = require('./climate.js');
 
 const CMD = Protocol.COMMANDS;
 const MAX_LOGS = 60;
@@ -28,6 +29,7 @@ function create(platform, options) {
         serviceReachable: null,             // last heartbeat result
         operation: null,                    // running one-shot request: { row, label }
         deviceSync: { error: null },        // background inventory refresh (Home tiles)
+        vocTrends: {},                      // sensor id -> { reference, referenceAt, trend } (climate.js)
         weather: null,                      // { location, place, forecast, fetchedAt, loading, error } for Home
         logs: [],                           // newest first: { id, text, kind, at }
         lastNotice: ''
@@ -105,6 +107,7 @@ function create(platform, options) {
         }
         state.settings.token = null;
         state.inventory = null;
+        state.vocTrends = {};
         state.deviceSync = { error: null };
         hubGeneration++;
         Object.keys(controls).forEach(id => { delete controls[id]; });
@@ -385,7 +388,7 @@ function create(platform, options) {
             return;
         }
         run('inventory', 'Inventory', CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, inventory => {
-            state.inventory = inventory;
+            setInventory(inventory);
             notice('Loaded ' + inventory.rooms.length + ' rooms, ' + inventory.devices.length + ' devices and ' +
                 inventory.scenes.length + ' scenes.', 'ok');
         });
@@ -469,6 +472,12 @@ function create(platform, options) {
         });
     }
 
+    // New inventory from the hub; sensor VOC readings feed their trend.
+    function setInventory(inventory) {
+        state.inventory = inventory;
+        state.vocTrends = Climate.updateTrends(state.vocTrends, inventory, Date.now());
+    }
+
     // Quiet inventory refresh for the Home tiles: no log entry unless the error changes.
     function syncDevices() {
         if (!state.settings.token || !state.credentialReady || state.operation || state.pairing.phase !== 'idle') return;
@@ -487,7 +496,7 @@ function create(platform, options) {
             const recovered = state.deviceSync.error !== null;
             state.deviceSync = { error: null };
             if (version === controlVersion && !Object.keys(controls).some(id => controls[id].inFlight)) {
-                state.inventory = inventory;
+                setInventory(inventory);
             }
             if (recovered) notice('Hub reachable again.', 'ok');
             else changed();
