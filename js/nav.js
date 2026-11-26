@@ -5,17 +5,23 @@ const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC
 const TABS = ['home', 'settings', 'dirigera'];
 
 function initialView() {
-    return { page: 'home', region: 'tabs', tabIndex: 0, rowIndex: 0, editing: null, forgetArmedUntil: 0 };
+    // positions: the last focused row of each page, restored when the page is shown again
+    return { page: 'home', region: 'tabs', tabIndex: 0, rowIndex: 0, positions: {}, editing: null, forgetArmedUntil: 0 };
+}
+
+function withPage(view, page, region) {
+    const positions = { ...view.positions, [view.page]: view.rowIndex };
+    return { ...view, positions, page, region, rowIndex: positions[page] || 0 };
 }
 
 const wrap = (index, direction, count) => (count ? (index + direction + count) % count : 0);
 
 function selectTab(view, index) {
-    return { ...view, tabIndex: index, page: TABS[index], region: 'tabs', rowIndex: 0 };
+    return { ...withPage(view, TABS[index], 'tabs'), tabIndex: index };
 }
 
 function showPage(view, page) {
-    return { ...view, page, region: 'content', rowIndex: 0 };
+    return withPage(view, page, 'content');
 }
 
 function focusRow(view, index) {
@@ -49,7 +55,9 @@ function handleKey(view, code, rowCount) {
     if (view.region === 'tabs') {
         if (code === KEY.LEFT) return result(selectTab(view, wrap(view.tabIndex, -1, TABS.length)));
         if (code === KEY.RIGHT) return result(selectTab(view, wrap(view.tabIndex, 1, TABS.length)));
-        if (code === KEY.DOWN && view.page !== 'home') return result(focusRow(view, 0));
+        if (code === KEY.DOWN && view.page !== 'home' && rowCount) {
+            return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
+        }
         if (code === KEY.DOWN || code === KEY.UP || code === KEY.ENTER) return result();
         return null;
     }
