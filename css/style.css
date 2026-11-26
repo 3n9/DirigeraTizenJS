@@ -23,6 +23,9 @@ main { flex: 1; min-height: 0; padding: 4vh 4vw; }
 .rows { width: 52%; max-width: 950px; }
 .row { display: block; width: 100%; margin: 0 0 .55rem; padding: .75rem 1rem; text-align: left; color: #eff3f7; background: rgba(13, 20, 30, .88); border: 3px solid transparent; border-radius: .6rem; }
 .row.disabled { color: #808d9d; }
+.row.busy .detail { color: #f1c988; }
+.row.busy .detail::before { content: ''; display: inline-block; width: .55em; height: .55em; margin-right: .5em; border-radius: 50%; background: #f1c988; animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
 .row .title { display: block; font-size: 1.03rem; }
 .row .detail { display: block; margin-top: .2rem; color: #a8b5c3; font-size: .78rem; line-height: 1.4; }
 .row input { display: block; margin-top: .5rem; width: 100%; padding: .5rem; color: #fff; background: #0a1019; border: 2px solid #576778; border-radius: .3rem; }

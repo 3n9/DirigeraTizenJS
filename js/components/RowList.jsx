@@ -44,7 +44,7 @@ function Row({ row, focused, editing, initialValue, onClick, onFinishEdit }) {
         if (focused && !editing && element.current && element.current.scrollIntoView) element.current.scrollIntoView(false);
     }, [focused, editing]);
 
-    const className = 'row' + (focused ? ' focused' : '') + (row.disabled ? ' disabled' : '');
+    const className = 'row' + (focused ? ' focused' : '') + (row.busy ? ' busy' : row.disabled ? ' disabled' : '');
     return (
         <div ref={element} class={className} role="button" onClick={event => { if (event.target.tagName !== 'INPUT') onClick(); }}>
             <span class="title">{row.title}</span>

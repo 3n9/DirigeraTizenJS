@@ -56,11 +56,32 @@ function diagnosticsRows() {
     ];
 }
 
-function buildRows(page, state, view, now) {
+// Progress text for the row whose action is running, or null.
+function progress(row, state, now) {
+    if (state.operation && state.operation.row === row.id) return state.operation.label + '…';
+    if (row.id !== 'pairBegin') return null;
+    const pairing = state.pairing;
+    if (pairing.phase === 'starting') return 'Contacting the hub…';
+    if (pairing.phase === 'saving') return 'Saving the token…';
+    if (pairing.phase === 'waiting') {
+        const left = Math.max(0, Math.ceil((pairing.expiresAt - now) / 1000));
+        return 'Press the action button on the hub · ' + left + ' s left';
+    }
+    return null;
+}
+
+function pageRows(page, state, view, now) {
     if (page === 'settings') return settingsRows(state);
     if (page === 'dirigera') return dirigeraRows(state, view, now);
     if (page === 'diagnostics') return diagnosticsRows();
     return [];
+}
+
+function buildRows(page, state, view, now) {
+    return pageRows(page, state, view, now).map(row => {
+        const busy = progress(row, state, now);
+        return busy ? { ...row, busy: true, detail: busy } : row;
+    });
 }
 
 module.exports = { buildRows, capitalize, groupedFingerprint };

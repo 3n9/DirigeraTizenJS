@@ -108,7 +108,7 @@ test('address change is refused when secure storage cannot be cleared', () => {
 test('status proposes the certificate; trust pins it', () => {
   const { platform, store, state } = setup({ settings: { address: '192.168.1.20' } });
   store.checkStatus();
-  assert.strictEqual(state.operation, 'Hub status');
+  assert.deepStrictEqual(state.operation, { row: 'status', label: 'Hub status' });
   platform.reply(CMD.STATUS, null, { fingerprint: PIN_A, apiVersion: '1' });
   assert.strictEqual(state.operation, null);
   assert.deepStrictEqual(state.proposed, { address: '192.168.1.20', fingerprint: PIN_A });

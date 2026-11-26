@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import * as Nav from '../nav.js';
 import { buildRows } from '../rows.js';
 import { useStore } from './useStore.js';
@@ -43,10 +43,18 @@ export function App({ store, platform }) {
     const state = useStore(store);
     const settings = state.settings;
     const [view, setView] = useState(Nav.initialView);
-    const [, setTick] = useState(0); // redraw when the forget confirmation expires
+    const [, setTick] = useState(0); // redraw for timed text (forget confirmation, pairing countdown)
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
+
+    // Count down the pairing window once a second.
+    const pairingWaiting = state.pairing.phase === 'waiting';
+    useEffect(() => {
+        if (!pairingWaiting) return undefined;
+        const timer = setInterval(() => setTick(tick => tick + 1), 1000);
+        return () => clearInterval(timer);
+    }, [pairingWaiting]);
 
     useLayoutEffect(() => { document.body.className = 'wallpaper-' + settings.wallpaper; }, [settings.wallpaper]);
 

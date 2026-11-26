@@ -68,6 +68,12 @@ assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
 assert.strictEqual(new Set(keys).size, keys.length, 'row keys are unique');
+const busyRow = id => buildRows('dirigera', { ...baseState, operation: { row: id, label: 'Hub status' } }, Nav.initialView(), 0)
+  .find(item => item.id === id);
+assert.deepStrictEqual([busyRow('status').busy, busyRow('status').detail], [true, 'Hub status…'], 'the running row shows progress');
+const waiting = buildRows('dirigera', { ...baseState, pairing: { phase: 'waiting', expiresAt: 42000 } }, Nav.initialView(), 1000)
+  .find(item => item.id === 'pairBegin');
+assert(/41 s left/.test(waiting.detail), 'the pairing row counts down');
 assert(!buildRows('dirigera', baseState, Nav.initialView(), 0).some(row => row.title === 'A'), 'inventory is listed in the panel, not as rows');
 
 // ---------- bundle ----------
@@ -166,6 +172,7 @@ async function run() {
   assert.strictEqual(row('Complete pairing'), null);
   row('Start pairing').click();
   await settle(200);
+  assert(/s left/.test(text('.row.busy .detail')), 'the pairing row shows the countdown');
   assert(/Press the action button/.test(text('#toast')));
   assert(row('Cancel pairing'));
   assert.strictEqual(text('#mode'), 'SAMPLE DATA · BROWSER PREVIEW');

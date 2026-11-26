@@ -24,7 +24,7 @@ function create(platform, options) {
         inventory: platform.sampleInventory || null,
         serviceInfo: null,
         serviceReachable: null,             // last heartbeat result
-        operation: null,                    // label of the running one-shot request
+        operation: null,                    // running one-shot request: { row, label }
         logs: [],                           // newest first: { id, text, kind, at }
         lastNotice: ''
     };
@@ -120,8 +120,9 @@ function create(platform, options) {
     }
 
     // One-shot service request with busy tracking and shared error handling.
-    function run(label, cmd, args, timeoutMs, onSuccess) {
-        state.operation = label;
+    // `row` names the UI row that started it, so the row can show progress.
+    function run(row, label, cmd, args, timeoutMs, onSuccess) {
+        state.operation = { row, label };
         notice(label + '…');
         platform.call(cmd, args, timeoutMs, (error, result) => {
             state.operation = null;
@@ -210,7 +211,7 @@ function create(platform, options) {
 
     function scan() {
         if (!canAct()) return;
-        run('Hub discovery', CMD.SCAN, { timeoutMs: 4000 }, 15000, result => {
+        run('scan', 'Hub discovery', CMD.SCAN, { timeoutMs: 4000 }, 15000, result => {
             state.hubs = result.hubs;
             notice('Found ' + state.hubs.length + ' hub(s).' + (state.hubs.length ? '' : ' Enter the IP manually.'),
                 state.hubs.length ? 'ok' : 'error');
@@ -220,7 +221,7 @@ function create(platform, options) {
 
     function checkStatus() {
         if (!canAct() || !requireAddress()) return;
-        run('Hub status', CMD.STATUS, hubArgs(), 15000, status => {
+        run('status', 'Hub status', CMD.STATUS, hubArgs(), 15000, status => {
             notice('Hub API ' + status.apiVersion + (status.model ? ' · ' + status.model : ''), 'ok');
             if (!state.settings.fingerprint) {
                 state.proposed = { address: state.settings.address, fingerprint: status.fingerprint };
@@ -295,7 +296,7 @@ function create(platform, options) {
             notice('Pair with the hub first.', 'error');
             return;
         }
-        run('Inventory', CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, inventory => {
+        run('inventory', 'Inventory', CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, inventory => {
             state.inventory = inventory;
             notice('Loaded ' + inventory.rooms.length + ' rooms, ' + inventory.devices.length + ' devices and ' +
                 inventory.scenes.length + ' scenes.', 'ok');
@@ -312,7 +313,7 @@ function create(platform, options) {
 
     function loadServiceInfo() {
         if (!canAct(false)) return;
-        run('Service info', CMD.INFO, null, 12000, info => {
+        run('service', 'Service info', CMD.INFO, null, 12000, info => {
             state.serviceInfo = info;
             state.serviceReachable = true;
             notice('Service: Node ' + info.node + ', OpenSSL ' + info.openssl, 'ok');
