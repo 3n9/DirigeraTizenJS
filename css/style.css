@@ -72,7 +72,6 @@ main { flex: 1; min-height: 0; padding: 3.5vh 4vw 2vh; }
 .clock-date { margin-top: .6rem; font-size: 1.7rem; color: var(--theme-muted); }
 .weather { align-self: stretch; padding: 1.2rem 1.6rem; background: var(--theme-surface); border: 3px solid var(--theme-border); border-radius: var(--radius); cursor: pointer; }
 .weather.muted, .weather .muted { color: var(--theme-muted); }
-.weather-hint { margin-top: .85rem; color: var(--theme-success); font-size: .85rem; }
 .weather-now { display: flex; align-items: center; }
 .weather-now > * + * { margin-left: 1.2rem; }
 .weather-symbol { font-size: 3.6rem; color: var(--theme-accent); }

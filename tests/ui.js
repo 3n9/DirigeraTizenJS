@@ -619,10 +619,10 @@ async function run() {
   assert(/°\/.*°/.test(text('.forecast-temps')), 'day and night temperatures share a line');
   assert(!/Today/.test(text('.forecast')), 'the six forecast days start tomorrow');
   assert(/Sample city/.test(text('.weather')));
-  assert.strictEqual($('.weather-hint'), null, 'the forecast hint is hidden until weather is focused');
+  assert.strictEqual($('.weather-hint'), null, 'the weather card has no forecast hint');
   await press(K.DOWN);
   assert($('.weather.focused'), 'Down from Home menu focuses weather even without paired devices');
-  assert(/14-day forecast/.test(text('.weather-hint')));
+  assert.strictEqual($('.weather-hint'), null, 'focusing weather does not add a forecast hint');
   await press(K.ENTER);
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
   assert.strictEqual(text('.forecast-expanded-date'), 'Today', 'the first day is labelled Today');

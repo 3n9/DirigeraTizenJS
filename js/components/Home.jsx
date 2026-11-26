@@ -106,7 +106,6 @@ function WeatherCard({ weather, location, indoor, focused, onClick }) {
                 })}
             </div>
             <Indoor indoor={indoor} />
-            {focused ? <div class="weather-hint">OK for 14-day forecast{indoor && indoor.count ? ' and indoor details' : ''}</div> : null}
         </div>
     );
 }
