@@ -10,4 +10,12 @@ function display(date, timeFormat, showSeconds) {
     return { time, period: timeFormat === '24' ? '' : hours < 12 ? 'am' : 'pm' };
 }
 
-module.exports = { display };
+// Milliseconds until just after the next multiple of `everyMs` (default one minute), so
+// repeated timers stay on the second/minute boundary instead of drifting across it.
+const SETTLE_MS = 50;
+function nextTickDelay(nowMs, everyMs) {
+    const period = everyMs || 60000;
+    return period - (nowMs % period) + SETTLE_MS;
+}
+
+module.exports = { display, nextTickDelay };

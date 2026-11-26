@@ -14,15 +14,13 @@ function format(date, options) {
     catch (error) { return date.toString(); }
 }
 
-// Re-renders at the start of every minute (and every `everyMs` when given).
+// Re-renders just after every minute boundary, or every `everyMs` boundary when given.
 function useNow(everyMs) {
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
         let timer = null;
         const schedule = () => {
-            const current = Date.now();
-            const wait = everyMs || 60000 - (current % 60000) + 50;
-            timer = setTimeout(() => { setNow(new Date()); schedule(); }, wait);
+            timer = setTimeout(() => { setNow(new Date()); schedule(); }, ClockText.nextTickDelay(Date.now(), everyMs));
         };
         schedule();
         return () => clearTimeout(timer);

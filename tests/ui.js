@@ -37,6 +37,9 @@ assert.strictEqual(Model.normalize({ showSeconds: 'true' }).showSeconds, false);
 assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 0, 5, 9), '12', false), { time: '12:05', period: 'am' });
 assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 14, 20, 9), '12', true), { time: '2:20:09', period: 'pm' });
 assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 14, 20, 9), '24', true), { time: '14:20:09', period: '' });
+assert.strictEqual(ClockText.nextTickDelay(10999, 1000), 51, 'second ticks land just after the boundary');
+assert.strictEqual(ClockText.nextTickDelay(12000, 1000), 1050);
+assert.strictEqual(ClockText.nextTickDelay(61000, null), 59050, 'default is the next minute');
 
 // ---------- weather ----------
 const Weather = require('../js/weather.js');
