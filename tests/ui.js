@@ -9,6 +9,7 @@ const espree = require('espree');
 const { JSDOM } = require('jsdom');
 const { bundleOptions } = require('../scripts/build.js');
 const Model = require('../js/model.js');
+const ClockText = require('../js/clock.js');
 const Themes = require('../js/themes.js');
 const Nav = require('../js/nav.js');
 const { buildRows } = require('../js/rows.js');
@@ -17,7 +18,8 @@ const root = path.join(__dirname, '..');
 const K = Nav.KEY;
 
 // ---------- model ----------
-assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, location: '', theme: 'midnight' });
+assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, location: '', theme: 'midnight',
+  timeFormat: '12', showSeconds: false });
 const pin = 'a'.repeat(64);
 const oldState = Model.normalize({ address: '192.168.1.20', fingerprint: pin, token: 'old-token' });
 assert.strictEqual(oldState.fingerprint, pin.toUpperCase());
@@ -28,6 +30,13 @@ assert.strictEqual(Model.normalize({ wallpaper: 'ocean' }).theme, 'ocean', 'old 
 assert.strictEqual(Model.normalize({ theme: 'fox-dayfox', wallpaper: 'forest' }).theme, 'fox-dayfox');
 assert.strictEqual(Model.publicState(Model.normalize({ wallpaper: 'forest' })).wallpaper, undefined);
 assert.strictEqual(Model.normalize({ location: '  Test city  ' }).location, 'Test city');
+assert.strictEqual(Model.normalize({ timeFormat: '24', showSeconds: true }).timeFormat, '24');
+assert.strictEqual(Model.normalize({ showSeconds: 'true' }).showSeconds, false);
+
+// ---------- clock ----------
+assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 0, 5, 9), '12', false), { time: '12:05', period: 'am' });
+assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 14, 20, 9), '12', true), { time: '2:20:09', period: 'pm' });
+assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 14, 20, 9), '24', true), { time: '14:20:09', period: '' });
 
 // ---------- weather ----------
 const Weather = require('../js/weather.js');
@@ -85,7 +94,7 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'placeholder', 'placeholder']);
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'timeFormat', 'showSeconds', 'placeholder', 'placeholder']);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
@@ -204,6 +213,8 @@ async function run() {
   assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
 
   assert(/\d{1,2}:\d\d/.test(text('.clock-time')), 'Home shows the clock');
+  assert($('.clock-meridiem'), '12-hour clock has a separate small am/pm label');
+  assert(!$('.clock-time.with-seconds'), 'seconds are off by default');
   assert(/Set a location/.test(text('.weather')));
 
   // Device tiles (the preview starts paired with sample devices).
@@ -270,6 +281,21 @@ async function run() {
   assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'fox-dayfox');
   assert.strictEqual(document.body.style.getPropertyValue('--theme-base'), '#f6f2ee');
   assert(/Selected/.test(text('.tree-node.selected .tree-detail')));
+
+  // Clock options are independent and persist in preview settings.
+  await press(K.BACK); await press(K.DOWN); await press(K.ENTER); // 24-hour
+  assert.strictEqual(saved('dirigerajs.preview.settings').timeFormat, '24');
+  await press(K.DOWN); await press(K.ENTER); // seconds on
+  assert.strictEqual(saved('dirigerajs.preview.settings').showSeconds, true);
+  await press(K.BACK); await press(K.LEFT); // Home
+  assert(/^\d\d:\d\d:\d\d$/.test(text('.clock-digits')));
+  assert.strictEqual($('.clock-meridiem'), null);
+  assert($('.clock-time.with-seconds'));
+  await press(K.RIGHT); await press(K.DOWN); await press(K.UP); await press(K.ENTER); // 12-hour again
+  assert.strictEqual(saved('dirigerajs.preview.settings').timeFormat, '12');
+  await press(K.BACK); await press(K.LEFT); // Home
+  assert(/^\d{1,2}:\d\d:\d\d$/.test(text('.clock-digits')));
+  assert(/^(am|pm)$/.test(text('.clock-meridiem')));
 
   // Mouse works in the preview too.
   document.querySelectorAll('.tab')[2].click();
@@ -370,6 +396,9 @@ async function run() {
   assert(/14-day forecast/.test(text('.weather-hint')));
   await press(K.ENTER);
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
+  assert.strictEqual(text('.forecast-expanded-head h1'), 'Sample city');
+  assert.strictEqual($('.forecast-expanded-head button'), null);
+  assert(document.querySelectorAll('.forecast-expanded-symbol.snow').length > 0, 'snow symbols use the larger icon sizing');
   assert(/Precipitation 0\.2 mm/.test(text('.forecast-expanded-grid')));
   assert(/Peak chance 25%/.test(text('.forecast-expanded-grid')));
   const expandedGrid = $('.forecast-expanded-grid');
@@ -385,8 +414,7 @@ async function run() {
   $('.weather').click();
   await settle();
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14, 'weather is clickable in preview');
-  $('.forecast-expanded-head button').click();
-  await settle();
+  await press(K.BACK);
   assert($('.weather.focused'));
 
   window.close();

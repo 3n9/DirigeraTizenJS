@@ -12,6 +12,8 @@ function settingsRows(state) {
     return [
         { key: 'location', id: 'location', title: 'Location', detail: settings.location || 'Not set · used for the weather on Home' },
         { key: 'theme', id: 'theme', title: 'Theme', detail: Themes.get(settings.theme).label + ' · OK/Right: choose' },
+        { key: 'timeFormat', id: 'timeFormat', title: 'Time format', detail: (settings.timeFormat === '24' ? '24-hour' : '12-hour') + ' · OK: switch' },
+        { key: 'showSeconds', id: 'showSeconds', title: 'Show seconds', detail: (settings.showSeconds ? 'On' : 'Off') + ' · OK: switch' },
         { key: 'rooms', id: 'placeholder', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
         { key: 'accessories', id: 'placeholder', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true }
     ];

@@ -34,7 +34,8 @@ function fakePlatform(options) {
         return null;
       }
     },
-    loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, location: '', theme: 'midnight' }, opts.settings),
+    loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, location: '', theme: 'midnight',
+      timeFormat: '12', showSeconds: false }, opts.settings),
     saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
     directHttpsTest: (address, callback) => callback(null, { status: 200 }),
     cached: Object.assign({}, opts.cached),
@@ -245,6 +246,19 @@ test('subscribers are notified and can unsubscribe', () => {
   unsubscribe();
   store.setTheme('forest');
   assert.strictEqual(calls, 1);
+});
+
+test('clock options save independently and reject invalid values', () => {
+  const { platform, store, state } = setup({});
+  const before = platform.saved.length;
+  store.setTimeFormat('24');
+  store.setShowSeconds(true);
+  assert.deepStrictEqual([state.settings.timeFormat, state.settings.showSeconds], ['24', true]);
+  assert.deepStrictEqual([platform.saved[before].timeFormat, platform.saved[before].showSeconds], ['24', false]);
+  assert.deepStrictEqual([platform.saved[before + 1].timeFormat, platform.saved[before + 1].showSeconds], ['24', true]);
+  store.setTimeFormat('invalid');
+  store.setShowSeconds('true');
+  assert.strictEqual(platform.saved.length, before + 2);
 });
 
 const FORECAST = {

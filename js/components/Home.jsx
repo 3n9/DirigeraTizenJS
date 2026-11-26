@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
+import ClockText from '../clock.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
 // OLED panels or leave retention on LCDs.
@@ -29,11 +30,15 @@ function useNow(everyMs) {
     return now;
 }
 
-function Clock() {
-    const now = useNow();
+function Clock({ timeFormat, showSeconds }) {
+    const now = useNow(showSeconds ? 1000 : null);
+    const clock = ClockText.display(now, timeFormat, showSeconds);
     return (
         <div class="clock">
-            <div class="clock-time">{format(now, { hour: 'numeric', minute: '2-digit' })}</div>
+            <div class={'clock-time' + (showSeconds ? ' with-seconds' : '')}>
+                <span class="clock-digits">{clock.time}</span>
+                {clock.period ? <span class="clock-meridiem">{clock.period}</span> : null}
+            </div>
             <div class="clock-date">{format(now, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         </div>
     );
@@ -90,17 +95,13 @@ function WeatherCard({ weather, location, focused, onClick }) {
     );
 }
 
-function ForecastDetails({ weather, location, forecastRef, onClose }) {
+function ForecastDetails({ weather, location, forecastRef }) {
     const days = weather && weather.forecast ? weather.forecast.daily.slice(0, Weather.FORECAST_DAYS) : [];
-    const place = weather && weather.place && weather.place.name ? weather.place.name : location;
+    const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
     return (
         <div class="forecast-expanded">
             <div class="forecast-expanded-head">
-                <div>
-                    <h1>14-day weather forecast</h1>
-                    <p>{place || 'Set a location in Settings to see the forecast.'}</p>
-                </div>
-                <button type="button" onClick={onClose}>Back to Home</button>
+                <h1>{place || 'Weather forecast'}</h1>
             </div>
             {days.length ? (
                 <div class="forecast-expanded-grid" ref={forecastRef}>
@@ -113,7 +114,8 @@ function ForecastDetails({ weather, location, forecastRef, onClose }) {
                         return (
                             <div class="forecast-expanded-day" key={day.date}>
                                 <div class="forecast-expanded-date">{format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
-                                <div class="forecast-expanded-symbol" title={condition.text}>{condition.symbol}</div>
+                                <div class={'forecast-expanded-symbol' + (condition.text.indexOf('Snow') === 0 ? ' snow' : '')}
+                                    title={condition.text}>{condition.symbol}</div>
                                 <div class="forecast-expanded-condition">{condition.text}</div>
                                 <div class="forecast-expanded-temp">{Weather.degrees(day.max)} / {Weather.degrees(day.min)}</div>
                                 <div class="forecast-expanded-precip">Precipitation {amount}</div>
@@ -164,15 +166,15 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
     );
 }
 
-export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, onClickWeather, onCloseForecast, onClickTile }) {
+export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, onClickWeather, onClickTile }) {
     const shiftTime = useNow(SHIFT_EVERY_MS);
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
     if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}
-        forecastRef={forecastRef} onClose={onCloseForecast} />;
+        forecastRef={forecastRef} />;
     return (
         <div class="home" style={{ transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' }}>
             <div class="home-info">
-                <Clock />
+                <Clock timeFormat={state.settings.timeFormat} showSeconds={state.settings.showSeconds} />
                 <WeatherCard weather={state.weather} location={state.settings.location} focused={weatherFocused}
                     onClick={onClickWeather} />
             </div>

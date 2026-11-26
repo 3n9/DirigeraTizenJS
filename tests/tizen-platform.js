@@ -74,9 +74,12 @@ platform.call(Protocol.COMMANDS.PING, null, 1000, (error, result) => {
     platform.call('never', null, 20, timeoutError => {
       assert.strictEqual(timeoutError.code, 'TIMEOUT');
 
-      platform.saveSettings({ address: '192.168.1.20', fingerprint: null, token: 'leak?', location: '', theme: 'ocean' });
+      platform.saveSettings({ address: '192.168.1.20', fingerprint: null, token: 'leak?', location: '', theme: 'ocean',
+        timeFormat: '24', showSeconds: true });
       assert(!/leak/.test(memory[TizenPlatform.STORAGE_KEY]), 'token must never reach localStorage');
       assert.strictEqual(platform.loadSettings().theme, 'ocean');
+      assert.strictEqual(platform.loadSettings().timeFormat, '24');
+      assert.strictEqual(platform.loadSettings().showSeconds, true);
       assert.strictEqual(platform.loadSettings().token, null);
 
       platform.cache.save('weather', { location: 'X' });

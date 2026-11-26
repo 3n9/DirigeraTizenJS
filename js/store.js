@@ -263,6 +263,20 @@ function create(platform, options) {
         notice(Themes.get(name).label + ' theme selected.');
     }
 
+    function setTimeFormat(format) {
+        if (format !== '12' && format !== '24') return;
+        state.settings.timeFormat = format;
+        persist();
+        notice(format + '-hour clock selected.');
+    }
+
+    function setShowSeconds(show) {
+        if (typeof show !== 'boolean') return;
+        state.settings.showSeconds = show;
+        persist();
+        notice(show ? 'Seconds shown on clock.' : 'Seconds hidden on clock.');
+    }
+
     // ---------- hub ----------
 
     function setAddress(address) {
@@ -517,6 +531,8 @@ function create(platform, options) {
         quit,
         setLocation,
         setTheme,
+        setTimeFormat,
+        setShowSeconds,
         refreshWeather,
         setAddress,
         pickHub,

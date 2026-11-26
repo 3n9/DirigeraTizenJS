@@ -96,6 +96,8 @@ export function App({ store, platform }) {
         location: () => startEdit('location'),
         address: () => startEdit('address'),
         theme: () => setView(current => Nav.focusPanel(current)),
+        timeFormat: () => store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24'),
+        showSeconds: () => store.setShowSeconds(!settings.showSeconds),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),
         status: store.checkStatus,
@@ -169,7 +171,6 @@ export function App({ store, platform }) {
                 {view.page === 'home' ? <Home state={state} tiles={rows} focusedIndex={view.region === 'content' ? rowIndex : -1}
                     weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}
                     onClickWeather={() => setView(current => ({ ...current, region: 'forecast' }))}
-                    onCloseForecast={() => setView(current => ({ ...current, region: 'weather' }))}
                     onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
                     <div class="layout">
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
