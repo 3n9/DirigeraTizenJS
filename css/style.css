@@ -13,7 +13,7 @@ button { cursor: pointer; }
 #tabs { display: flex; gap: .6rem; flex: 1; }
 .tab { color: #bac4d2; background: transparent; border: 3px solid transparent; border-radius: .45rem; padding: .5rem .9rem; }
 .tab.selected { color: #fff; background: rgba(255, 255, 255, .1); }
-.tab.focused, .row.focused { border-color: #e9a94e; outline: none; box-shadow: 0 0 0 2px rgba(233, 169, 78, .3); }
+.tab.focused, .row.focused, .panel.focused { border-color: #e9a94e; outline: none; box-shadow: 0 0 0 2px rgba(233, 169, 78, .3); }
 .mode { font-size: .75rem; color: #b4d9bc; white-space: nowrap; }
 main { flex: 1; min-height: 0; padding: 4vh 4vw; }
 #page-heading h1 { margin: 0 0 .3rem; font-size: 2.25rem; font-weight: 600; }
@@ -27,7 +27,7 @@ main { flex: 1; min-height: 0; padding: 4vh 4vw; }
 .row .detail { display: block; margin-top: .2rem; color: #a8b5c3; font-size: .78rem; line-height: 1.4; }
 .row input { display: block; margin-top: .5rem; width: 100%; padding: .5rem; color: #fff; background: #0a1019; border: 2px solid #576778; border-radius: .3rem; }
 .row input:focus { outline: 3px solid #e9a94e; }
-.panel { flex: 1; min-width: 0; padding: 1.1rem 1.2rem; background: rgba(12, 20, 30, .86); border-radius: .65rem; line-height: 1.45; }
+.panel { flex: 1; min-width: 0; max-height: 64vh; overflow-y: auto; padding: 1.1rem 1.2rem; background: rgba(12, 20, 30, .86); border: 3px solid transparent; border-radius: .65rem; line-height: 1.45; }
 .panel h2 { margin: 0 0 .7rem; font-size: 1.2rem; }
 .panel p { margin: .4rem 0; color: #c6d0dc; }
 .panel .muted { color: #9eaab9; }
@@ -35,7 +35,7 @@ main { flex: 1; min-height: 0; padding: 4vh 4vw; }
 .list-heading { color: #e9a94e; font-size: .8rem; letter-spacing: .08em; margin: 1.1rem 0 .45rem; text-transform: uppercase; }
 .inventory-row { font-size: .85rem; margin: .25rem 0; overflow-wrap: break-word; }
 .fingerprint { font-family: monospace; font-size: .72rem; word-break: break-all; overflow-wrap: anywhere; }
-.log { margin: .75rem 0 0; padding: 0; list-style: none; max-height: 40vh; overflow: auto; font-family: monospace; font-size: .72rem; }
+.log { margin: .75rem 0 0; padding: 0; list-style: none; font-family: monospace; font-size: .72rem; }
 .log li { margin-bottom: .35rem; word-break: break-word; overflow-wrap: anywhere; }
 .log li.error { color: #ff9386; }
 .log li.ok { color: #a7e1aa; }
@@ -45,7 +45,7 @@ footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1.3v
     html { font-size: 18px; }
     .layout { display: block; }
     .rows { width: 100%; max-width: none; }
-    .panel { margin-top: 1rem; }
+    .panel { margin-top: 1rem; max-height: 55vh; }
 }
 @media (max-width: 650px) {
     html { font-size: 16px; }

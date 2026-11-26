@@ -21,16 +21,6 @@ function settingsRows(state) {
     ];
 }
 
-function inventoryRows(heading, names) {
-    const group = heading.toLowerCase();
-    const rows = [{ key: group, id: 'heading', title: heading + ' (' + names.length + ')', disabled: true }];
-    if (!names.length) rows.push({ key: group + '-none', id: 'inventoryItem', title: 'None found', disabled: true });
-    names.forEach((name, index) => rows.push({
-        key: group + '-' + index, id: 'inventoryItem', title: name, detail: heading.slice(0, -1), disabled: true
-    }));
-    return rows;
-}
-
 function dirigeraRows(state, view, now) {
     const settings = state.settings;
     const pairing = state.pairing.phase;
@@ -50,12 +40,7 @@ function dirigeraRows(state, view, now) {
         rows.push({ key: 'pairCancel', id: 'pairCancel', title: 'Cancel pairing', detail: 'Stop waiting for the hub button' });
     }
     rows.push({ key: 'inventory', id: 'inventory', title: 'Refresh rooms, devices and scenes',
-        detail: settings.token ? 'Read from the hub' : 'Pair first', disabled: !settings.token || !state.credentialReady });
-    if (state.inventory) {
-        rows.push(...inventoryRows('Rooms', state.inventory.rooms),
-            ...inventoryRows('Devices', state.inventory.devices),
-            ...inventoryRows('Scenes', state.inventory.scenes));
-    }
+        detail: settings.token ? 'Read from the hub · listed in the panel (Right)' : 'Pair first', disabled: !settings.token || !state.credentialReady });
     rows.push(
         { key: 'forget', id: 'forget', title: now < view.forgetArmedUntil ? 'Press OK again to forget pairing' : 'Forget pairing',
             detail: 'Clears the certificate and token', disabled: !settings.fingerprint && !settings.token },

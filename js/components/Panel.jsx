@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect } from 'preact/hooks';
 import { capitalize, groupedFingerprint } from '../rows.js';
 
 const pad = value => (value < 10 ? '0' : '') + value;
@@ -41,12 +42,22 @@ function browserEngine() {
 
 function SettingsPanel({ settings }) {
     return (
-        <section class="panel">
+        <>
             <h2>Home preview</h2>
             <p>Wallpaper: {capitalize(settings.wallpaper)}</p>
             <p class="muted">Location: {settings.location || 'Not set'}</p>
             <p class="muted">Weather and widgets will be added later.</p>
-        </section>
+        </>
+    );
+}
+
+function InventoryList({ heading, names }) {
+    return (
+        <div class="inventory">
+            <div class="list-heading">{heading + ' (' + names.length + ')'}</div>
+            {names.length ? names.map((name, index) => <p key={index} class="inventory-row">{name}</p>)
+                : <p class="inventory-row muted">None found</p>}
+        </div>
     );
 }
 
@@ -54,7 +65,7 @@ function DirigeraPanel({ state }) {
     const { settings, proposed, inventory } = state;
     const connection = settings.token ? 'Paired' : settings.fingerprint ? 'Certificate trusted · pair next' : 'Not paired';
     return (
-        <section class="panel">
+        <>
             <h2>Connection</h2>
             <p class="status">{connection}</p>
             {state.pairing.phase === 'waiting'
@@ -65,33 +76,49 @@ function DirigeraPanel({ state }) {
             {inventory ? [
                 <h2 key="heading">Inventory</h2>,
                 <p key="counts">{inventory.rooms.length} rooms · {inventory.devices.length} devices · {inventory.scenes.length} scenes</p>,
-                <p key="hint" class="muted">Scroll through the lists on the left.</p>
+                <InventoryList key="rooms" heading="Rooms" names={inventory.rooms} />,
+                <InventoryList key="devices" heading="Devices" names={inventory.devices} />,
+                <InventoryList key="scenes" heading="Scenes" names={inventory.scenes} />
             ] : null}
-        </section>
+        </>
     );
 }
 
 function DiagnosticsPanel({ state }) {
     const info = state.serviceInfo;
     return (
-        <section class="panel">
+        <>
             <h2>Service</h2>
             <p>{info ? 'Node ' + info.node + ' · OpenSSL ' + info.openssl : 'Not contacted yet'}</p>
             <p class="muted">{info ? 'TV IPv4: ' + (info.interfaces.join(', ') || 'none') : 'Run service check to view details.'}</p>
             <p class="muted">Browser engine: {browserEngine()}</p>
             <p class="muted">User agent: {typeof navigator === 'undefined' ? 'unknown' : navigator.userAgent}</p>
-            <h2>Log</h2>
+            <h2>Log ({state.logs.length})</h2>
             <ol id="log" class="log">
                 {state.logs.map(entry => (
                     <li key={entry.id} class={entry.kind}>{clock(entry.at) + '  ' + entry.text}</li>
                 ))}
             </ol>
-        </section>
+        </>
     );
 }
 
-export function Panel({ page, state }) {
+function PanelContent({ page, state }) {
     if (page === 'settings') return <SettingsPanel settings={state.settings} />;
     if (page === 'dirigera') return <DirigeraPanel state={state} />;
     return <DiagnosticsPanel state={state} />;
+}
+
+// The right-hand details pane. It scrolls on its own (Right focuses it, Up/Down scroll),
+// and starts at the top again whenever the page changes.
+export function Panel({ page, state, focused, panelRef, onClick }) {
+    useLayoutEffect(() => { if (panelRef.current) panelRef.current.scrollTop = 0; }, [page]);
+    useEffect(() => { // on narrow screens the panel sits below the choices
+        if (focused && panelRef.current && panelRef.current.scrollIntoView) panelRef.current.scrollIntoView(false);
+    }, [focused]);
+    return (
+        <section ref={panelRef} id="panel" class={'panel' + (focused ? ' focused' : '')} onClick={onClick}>
+            <PanelContent page={page} state={state} />
+        </section>
+    );
 }

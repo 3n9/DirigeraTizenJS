@@ -39,6 +39,13 @@ assert.strictEqual(Nav.handleKey(view, K.ENTER, 3).effect, 'activate');
 assert.strictEqual(Nav.handleKey(view, K.BACK, 3).view.region, 'tabs');
 assert.strictEqual(Nav.handleKey(Nav.showPage(view, 'diagnostics'), K.BACK, 3).view.page, 'dirigera');
 assert.strictEqual(Nav.handleKey({ ...view, editing: 'location' }, K.DOWN, 3), null, 'text entry owns the keys');
+const panelView = Nav.handleKey(view, K.RIGHT, 3).view;
+assert.strictEqual(panelView.region, 'panel', 'Right moves from the choices to the details panel');
+assert.strictEqual(Nav.handleKey(panelView, K.DOWN, 3).effect, 'scrollDown');
+assert.strictEqual(Nav.handleKey(panelView, K.UP, 3).effect, 'scrollUp');
+assert.strictEqual(Nav.handleKey(panelView, K.LEFT, 3).view.region, 'content');
+assert.strictEqual(Nav.handleKey(panelView, K.BACK, 3).view.region, 'content');
+assert.strictEqual(Nav.handleKey(Nav.showPage(panelView, 'diagnostics'), K.RIGHT, 3).view.region, 'panel');
 
 // ---------- rows ----------
 const baseState = {
@@ -50,7 +57,7 @@ assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
 assert.strictEqual(new Set(keys).size, keys.length, 'row keys are unique');
-assert(buildRows('dirigera', baseState, Nav.initialView(), 0).some(row => row.title === 'None found'));
+assert(!buildRows('dirigera', baseState, Nav.initialView(), 0).some(row => row.title === 'A'), 'inventory is listed in the panel, not as rows');
 
 // ---------- bundle ----------
 const bundle = esbuild.buildSync(bundleOptions({ write: false })).outputFiles[0].text;
@@ -121,6 +128,24 @@ async function run() {
   await settle();
   assert(/no hub request/.test(text('#toast')));
 
+  // Right focuses the log panel; Up/Down scroll it; Left/Back return to the choices.
+  const panel = $('#panel');
+  let scrollTop = 0;
+  Object.defineProperty(panel, 'clientHeight', { value: 200 });
+  Object.defineProperty(panel, 'scrollTop', { get: () => scrollTop, set: value => { scrollTop = value; } });
+  await press(K.RIGHT);
+  assert(panel.classList.contains('focused'));
+  assert.strictEqual(focusedTitle(), null, 'no row is highlighted while the panel has focus');
+  assert(/scroll/.test(text('#hint')));
+  await press(K.DOWN); await press(K.DOWN);
+  assert.strictEqual(scrollTop, 300);
+  await press(K.UP);
+  assert.strictEqual(scrollTop, 150);
+  await press(K.BACK);
+  assert(!panel.classList.contains('focused'));
+  assert.strictEqual(focusedTitle(), 'Browser-only HTTPS test');
+  assert(/Right: log/.test(text('#hint')));
+
   await press(K.BACK);
   assert.strictEqual(text('#page-heading h1'), 'DIRIGERA hub');
 
@@ -135,6 +160,12 @@ async function run() {
   assert(/Sample pairing completed/.test(text('#toast')));
   assert.strictEqual(row('Cancel pairing'), null);
   assert.strictEqual(window.localStorage.getItem('dirigerajs.state'), null);
+
+  // The inventory is shown in the panel, not as rows.
+  row('Refresh rooms, devices and scenes').click();
+  await settle(250);
+  assert(/Floor lamp/.test(text('#panel')));
+  assert.strictEqual(row('Floor lamp · light'), null);
 
   // Forget needs two presses.
   row('Forget pairing').click();

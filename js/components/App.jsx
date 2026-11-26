@@ -21,8 +21,19 @@ function modeText(platform, state) {
 
 function hintText(view) {
     if (view.editing) return 'OK: save · Back: cancel';
-    if (view.page === 'diagnostics') return 'Up/Down: move · OK: select · Back: Dirigera';
-    return 'Left/Right: menu · Down: choices · OK: select · Back: menu / exit';
+    if (view.region === 'panel') return 'Up/Down: scroll · Left/Back: choices';
+    if (view.region === 'content') {
+        const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
+        return 'Up/Down: move · OK: select · ' + details + ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
+    }
+    return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
+}
+
+// Scroll by most of the visible height, keeping a little overlap so the reader keeps their place.
+function scrollPanel(element, direction) {
+    if (!element) return;
+    const step = Math.max(80, Math.round(element.clientHeight * 0.75));
+    element.scrollTop = Math.max(0, element.scrollTop + direction * step);
 }
 
 export function App({ store, platform }) {
@@ -79,6 +90,7 @@ export function App({ store, platform }) {
     }
 
     // The document listener is registered once, right after the first render, and always calls the latest handler.
+    const panel = useRef(null);
     const onKey = useRef(null);
     onKey.current = event => {
         const result = Nav.handleKey({ ...view, rowIndex }, event.keyCode, rows.length);
@@ -86,6 +98,8 @@ export function App({ store, platform }) {
         event.preventDefault();
         if (result.effect === 'activate') activate(rows[rowIndex]);
         else if (result.effect === 'quit') store.quit();
+        else if (result.effect === 'scrollUp') scrollPanel(panel.current, -1);
+        else if (result.effect === 'scrollDown') scrollPanel(panel.current, 1);
         else setView(result.view);
     };
     useLayoutEffect(() => {
@@ -112,7 +126,8 @@ export function App({ store, platform }) {
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
                             settings={settings} onFinishEdit={finishEdit}
                             onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
-                        <Panel page={view.page} state={state} />
+                        <Panel page={view.page} state={state} panelRef={panel} focused={view.region === 'panel'}
+                            onClick={() => setView(current => Nav.focusPanel(current))} />
                     </div>
                 )}
             </div>
