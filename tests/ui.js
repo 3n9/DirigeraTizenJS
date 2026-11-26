@@ -149,7 +149,7 @@ const tileState = {
 };
 const tiles = buildTiles(tileState);
 assert.deepStrictEqual(tiles.map(tile => tile.title), ['Evening', 'Plug', 'Lamp A', 'Lamp B'], 'scenes first, then rooms by name; sensors left out');
-assert.deepStrictEqual(tiles.map(tile => tile.detail), ['OK to run', 'On', 'Unreachable', 'On · 30%']);
+assert.deepStrictEqual(tiles.map(tile => tile.detail), ['OK to run', '', 'Unreachable', '']);
 assert.deepStrictEqual([tiles[2].disabled, tiles[3].level, tiles[1].level], [true, 30, null]);
 assert.deepStrictEqual(tiles.map(tile => tile.section.title), ['Scenes', 'Bedroom', 'Kitchen', 'Kitchen']);
 assert.deepStrictEqual(tiles.map(tile => tile.section.detail), ['', '1 on', '1 on', '1 on']);
@@ -315,12 +315,14 @@ async function run() {
   await press(K.DOWN);
   assert.strictEqual(text('.tile.focused .tile-title'), 'Coffee machine', 'Down goes from the scenes into the first room');
   await press(K.RIGHT);
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 40%');
+  assert($('.tile.focused.on'), 'the on state is shown by the tile colour');
+  assert.strictEqual($('.tile.focused .tile-detail'), null, 'reachable tiles have no status text');
+  assert.strictEqual($('.tile.focused .tile-level > div').style.width, '40%');
   await press(K.CHANNEL_UP);
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 50%', 'Channel Up brightens');
+  assert.strictEqual($('.tile.focused .tile-level > div').style.width, '50%', 'Channel Up brightens');
   await press(K.ENTER);
   await settle(300); // a short press switches once the release is confirmed
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'Off', 'a short OK press switches the light');
+  assert.strictEqual($('.tile.focused.on'), null, 'a short OK press switches the light off');
   assert.strictEqual($('.tile.focused .tile-level'), null);
 
   // Holding OK on a light opens its settings; the release after that does not switch it.
@@ -334,7 +336,8 @@ async function run() {
   assert.strictEqual(text('.light-row .switch-label'), 'On', 'key repeats after the panel opens do not reach its power switch');
   key('keyup', K.ENTER);
   await settle(300);
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%', 'releasing after a long press does not switch the light');
+  assert($('.tile.focused.on'), 'releasing after a long press does not switch the light');
+  assert.strictEqual($('.tile.focused .tile-level > div').style.width, '70%');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.light-label')).map(node => node.textContent), ['Power', 'Brightness', 'Warmth', 'Colour', 'Hue', 'Saturation'],
     'a colour bulb has colour rows');
   assert.strictEqual(text('.light-row.focused .light-label'), 'Brightness', 'the settings open on brightness');
@@ -367,7 +370,7 @@ async function run() {
   await press(K.ENTER);
   await press(K.BACK);
   assert.strictEqual($('.light-sheet'), null, 'Back closes the settings');
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%');
+  assert($('.tile.focused.on'));
   // Some TVs report a held key as press/release pairs: still a long press, never a switch.
   for (let i = 0; i < 8; i++) {
     key('keydown', K.ENTER); key('keyup', K.ENTER);
@@ -375,7 +378,7 @@ async function run() {
   }
   await settle(300);
   assert($('.light-sheet'), 'press/release pairs while OK is held open the settings');
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%', 'and do not switch the light');
+  assert($('.tile.focused.on'), 'and do not switch the light');
   await press(K.BACK);
   // Play/Pause (P in the browser) opens the settings without holding OK.
   await press(K.P);
@@ -392,7 +395,7 @@ async function run() {
   key('keyup', K.ENTER);
   await settle(300);
   assert.strictEqual($('.light-sheet'), null);
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'On', 'a long press switches the outlet');
+  assert($('.tile.focused.on'), 'a long press switches the outlet');
   await press(K.P);
   assert.strictEqual($('.light-sheet'), null);
   assert(/has no brightness or warmth/.test(text('#toast')), 'Play/Pause on an outlet explains why nothing opens');
@@ -514,7 +517,7 @@ async function run() {
   assert.strictEqual(input.maxLength, Model.TITLE_MAX_LENGTH);
   input.value = 'My home';
   await press(K.ENTER, input);
-  assert.strictEqual(text('.brand'), 'My home');
+  assert.strictEqual(text('.brand'), 'MY HOME');
   assert.strictEqual(saved('dirigerajs.preview.settings').title, 'My home');
   row('App title').click();
   await settle();

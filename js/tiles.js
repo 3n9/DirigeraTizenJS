@@ -71,7 +71,7 @@ function buildTiles(state) {
         const section = { key: room.key, kind: 'room', title: room.title, climate, detail: sectionDetail(room.devices) };
         room.devices.sort(byName).forEach((device, index) => tiles.push({
             key: 'device-' + device.id, id: 'device', deviceId: device.id, icon: deviceIcon(device.type),
-            title: device.name, detail: deviceDetail(device),
+            title: device.name, detail: device.reachable ? '' : deviceDetail(device),
             on: device.reachable && device.isOn === true,
             level: device.canDim && device.isOn ? device.lightLevel : null,
             canDim: device.canDim, disabled: !device.reachable,

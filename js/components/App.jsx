@@ -303,7 +303,7 @@ export function App({ store, platform }) {
     const mode = modeText(platform, state);
     return [
         <header key="top" class="topbar">
-            <div class="brand">{settings.title}</div>
+            <div class="brand">{settings.title.toUpperCase()}</div>
             <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={view.region === 'tabs'}
                 onSelect={index => setView(current => Nav.selectTab(current, index))} />
             {view.page !== 'home' ? <TopClock settings={settings} /> : null}

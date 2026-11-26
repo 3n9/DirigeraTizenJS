@@ -204,7 +204,7 @@ function Tile({ tile, focused, onClick }) {
             <span class="tile-icon"><Icon name={tile.icon} /></span>
             <div class="tile-text">
                 <div class="tile-title">{tile.title}</div>
-                <div class="tile-detail">{tile.detail}</div>
+                {tile.detail ? <div class="tile-detail">{tile.detail}</div> : null}
             </div>
             {tile.level !== null ? <div class="tile-level"><div style={{ width: tile.level + '%' }} /></div> : null}
         </div>
