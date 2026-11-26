@@ -24,7 +24,7 @@ button { cursor: pointer; }
 .ok .dot { background: var(--theme-success); }
 .busy .dot { background: var(--theme-accent); }
 .off .dot { background: var(--theme-danger); }
-.brand { margin-right: 3vw; color: var(--theme-accent); font-size: 1.35rem; font-weight: bold; letter-spacing: .12em; white-space: nowrap; }
+.brand { max-width: 20vw; min-width: 0; margin-right: 3vw; overflow: hidden; text-overflow: ellipsis; color: var(--theme-accent); font-size: 1.35rem; font-weight: bold; letter-spacing: .12em; white-space: nowrap; }
 #tabs { display: flex; flex: 1; margin-right: 3vw; }
 .tab + .tab { margin-left: .6rem; }
 .tab { font-size: 1.05rem; color: var(--theme-muted); background: transparent; border: 3px solid transparent; border-radius: var(--tab-radius); padding: .5rem .9rem; }

@@ -15,6 +15,7 @@ function settingsRows(state) {
         { key: 'theme', id: 'theme', section: 'Home screen', title: 'Theme', detail: Themes.fullLabel(settings.theme), opens: true },
         { key: 'clock', id: 'clock', section: 'Home screen', title: 'Clock', opens: true,
             detail: (settings.timeFormat === '24' ? '24-hour' : '12-hour') + ' · seconds ' + (settings.showSeconds ? 'shown' : 'hidden') },
+        { key: 'title', id: 'title', section: 'App', title: 'App title', detail: settings.title || 'DIRIGERA' },
         { key: 'accessibility', id: 'accessibility', section: 'Accessibility', title: 'Navigation sounds', opens: true,
             detail: settings.navigationSounds ? 'On · a quiet tick when focus moves' : 'Off · silent navigation' },
         { key: 'rooms', id: 'placeholder', section: 'Coming later', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },

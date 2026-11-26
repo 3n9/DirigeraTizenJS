@@ -3,6 +3,10 @@
 
 const Validate = require('../shared/validate.js');
 const Themes = require('./themes.js');
+const DEFAULT_TITLE = 'DIRIGERA';
+const TITLE_MAX_LENGTH = 16;
+const normalizeTitle = value => typeof value === 'string'
+    ? value.trim().replace(/\s+/g, ' ').slice(0, TITLE_MAX_LENGTH) || DEFAULT_TITLE : DEFAULT_TITLE;
 
 // Accepts anything read from storage; returns a complete, valid settings object.
 // The token is never read from storage: it lives in the platform's secure store.
@@ -12,6 +16,7 @@ function normalize(saved) {
         address: Validate.validAddress(saved.address) ? saved.address : '',
         fingerprint: Validate.validFingerprint(saved.fingerprint) ? saved.fingerprint.toUpperCase() : null,
         token: null,
+        title: normalizeTitle(saved.title),
         location: typeof saved.location === 'string' ? saved.location.trim().slice(0, 80) : '',
         theme: Themes.migrate(saved.theme) || Themes.migrate(saved.wallpaper) || 'midnight',
         timeFormat: saved.timeFormat === '24' ? '24' : '12',
@@ -22,8 +27,9 @@ function normalize(saved) {
 
 // The fields that may be written to plain storage.
 function publicState(settings) {
-    return { address: settings.address, fingerprint: settings.fingerprint, location: settings.location, theme: settings.theme,
+    return { address: settings.address, fingerprint: settings.fingerprint, title: normalizeTitle(settings.title),
+        location: settings.location, theme: settings.theme,
         timeFormat: settings.timeFormat, showSeconds: settings.showSeconds, navigationSounds: settings.navigationSounds };
 }
 
-module.exports = { validAddress: Validate.validAddress, normalize, publicState };
+module.exports = { validAddress: Validate.validAddress, normalize, normalizeTitle, TITLE_MAX_LENGTH, publicState };

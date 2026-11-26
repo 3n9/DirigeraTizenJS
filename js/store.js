@@ -197,6 +197,12 @@ function create(platform, options) {
 
     // ---------- settings ----------
 
+    function setTitle(value) {
+        state.settings.title = Model.normalizeTitle(value);
+        persist();
+        notice('App title saved.', 'ok');
+    }
+
     function setLocation(value) {
         state.settings.location = String(value || '').trim().slice(0, 80);
         persist();
@@ -574,6 +580,7 @@ function create(platform, options) {
         heartbeat,
         quit,
         setLocation,
+        setTitle,
         setTheme,
         setTimeFormat,
         setShowSeconds,

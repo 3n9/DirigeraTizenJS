@@ -141,11 +141,13 @@ export function App({ store, platform }) {
         setView(current => ({ ...current, editing: null }));
         if (!commit) return;
         if (field === 'address') store.setAddress(value);
+        else if (field === 'title') store.setTitle(value);
         else store.setLocation(value);
     }
 
     const actions = {
         location: () => startEdit('location'),
+        title: () => startEdit('title'),
         address: () => startEdit('address'),
         theme: () => setView(openSection),
         clock: () => setView(openSection),
@@ -301,7 +303,7 @@ export function App({ store, platform }) {
     const mode = modeText(platform, state);
     return [
         <header key="top" class="topbar">
-            <div class="brand">DIRIGERA</div>
+            <div class="brand">{settings.title}</div>
             <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={view.region === 'tabs'}
                 onSelect={index => setView(current => Nav.selectTab(current, index))} />
             {view.page !== 'home' ? <TopClock settings={settings} /> : null}

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { KEY } from '../nav.js';
+import Model from '../model.js';
 
 const ENTRY = {
+    title: { maxLength: Model.TITLE_MAX_LENGTH, placeholder: 'DIRIGERA' },
     location: { maxLength: 80, placeholder: 'City, country (optional)' },
     address: { maxLength: 15, placeholder: '192.0.2.10' }
 };
@@ -62,7 +64,7 @@ export function RowList({ rows, focusedIndex, editing, settings, onClickRow, onF
                 row.section && (index === 0 || rows[index - 1].section !== row.section)
                     ? <h2 key={'section-' + row.section} class="row-section">{row.section}</h2> : null,
                 <Row key={row.key} row={row} focused={index === focusedIndex} editing={editing === row.id}
-                    initialValue={row.id === 'location' ? settings.location : settings.address}
+                    initialValue={row.id === 'location' ? settings.location : row.id === 'title' ? settings.title : settings.address}
                     onClick={() => onClickRow(row, index)} onFinishEdit={onFinishEdit} />
             ])}
         </div>

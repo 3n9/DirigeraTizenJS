@@ -18,8 +18,11 @@ const root = path.join(__dirname, '..');
 const K = Nav.KEY;
 
 // ---------- model ----------
-assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, location: '', theme: 'midnight',
+assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, title: 'DIRIGERA', location: '', theme: 'midnight',
   timeFormat: '12', showSeconds: false, navigationSounds: false });
+assert.strictEqual(Model.normalize({ title: '  My   home  ' }).title, 'My home');
+assert.strictEqual(Model.normalize({ title: '' }).title, 'DIRIGERA');
+assert.strictEqual(Model.normalize({ title: '12345678901234567890' }).title, '1234567890123456');
 assert.strictEqual(Model.normalize({ navigationSounds: true }).navigationSounds, true);
 assert.strictEqual(Model.normalize({ navigationSounds: 'true' }).navigationSounds, false);
 const pin = 'a'.repeat(64);
@@ -114,9 +117,9 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'accessibility', 'placeholder', 'placeholder']);
-assert.deepStrictEqual([0, 1, 2, 3, 9].map(index => settingsSection(baseState, index)), [null, 'theme', 'clock', 'accessibility', null]);
-assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[3].detail, 'Off · silent navigation');
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'accessibility', 'placeholder', 'placeholder']);
+assert.deepStrictEqual([0, 1, 2, 3, 4, 9].map(index => settingsSection(baseState, index)), [null, 'theme', 'clock', null, 'accessibility', null]);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[4].detail, 'Off · silent navigation');
 assert.strictEqual(Nav.handleKey({ ...Nav.initialView(), page: 'settings', region: 'panel' }, K.ENTER, 6, null,
   [{ kind: 'option', soundOption: true }]).effect, 'activateNode');
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
@@ -270,6 +273,7 @@ async function run() {
   assert(/Sample data/.test(text('#mode')));
   assert.strictEqual($('#page-heading'), null, 'tab pages are named by the menu, not a heading');
   assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
+  assert.strictEqual(text('.brand'), 'DIRIGERA');
 
   assert(/\d{1,2}:\d\d/.test(text('.clock-time')), 'Home shows the clock');
   assert($('.clock-meridiem'), '12-hour clock has a separate small am/pm label');
@@ -503,6 +507,21 @@ async function run() {
   assert.strictEqual(text('.option-row .switch-label'), 'On');
   await press(K.ENTER);
   assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, false);
+
+  row('App title').click();
+  await settle();
+  input = $('#entry');
+  assert.strictEqual(input.maxLength, Model.TITLE_MAX_LENGTH);
+  input.value = 'My home';
+  await press(K.ENTER, input);
+  assert.strictEqual(text('.brand'), 'My home');
+  assert.strictEqual(saved('dirigerajs.preview.settings').title, 'My home');
+  row('App title').click();
+  await settle();
+  input = $('#entry');
+  input.value = '';
+  await press(K.ENTER, input);
+  assert.strictEqual(text('.brand'), 'DIRIGERA', 'an empty title restores the default');
 
   // Mouse works in the preview too.
   document.querySelectorAll('.tab')[2].click();
