@@ -14,8 +14,9 @@ var TYPE_SRV = 33;
 var DEFAULT_SERVICES = ['_ihsp._tcp.local', '_dirigera._tcp.local'];
 
 function allocBuffer(size) {
+  // eslint-disable-next-line no-restricted-properties -- this is the guarded helper
   if (typeof Buffer.alloc === 'function') return Buffer.alloc(size);
-  var buffer = new Buffer(size); // eslint-disable-line no-buffer-constructor
+  var buffer = new Buffer(size);
   buffer.fill(0);
   return buffer;
 }

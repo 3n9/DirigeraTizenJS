@@ -30,15 +30,27 @@ The package ID remains `DrgTzJS001`, so installing an updated signed WGT preserv
 
 The app stores the hub address, SHA-256 certificate pin, location label, and wallpaper in its private `localStorage` under `dirigerajs.state`. The bearer token is stored in the TV's [KeyManager secure repository](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/security/secure-key.md), not in `localStorage`. KeyManager provides platform protection; this app does not add a separate password prompt. Any old plaintext token is discarded on launch and is **not migrated**; pair once again after updating from version 0.2.0. If KeyManager is unavailable or saving fails, the app reports the error and does not fall back to plaintext storage. No personal location or hub address is included in source defaults.
 
+## Runtime targets
+
+| Code | Runs on | Allowed syntax (enforced by `npm run lint`) |
+|---|---|---|
+| `service/`, `shared/` | TV web service, **Node 4.4.3** | ES2015 in strict mode, minus destructuring, default/rest parameters, spread, `new.target`, `Proxy`/`Reflect`, regex `u`/`y`. Use the `bufferFrom`/`allocBuffer` helpers instead of `Buffer.from`/`Buffer.alloc`. Callbacks or Promises, no `async/await`. |
+| `js/` | TV web engine, **Chrome 63** | ES2017, plus object rest/spread, async iteration and `Promise#finally` |
+| `tests/` | Desktop Node | Anything |
+
+`shared/protocol.js` (message-port names, command names, app IDs, heartbeat timing) and `shared/validate.js` are loaded by both the UI (`<script>`) and the service (`require('../shared/…')`).
+
+## UI ↔ service messaging
+
+Both sides use **trusted** message ports, so only apps signed with the same certificate can send requests to the service or replies to the UI. The UI pings the service every minute and relaunches it if needed, so it keeps running while the dashboard is on screen. If the UI goes silent for 10 minutes (closed with Home, killed, or suspended), the service exits; it is relaunched automatically when the UI resumes.
+
 ## Tests
 
 ```sh
-node tests/ui.js
-node tests/credentials.js
-node tests/pairing.js
-node tests/smoke.js
+npm install   # once: ESLint and the es-x plugin (dev only, not packaged)
+npm test      # lint + all test files below
 ```
 
 `tests/ui.js` checks saved-state compatibility, rejection of old plaintext tokens, navigation rules, input save/cancel, wallpaper persistence, sample-data separation, and the automatic pairing screen. `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, automatic PKCE pairing retries, cancellation, inventory, HTTP parsing, and mDNS packet parsing. It needs `openssl` and permission to listen on `127.0.0.1`.
 
-After installing a signed WGT, pair once, restart the TV app, and check that the KeyManager pairing survives while `dirigerajs.state` contains no token. Then check automatic pairing after a hub button press, cancellation, inventory, and Forget pairing on the TV. mDNS depends on UDP multicast; manual IP remains available.
+After installing a signed WGT, check that Diagnostics shows the service and the browser engine (trusted ports need both parts signed by the same certificate). Pair once, restart the TV app, and check that the KeyManager pairing survives while `dirigerajs.state` contains no token. Then check automatic pairing after a hub button press, cancellation, inventory, and Forget pairing on the TV. mDNS depends on UDP multicast; manual IP remains available.

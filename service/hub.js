@@ -9,6 +9,7 @@
 var tls = require('tls');
 var crypto = require('crypto');
 var querystring = require('querystring');
+var validate = require('../shared/validate.js');
 
 var DEFAULT_PORT = 8443;
 var TIMEOUT_MS = 8000;
@@ -17,8 +18,9 @@ var CLIENT_NAME = 'DirigeraTizenJS';
 
 function bufferFrom(value, encoding) {
   // Node 4.0-4.4 inherit Buffer.from from Uint8Array.from, which is not the same thing.
+  // eslint-disable-next-line no-restricted-properties -- this is the guarded helper
   if (typeof Buffer.from === 'function' && Buffer.from !== Uint8Array.from) return Buffer.from(value, encoding);
-  return new Buffer(value, encoding); // eslint-disable-line no-buffer-constructor
+  return new Buffer(value, encoding);
 }
 
 function makeError(code, message, extra) {
@@ -34,15 +36,8 @@ function base64Url(buffer) {
   return buffer.toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-function validAddress(value) {
-  if (typeof value !== 'string') return false;
-  var match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
-  if (!match) return false;
-  for (var i = 1; i <= 4; i++) if (parseInt(match[i], 10) > 255) return false;
-  return true;
-}
-
-function validFingerprint(value) { return typeof value === 'string' && /^[0-9A-Fa-f]{64}$/.test(value); }
+var validAddress = validate.validAddress;
+var validFingerprint = validate.validFingerprint;
 
 function checkTarget(target, needPin) {
   if (!target || !validAddress(target.address)) throw makeError('BAD_ADDRESS', 'Enter a valid IPv4 address.');

@@ -3,10 +3,10 @@
     'use strict';
 
     var Model = window.DirigeraModel;
+    var Protocol = window.DirigeraProtocol;
+    var CMD = Protocol.COMMANDS;
     var STORAGE_KEY = 'dirigerajs.state';
     var PREVIEW_KEY = 'dirigerajs.preview.settings';
-    var SERVICE_PORT = 'DIRIGERA_SERVICE';
-    var UI_PORT = 'DIRIGERA_UI';
     var PREVIEW = typeof tizen === 'undefined';
     var SAMPLE_PIN = new Array(65).join('A');
     var SAMPLE_ADDRESS = '192.0.2.10';
@@ -39,6 +39,7 @@
     var nextRequestId = 1;
     var waiting = {};
     var uiPort = null;
+    var serviceReachable = null;   // last heartbeat result: null (unknown), true, false
 
     function loadState() {
         var saved = {};
@@ -242,12 +243,18 @@
             panel.appendChild(el('h2', '', 'Service'));
             panel.appendChild(el('p', '', serviceInfo ? 'Node ' + serviceInfo.node + ' · OpenSSL ' + serviceInfo.openssl : 'Not contacted yet'));
             panel.appendChild(el('p', 'muted', serviceInfo ? 'TV IPv4: ' + (serviceInfo.interfaces.join(', ') || 'none') : 'Run service check to view details.'));
+            panel.appendChild(el('p', 'muted', 'Browser engine: ' + browserEngine()));
             panel.appendChild(el('h2', '', 'Log'));
             var log = el('ol', 'log');
             log.id = 'log';
             panel.appendChild(log);
         }
         return panel;
+    }
+
+    function browserEngine() {
+        var match = /Chrome\/([\d.]+)/.exec(navigator.userAgent || '');
+        return match ? 'Chrome ' + match[1] : (navigator.userAgent || 'unknown');
     }
 
     function scrollFocused() {
@@ -257,20 +264,20 @@
 
     function packageId() {
         try { return tizen.application.getCurrentApplication().appInfo.packageId; }
-        catch (error) { return 'DrgTzJS001'; }
+        catch (error) { return Protocol.DEFAULT_PACKAGE_ID; }
     }
-    function serviceId() { return packageId() + '.HubService'; }
+    function serviceId() { return Protocol.serviceAppId(packageId()); }
     function remotePort() {
-        try { return tizen.messageport.requestRemoteMessagePort(serviceId(), SERVICE_PORT); }
+        try { return tizen.messageport.requestTrustedRemoteMessagePort(serviceId(), Protocol.SERVICE_PORT); }
         catch (error) { return null; }
     }
     function openUiPort() {
         if (uiPort) return true;
         try {
-            uiPort = tizen.messageport.requestLocalMessagePort(UI_PORT);
+            uiPort = tizen.messageport.requestTrustedLocalMessagePort(Protocol.UI_PORT);
             uiPort.addMessagePortListener(function (data) {
                 for (var i = 0; i < data.length; i++) {
-                    if (data[i].key !== 'reply') continue;
+                    if (data[i].key !== Protocol.REPLY_KEY) continue;
                     var message;
                     try { message = JSON.parse(data[i].value); } catch (error) { continue; }
                     var entry = waiting[message.id];
@@ -300,12 +307,12 @@
     }
     function sampleCall(cmd, args, callback) {
         setTimeout(function () {
-            if (cmd === 'info') return callback(null, { node: 'sample', openssl: 'sample', interfaces: ['sample network'], features: {} });
-            if (cmd === 'scan') return callback(null, { hubs: [{ address: SAMPLE_ADDRESS, port: 8443, name: 'Sample DIRIGERA', service: '_ihsp._tcp' }], notes: ['Sample result; no network request made.'] });
-            if (cmd === 'status') return callback(null, { fingerprint: SAMPLE_PIN, apiVersion: 'sample', model: 'DIRIGERA preview' });
-            if (cmd === 'pairBegin') return callback(null, { expiresInSeconds: 60 });
-            if (cmd === 'pairWait') return callback(null, { token: 'sample-token' });
-            if (cmd === 'inventory') return callback(null, SAMPLE_INVENTORY);
+            if (cmd === CMD.INFO) return callback(null, { node: 'sample', openssl: 'sample', interfaces: ['sample network'], features: {} });
+            if (cmd === CMD.SCAN) return callback(null, { hubs: [{ address: SAMPLE_ADDRESS, port: 8443, name: 'Sample DIRIGERA', service: '_ihsp._tcp' }], notes: ['Sample result; no network request made.'] });
+            if (cmd === CMD.STATUS) return callback(null, { fingerprint: SAMPLE_PIN, apiVersion: 'sample', model: 'DIRIGERA preview' });
+            if (cmd === CMD.PAIR_BEGIN) return callback(null, { expiresInSeconds: 60 });
+            if (cmd === CMD.PAIR_WAIT) return callback(null, { token: 'sample-token' });
+            if (cmd === CMD.INVENTORY) return callback(null, SAMPLE_INVENTORY);
             callback(null, {});
         }, 150);
     }
@@ -324,7 +331,7 @@
                     callback({ code: 'TIMEOUT', message: 'Service did not answer ' + cmd + ' within ' + timeoutMs / 1000 + ' seconds.' });
                 }, timeoutMs)
             };
-            try { target.sendMessage([{ key: 'request', value: JSON.stringify({ id: id, cmd: cmd, args: args || {} }) }], uiPort); }
+            try { target.sendMessage([{ key: Protocol.REQUEST_KEY, value: JSON.stringify({ id: id, cmd: cmd, args: args || {} }) }], uiPort); }
             catch (error) {
                 clearTimeout(waiting[id].timer);
                 delete waiting[id];
@@ -395,14 +402,14 @@
             if (row.hub.port !== 8443) notice('Hub advertises port ' + row.hub.port + '; this app uses 8443.');
             return render();
         }
-        if (row.id === 'scan') return run('Hub discovery', 'scan', { timeoutMs: 4000 }, 15000, function (result) {
+        if (row.id === 'scan') return run('Hub discovery', CMD.SCAN, { timeoutMs: 4000 }, 15000, function (result) {
             hubs = result.hubs;
             notice('Found ' + hubs.length + ' hub(s).' + (hubs.length ? '' : ' Enter the IP manually.'), hubs.length ? 'ok' : 'error');
             result.notes.forEach(function (note) { notice('Scan: ' + note); });
         });
         if (row.id === 'status') {
             if (!requireAddress()) return;
-            return run('Hub status', 'status', hubArgs(), 15000, function (status) {
+            return run('Hub status', CMD.STATUS, hubArgs(), 15000, function (status) {
                 notice('Hub API ' + status.apiVersion + (status.model ? ' · ' + status.model : ''), 'ok');
                 if (!state.fingerprint) {
                     proposed = { address: state.address, fingerprint: status.fingerprint };
@@ -423,7 +430,7 @@
             notice('Certificate trusted.', 'ok');
             return render();
         }
-        if (row.id === 'pairBegin') return run('Pairing start', 'pairBegin', hubArgs(), 15000, function (result) {
+        if (row.id === 'pairBegin') return run('Pairing start', CMD.PAIR_BEGIN, hubArgs(), 15000, function (result) {
             pairStarted = Date.now();
             notice('Press the action button on your DIRIGERA hub. Waiting up to ' + result.expiresInSeconds + ' seconds…', 'ok');
             waitForPair();
@@ -432,11 +439,11 @@
             pairGeneration++;
             pairStarted = 0;
             busy = false;
-            call('pairCancel', null, 5000, function () {});
+            call(CMD.PAIR_CANCEL, null, 5000, function () {});
             notice('Pairing cancelled.');
             return render();
         }
-        if (row.id === 'inventory') return run('Inventory', 'inventory', hubArgs({ token: state.token }), 30000, function (result) {
+        if (row.id === 'inventory') return run('Inventory', CMD.INVENTORY, hubArgs({ token: state.token }), 30000, function (result) {
             inventory = result;
             notice('Loaded ' + result.rooms.length + ' rooms, ' + result.devices.length + ' devices and ' + result.scenes.length + ' scenes.', 'ok');
         });
@@ -457,7 +464,7 @@
         }
         if (row.id === 'diagnostics') { page = 'diagnostics'; rowIndex = 0; region = 'content'; return render(); }
         if (row.id === 'return') { page = 'dirigera'; rowIndex = 0; region = 'content'; return render(); }
-        if (row.id === 'service') return run('Service info', 'info', null, 12000, function (info) {
+        if (row.id === 'service') return run('Service info', CMD.INFO, null, 12000, function (info) {
             serviceInfo = info; notice('Service: Node ' + info.node + ', OpenSSL ' + info.openssl, 'ok');
         });
         if (row.id === 'direct') return directTest();
@@ -467,7 +474,7 @@
         var generation = ++pairGeneration;
         busy = true;
         render();
-        call('pairWait', hubArgs(), 75000, function (error, result) {
+        call(CMD.PAIR_WAIT, hubArgs(), 75000, function (error, result) {
             if (generation !== pairGeneration) return;
             pairStarted = 0;
             if (error) {
@@ -529,11 +536,24 @@
             event.preventDefault(); event.stopPropagation(); finishEdit(false);
         }
     }
+    // Keeps the service alive while the UI runs (it exits after Protocol.ORPHAN_AFTER_MS of silence)
+    // and relaunches it if it stopped, e.g. after the app was suspended in the background.
+    function heartbeat() {
+        call(CMD.PING, null, 5000, function (error) {
+            var reachable = !error;
+            if (reachable !== serviceReachable) {
+                if (!reachable) notice('Hub service unreachable: ' + error.message, 'error');
+                else if (serviceReachable === false) notice('Hub service available again.', 'ok');
+                serviceReachable = reachable;
+            }
+        });
+    }
+
     function exitApp() {
         if (PREVIEW) return notice('Browser preview stays open; use the browser tab to close it.');
         var done = false;
         function quit() { if (done) return; done = true; tizen.application.getCurrentApplication().exit(); }
-        if (remotePort()) { call('quit', null, 1000, quit); setTimeout(quit, 1200); }
+        if (remotePort()) { call(CMD.QUIT, null, 1000, quit); setTimeout(quit, 1200); }
         else quit();
     }
 
@@ -581,10 +601,15 @@
                 }
                 render();
             });
-            call('info', null, 12000, function (error, info) {
-            if (error) notice('Service check failed: ' + error.message, 'error');
-            else { serviceInfo = info; notice('Hub service available.', 'ok'); }
-            render();
+            call(CMD.INFO, null, 12000, function (error, info) {
+                if (error) notice('Service check failed: ' + error.message, 'error');
+                else { serviceInfo = info; notice('Hub service available.', 'ok'); }
+                serviceReachable = !error;
+                render();
+            });
+            setInterval(heartbeat, Protocol.HEARTBEAT_MS);
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) heartbeat(); // resumed from background: restart the service promptly
             });
         }
     });

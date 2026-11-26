@@ -1,8 +1,8 @@
 'use strict';
 // Local smoke test (runs on any desktop Node): node tests/smoke.js
 // Starts a fake DIRIGERA hub on HTTPS with a fresh self-signed certificate
-// and exercises the service modules end to end. Also checks that shipped
-// code stays ES5 so it can run on the TV's old Node / browser engine.
+// and exercises the service modules end to end. Runtime syntax limits are
+// enforced by `npm run lint` (see eslint.config.js).
 
 var assert = require('assert');
 var childProcess = require('child_process');
@@ -37,17 +37,6 @@ function runNext() {
   try { item.fn(done); } catch (error) { done(error); }
 }
 function check(done, fn) { return function () { try { fn.apply(null, arguments); done(); } catch (error) { done(error); } }; }
-
-// ---------- ES5 guard ----------
-test('shipped JavaScript avoids ES2015+ syntax', function (done) {
-  var files = ['service/hub.js', 'service/mdns.js', 'service/service.js', 'js/model.js', 'js/credential-store.js', 'js/app.js'];
-  var patterns = [/=>/, /`/, /\blet\s/, /\bconst\s/, /^\s*class\s/m, /\basync\s+function/, /\bawait\s/, /\.\.\.[A-Za-z_]/];
-  files.forEach(function (file) {
-    var text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
-    patterns.forEach(function (pattern) { assert(!pattern.test(text), file + ' matches ' + pattern); });
-  });
-  done();
-});
 
 test('address and fingerprint validation', function (done) {
   assert(hub.validAddress('192.168.1.20'));

@@ -1,0 +1,16 @@
+{
+  "name": "dirigera-tizen-js",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Tizen 5 TV dashboard for an IKEA DIRIGERA hub",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "npm run lint && node tests/ui.js && node tests/credentials.js && node tests/pairing.js && node tests/smoke.js",
+    "build": "./build.sh"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-plugin-es-x": "^9.7.0",
+    "globals": "^17.14.0"
+  }
+}

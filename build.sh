@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 rm -rf build
 mkdir -p build/app
-cp -R config.xml index.html icon.png css js service build/app/
+cp -R config.xml index.html icon.png css js shared service build/app/
 if command -v tizen >/dev/null 2>&1 && [ -n "${TIZEN_PROFILE:-}" ]; then
   tizen package -t wgt -s "$TIZEN_PROFILE" -- build/app
   mv build/app/*.wgt build/DirigeraJS.wgt

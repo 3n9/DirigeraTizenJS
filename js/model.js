@@ -1,25 +1,19 @@
 /* Shared, dependency-free state and remote navigation rules (ES5). */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory();
-    else root.DirigeraModel = factory();
-}(this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('../shared/validate.js'));
+    else root.DirigeraModel = factory(root.DirigeraValidate);
+}(this, function (Validate) {
     'use strict';
 
     var WALLPAPERS = ['midnight', 'ocean', 'forest'];
 
-    function validAddress(value) {
-        if (typeof value !== 'string') return false;
-        var match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
-        if (!match) return false;
-        for (var i = 1; i <= 4; i++) if (parseInt(match[i], 10) > 255) return false;
-        return true;
-    }
+    var validAddress = Validate.validAddress;
 
     function normalize(saved) {
         saved = saved && typeof saved === 'object' ? saved : {};
         var wallpaper = WALLPAPERS.indexOf(saved.wallpaper) >= 0 ? saved.wallpaper : 'midnight';
         var location = typeof saved.location === 'string' ? saved.location.replace(/^\s+|\s+$/g, '').slice(0, 80) : '';
-        var fingerprint = typeof saved.fingerprint === 'string' && /^[0-9a-f]{64}$/i.test(saved.fingerprint)
+        var fingerprint = Validate.validFingerprint(saved.fingerprint)
             ? saved.fingerprint.toUpperCase() : null;
         return {
             address: validAddress(saved.address) ? saved.address : '',

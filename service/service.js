@@ -6,20 +6,25 @@
 var os = require('os');
 var hub = require('./hub.js');
 var mdns = require('./mdns.js');
+var protocol = require('../shared/protocol.js');
 
-var SERVICE_PORT = 'DIRIGERA_SERVICE';
-var UI_PORT = 'DIRIGERA_UI';
-var UI_APP_NAME = 'DirigeraJS';
+var COMMANDS = protocol.COMMANDS;
+var WATCHDOG_INTERVAL_MS = 60 * 1000;
 
 var localPort = null;
 var listenerId = null;
+var watchdog = null;
 var pendingPair = null; // the PKCE verifier stays inside the service
 var startedAt = Date.now();
+var lastRequestAt = Date.now();
 
-function uiAppId() {
-  try { return tizen.application.getCurrentApplication().appInfo.packageId + '.' + UI_APP_NAME; } catch (error) {
-    return 'DrgTzJS001.' + UI_APP_NAME;
-  }
+function packageId() {
+  try { return tizen.application.getCurrentApplication().appInfo.packageId; } catch (error) { return null; }
+}
+
+function exitService(reason) {
+  console.log('DirigeraJS service: exiting (' + reason + ')');
+  try { tizen.application.getCurrentApplication().exit(); } catch (error) { /* already exiting */ }
 }
 
 function errorInfo(error) {
@@ -29,8 +34,8 @@ function errorInfo(error) {
 function reply(id, error, result) {
   var payload = JSON.stringify({ id: id, ok: !error, error: error ? errorInfo(error) : null, result: result === undefined ? null : result });
   try {
-    var remote = tizen.messageport.requestRemoteMessagePort(uiAppId(), UI_PORT);
-    remote.sendMessage([{ key: 'reply', value: payload }]);
+    var remote = tizen.messageport.requestTrustedRemoteMessagePort(protocol.uiAppId(packageId()), protocol.UI_PORT);
+    remote.sendMessage([{ key: protocol.REPLY_KEY, value: payload }]);
   } catch (sendError) {
     console.log('DirigeraJS service: reply failed: ' + sendError.message);
   }
@@ -57,7 +62,9 @@ function handle(request) {
   var done = function (error, result) { reply(id, error, result); };
   try {
     switch (request.cmd) {
-      case 'info':
+      case COMMANDS.PING:
+        return done(null, { uptimeSeconds: Math.round((Date.now() - startedAt) / 1000) });
+      case COMMANDS.INFO:
         return done(null, {
           node: process.version,
           openssl: process.versions && process.versions.openssl || 'unknown',
@@ -66,16 +73,17 @@ function handle(request) {
           uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
           interfaces: ipv4Interfaces(),
           features: {
+            // eslint-disable-next-line no-restricted-properties -- feature probe only
             bufferFrom: typeof Buffer.from === 'function' && Buffer.from !== Uint8Array.from,
             promise: typeof Promise === 'function',
             fingerprint256: 'available only on Node 9.8+ (not used)'
           }
         });
-      case 'scan':
+      case COMMANDS.SCAN:
         return mdns.discover({ timeoutMs: args.timeoutMs || 4000 }, done);
-      case 'status':
+      case COMMANDS.STATUS:
         return hub.checkStatus(target(args), done);
-      case 'pairBegin':
+      case COMMANDS.PAIR_BEGIN:
         pendingPair = null;
         return hub.beginPair(target(args), function (error, pending) {
           if (error) return done(error);
@@ -84,7 +92,7 @@ function handle(request) {
           pendingPair = pending;
           done(null, { expiresInSeconds: Math.round((pending.expires - Date.now()) / 1000) });
         });
-      case 'pairWait':
+      case COMMANDS.PAIR_WAIT:
         if (!pendingPair || pendingPair.address !== args.address || pendingPair.fingerprint !== args.fingerprint)
           return done(new Error('Pairing target changed. Start again.'));
         var currentPair = pendingPair;
@@ -93,21 +101,14 @@ function handle(request) {
             if (pendingPair === currentPair) pendingPair = null;
             done(error, result);
           });
-      case 'pairCancel':
+      case COMMANDS.PAIR_CANCEL:
         pendingPair = null;
         return done(null, { cancelled: true });
-      case 'pairComplete':
-        return hub.completePair(target(args), pendingPair, function (error, result) {
-          if (!error) pendingPair = null;
-          done(error, result);
-        });
-      case 'inventory':
+      case COMMANDS.INVENTORY:
         return hub.readInventory(target(args), args.token, done);
-      case 'quit':
+      case COMMANDS.QUIT:
         done(null, { bye: true });
-        return setTimeout(function () {
-          try { tizen.application.getCurrentApplication().exit(); } catch (error) { /* already exiting */ }
-        }, 100);
+        return setTimeout(function () { exitService('UI quit'); }, 100);
       default:
         return done(new Error('Unknown command: ' + request.cmd));
     }
@@ -118,15 +119,21 @@ function handle(request) {
 
 module.exports.onStart = function () {
   console.log('DirigeraJS service: start, node ' + process.version);
-  localPort = tizen.messageport.requestLocalMessagePort(SERVICE_PORT);
+  localPort = tizen.messageport.requestTrustedLocalMessagePort(protocol.SERVICE_PORT);
   listenerId = localPort.addMessagePortListener(function (data) {
+    lastRequestAt = Date.now();
     for (var i = 0; i < data.length; i++) {
-      if (data[i].key !== 'request') continue;
+      if (data[i].key !== protocol.REQUEST_KEY) continue;
       var request;
       try { request = JSON.parse(data[i].value); } catch (error) { continue; }
       handle(request);
     }
   });
+  // The UI pings every HEARTBEAT_MS while it runs (dashboard mode keeps it alive forever).
+  // If it goes silent (closed via Home, killed, suspended), stop instead of running unseen.
+  watchdog = setInterval(function () {
+    if (Date.now() - lastRequestAt > protocol.ORPHAN_AFTER_MS) exitService('UI silent for ' + protocol.ORPHAN_AFTER_MS / 60000 + ' min');
+  }, WATCHDOG_INTERVAL_MS);
 };
 
 module.exports.onRequest = function () {
@@ -135,6 +142,7 @@ module.exports.onRequest = function () {
 
 module.exports.onExit = function () {
   console.log('DirigeraJS service: exit');
+  if (watchdog) clearInterval(watchdog);
   if (localPort && listenerId !== null) {
     try { localPort.removeMessagePortListener(listenerId); } catch (error) { /* ignore */ }
   }
