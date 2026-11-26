@@ -4,16 +4,80 @@ A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Pre
 
 ## Screens
 
-- **Home:** an always-on dashboard: clock and date, weather for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes. OK switches a device or runs a scene; Channel Up/Down change brightness. The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
+- **Home:** an always-on dashboard: clock and date, weather for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes (sensors and remotes are left out). The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
 - **Settings:** location for the weather (for example "Vilnius, Lithuania"; the part after the comma chooses between places with the same name), three built-in wallpapers, and room/accessory placeholders.
-- **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the inventory in the details panel as a tree: rooms (with device counts and how many are on), devices without a room, and scenes. Right moves into the tree; Up/Down move, OK or Right opens a room, Left closes it or returns to the choices.
+- **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the inventory in the details panel as a tree: rooms (with device counts and how many are on), devices without a room, and scenes.
 - **Diagnostics:** service version and interfaces, estimated Chromium version, a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
 
-Use Left/Right on the top menu, Down to enter a screen, Up/Down to move through choices, and OK to select. Right moves into the details panel, where Up/Down scroll; Left or Back return. Channel Up/Down (Page Up/Down in the preview) move a page at a time. Each screen remembers its focused row. The row whose action is running shows its progress. Back cancels text entry, returns from the panel, from Diagnostics or from a screen to the menu, then exits the TV app. A mouse also works in the desktop preview.
+The bottom line of the screen always shows the keys that work where the focus is. The row whose action is running shows its progress.
 
-Device control uses `PATCH /v1/devices/{id}` with `[{"attributes": {...}}]` and `POST /v1/scenes/{id}/trigger`, as used by community DIRIGERA clients; confirm them on your hub.
+## Remote control
+
+Focus is in one of four places: the **top menu**, the **choices** on the left (or the **tiles** on Home), the **details panel** on the right, or a **text entry**. Each screen remembers its focused row while the app runs.
+
+**Top menu**
+
+| Key | Action |
+|---|---|
+| Left / Right | Previous / next screen (wraps around) |
+| Down | Into the screen: the choices, or the tiles on Home |
+| Back | Exit the app (in the browser preview the tab stays open) |
+
+**Choices list** (Settings, Dirigera, Diagnostics)
+
+| Key | Action |
+|---|---|
+| Up / Down | Previous / next row; Up on the first row goes to the top menu |
+| CH▲ / CH▼ | Five rows up / down |
+| OK | Run the focused row |
+| Right | Into the details panel |
+| Left | Top menu |
+| Back | Top menu; on Diagnostics, back to Dirigera |
+
+**Home tiles** (3 per row)
+
+| Key | Action |
+|---|---|
+| Arrows | Move between tiles; Up on the top row goes to the top menu |
+| OK | Switch the light or outlet on/off, or run the scene |
+| CH▲ / CH▼ | Brightness up / down by 10% (from 1% to 100%). CH▲ on a light that is off turns it on at 10%. |
+| Back | Top menu |
+
+**Details panel: scrolling text** (Settings, Diagnostics log, Dirigera before the inventory is loaded)
+
+| Key | Action |
+|---|---|
+| Up / Down | Scroll a few lines |
+| CH▲ / CH▼ | Scroll a page |
+| Left / Back | Back to the choices |
+
+**Details panel: inventory tree** (Dirigera, once rooms and devices are loaded)
+
+| Key | Action |
+|---|---|
+| Up / Down | Previous / next room or device |
+| CH▲ / CH▼ | Five lines up / down |
+| OK | Open or close the focused room |
+| Right | Open the focused room, or step into it when it is already open |
+| Left | On a device: go to its room. On an open room: close it. On a closed room: back to the choices. |
+| Back | Back to the choices |
+
+**Text entry** (Location, Hub IPv4 address)
+
+| Key | Action |
+|---|---|
+| OK, or Done on the TV keyboard | Save |
+| Back, or Cancel on the TV keyboard | Discard; focus stays on the row |
+
+Leaving the field in any other way also discards the text. **Forget pairing** needs OK twice within 5 seconds.
+
+In the desktop preview, use the arrow keys, Enter for OK, Esc for Back and Page Up/Down for CH▲/CH▼. The mouse also works: click tabs, rows, tiles and rooms, and scroll the panel with the wheel.
+
+## Pairing and device control
 
 To pair, choose **Start pairing** and press the action button under DIRIGERA when prompted. The app retries the token exchange during the hub's one-minute pairing window and saves the token when accepted. **Cancel pairing** stops waiting. There is no Complete pairing button.
+
+Device control uses `PATCH /v1/devices/{id}` with `[{"attributes": {...}}]` and `POST /v1/scenes/{id}/trigger`, as used by community DIRIGERA clients; confirm them on your hub.
 
 ## Desktop browser preview
 
