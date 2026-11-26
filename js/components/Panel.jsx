@@ -62,6 +62,9 @@ function SettingsPanel({ state }) {
     );
 }
 
+const deviceText = device => [device.name, device.type, device.roomName].filter(Boolean).join(' · ') +
+    (device.reachable ? '' : ' (unreachable)');
+
 function InventoryList({ heading, names }) {
     return (
         <div class="inventory">
@@ -87,9 +90,9 @@ function DirigeraPanel({ state }) {
             {inventory ? [
                 <h2 key="heading">Inventory</h2>,
                 <p key="counts">{inventory.rooms.length} rooms · {inventory.devices.length} devices · {inventory.scenes.length} scenes</p>,
-                <InventoryList key="rooms" heading="Rooms" names={inventory.rooms} />,
-                <InventoryList key="devices" heading="Devices" names={inventory.devices} />,
-                <InventoryList key="scenes" heading="Scenes" names={inventory.scenes} />
+                <InventoryList key="rooms" heading="Rooms" names={inventory.rooms.map(room => room.name)} />,
+                <InventoryList key="devices" heading="Devices" names={inventory.devices.map(deviceText)} />,
+                <InventoryList key="scenes" heading="Scenes" names={inventory.scenes.map(scene => scene.name)} />
             ] : null}
         </>
     );

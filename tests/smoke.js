@@ -102,6 +102,7 @@ var challenge = null;
 var buttonRequired = false;
 var buttonPressed = false;
 var tokenAttempts = 0;
+var lastBody = null;
 
 var server = https.createServer({ key: fs.readFileSync(path.join(dir, 'key.pem')), cert: certPem }, function (req, res) {
   requests.push(req.method + ' ' + req.url + ' ' + (req.headers.authorization || ''));
@@ -130,9 +131,18 @@ var server = https.createServer({ key: fs.readFileSync(path.join(dir, 'key.pem')
       return json(200, { access_token: TOKEN });
     }
     if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, { error: 'unauthorized' });
-    if (url[0] === '/v1/rooms') return json(200, [{ name: 'Living room' }, { name: '' }]);
-    if (url[0] === '/v1/devices') return json(200, [{ deviceType: 'light', attributes: { customName: 'Lamp' } }], true);
-    if (url[0] === '/v1/scenes') return json(200, [{ info: { name: 'Evening' } }]);
+    if (url[0] === '/v1/rooms') return json(200, [{ id: 'r1', name: 'Living room' }, { name: '' }]);
+    if (url[0] === '/v1/devices') return json(200, [{
+      id: 'd1_1', deviceType: 'light', isReachable: true, room: { id: 'r1', name: 'Living room' },
+      attributes: { customName: 'Lamp', isOn: true, lightLevel: 40 },
+      capabilities: { canReceive: ['customName', 'isOn', 'lightLevel'] }
+    }, { id: 'd2', type: 'sensor', isReachable: false, attributes: { customName: 'Motion' }, capabilities: {} }, null], true);
+    if (url[0] === '/v1/scenes') return json(200, [{ id: 's1', info: { name: 'Evening' } }]);
+    if (req.method === 'PATCH' && url[0] === '/v1/devices/d1_1') {
+      lastBody = JSON.parse(body);
+      return json(202, {});
+    }
+    if (req.method === 'POST' && url[0] === '/v1/scenes/s1/trigger') return json(202, {});
     json(404, {});
   });
 });
@@ -205,10 +215,42 @@ test('expired pairing window is rejected locally', function (done) {
 test('inventory with token', function (done) {
   hub.readInventory(target(expectedFingerprint), TOKEN, check(done, function (error, inventory) {
     assert.ifError(error);
-    assert.deepStrictEqual(inventory.rooms, ['Living room', '(unnamed)']);
-    assert.deepStrictEqual(inventory.devices, ['Lamp · light']);
-    assert.deepStrictEqual(inventory.scenes, ['Evening']);
+    assert.deepStrictEqual(inventory.rooms, [{ id: 'r1', name: 'Living room' }, { id: '', name: '(unnamed)' }]);
+    assert.deepStrictEqual(inventory.devices, [{
+      id: 'd1_1', name: 'Lamp', type: 'light', roomId: 'r1', roomName: 'Living room', reachable: true,
+      isOn: true, lightLevel: 40, canToggle: true, canDim: true
+    }, {
+      id: 'd2', name: 'Motion', type: 'sensor', roomId: null, roomName: null, reachable: false,
+      isOn: null, lightLevel: null, canToggle: false, canDim: false
+    }]);
+    assert.deepStrictEqual(inventory.scenes, [{ id: 's1', name: 'Evening' }]);
   }));
+});
+
+test('device change is sent as a PATCH with checked attributes', function (done) {
+  hub.setDevice(target(expectedFingerprint), TOKEN, 'd1_1', { isOn: false, lightLevel: 250, color: 'red' },
+    check(done, function (error, result) {
+      assert.ifError(error);
+      assert.deepStrictEqual(lastBody, [{ attributes: { isOn: false, lightLevel: 100 } }]);
+      assert.deepStrictEqual(result, { id: 'd1_1', attributes: { isOn: false, lightLevel: 100 } });
+      assert(requests.indexOf('PATCH /v1/devices/d1_1 Bearer ' + TOKEN) >= 0);
+    }));
+});
+
+test('scene trigger is a POST; bad ids and empty changes are refused locally', function (done) {
+  var sent = requests.length;
+  hub.setDevice(target(expectedFingerprint), TOKEN, '../hub/reboot', { isOn: true }, function (idError) {
+    assert.strictEqual(idError.code, 'BAD_ID');
+    hub.setDevice(target(expectedFingerprint), TOKEN, 'd1_1', { color: 'red' }, function (attributeError) {
+      assert.strictEqual(attributeError.code, 'BAD_ATTRIBUTES');
+      assert.strictEqual(requests.length, sent, 'nothing was sent for refused changes');
+      hub.triggerScene(target(expectedFingerprint), TOKEN, 's1', check(done, function (error, result) {
+        assert.ifError(error);
+        assert.deepStrictEqual(result, { id: 's1' });
+        assert(requests.indexOf('POST /v1/scenes/s1/trigger Bearer ' + TOKEN) >= 0);
+      }));
+    });
+  });
 });
 
 test('rejected token maps to UNAUTHORIZED', function (done) {

@@ -26,12 +26,15 @@ function create(platform, options) {
         serviceInfo: null,
         serviceReachable: null,             // last heartbeat result
         operation: null,                    // running one-shot request: { row, label }
+        deviceSync: { error: null },        // background inventory refresh (Home tiles)
         weather: null,                      // { location, place, forecast, fetchedAt, loading, error } for Home
         logs: [],                           // newest first: { id, text, kind, at }
         lastNotice: ''
     };
     let pairGeneration = 0;
     let weatherGeneration = 0;
+    let controlVersion = 0;   // bumped by every device change; older background syncs are dropped
+    const controls = {};      // deviceId -> { inFlight, queued, confirmed } for device changes
     let nextLogId = 1;
 
     const cached = platform.cache.load('weather');
@@ -151,6 +154,7 @@ function create(platform, options) {
                 notice('Secure token storage unavailable; pair again: ' + error.message, 'error');
             } else if (token && state.settings.fingerprint && Model.validAddress(state.settings.address)) {
                 state.settings.token = token;
+                syncDevices();
             } else if (token) {
                 const orphanError = platform.credentials.clear();
                 if (orphanError) notice('Could not remove an orphaned token: ' + orphanError.message, 'error');
@@ -367,6 +371,103 @@ function create(platform, options) {
         });
     }
 
+    // ---------- devices (Home tiles) ----------
+
+    const findDevice = id => (state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] : null);
+
+    function canControl() {
+        if (state.settings.token && state.credentialReady) return true;
+        notice('Pair with the hub first.', 'error');
+        return false;
+    }
+
+    // Shows the change at once, then sends it. Changes made while a request for the same device
+    // is running are merged and sent next; on failure the device returns to its last
+    // confirmed state.
+    function changeDevice(device, attributes) {
+        const control = controls[device.id] || (controls[device.id] = { inFlight: false, queued: null, confirmed: null });
+        if (!control.confirmed) control.confirmed = { isOn: device.isOn, lightLevel: device.lightLevel };
+        Object.assign(device, attributes);
+        controlVersion++;
+        changed();
+        control.queued = Object.assign(control.queued || {}, attributes);
+        if (!control.inFlight) sendDeviceChange(device);
+    }
+
+    function sendDeviceChange(device) {
+        const control = controls[device.id];
+        const attributes = control.queued;
+        control.queued = null;
+        control.inFlight = true;
+        platform.call(CMD.DEVICE_SET, hubArgs({ token: state.settings.token, id: device.id, attributes }), 15000, error => {
+            control.inFlight = false;
+            if (error) {
+                Object.assign(device, control.confirmed);
+                control.queued = null;
+                control.confirmed = null;
+                controlVersion++;
+                handleError('Changing ' + device.name, error);
+                changed();
+                return;
+            }
+            if (control.queued) {
+                Object.assign(control.confirmed, attributes); // the hub now has these
+                return sendDeviceChange(device);
+            }
+            control.confirmed = null;
+        });
+    }
+
+    function toggleDevice(id) {
+        const device = findDevice(id);
+        if (!device || !canControl()) return;
+        if (!device.reachable) return notice(device.name + ' is unreachable.', 'error');
+        changeDevice(device, { isOn: !device.isOn });
+    }
+
+    // direction: +1 or -1, in steps of 10%. Brightening a light that is off turns it on.
+    function dimDevice(id, direction) {
+        const device = findDevice(id);
+        if (!device || !device.canDim || !device.reachable || !canControl()) return;
+        const current = device.isOn ? device.lightLevel || 0 : 0;
+        const level = Math.max(1, Math.min(100, Math.round((current + direction * 10) / 10) * 10 || 1));
+        if (direction < 0 && !device.isOn) return;
+        changeDevice(device, direction > 0 && !device.isOn ? { isOn: true, lightLevel: level } : { lightLevel: level });
+    }
+
+    function triggerScene(id) {
+        const scene = state.inventory ? state.inventory.scenes.filter(item => item.id === id)[0] : null;
+        if (!scene || !canControl()) return;
+        platform.call(CMD.SCENE_TRIGGER, hubArgs({ token: state.settings.token, id }), 15000, error => {
+            if (error) handleError('Scene ' + scene.name, error);
+            else notice('Scene "' + scene.name + '" started.', 'ok');
+            if (!error) syncDevices(); // the scene changed lights; show their new state
+        });
+    }
+
+    // Quiet inventory refresh for the Home tiles: no log entry unless the error changes.
+    function syncDevices() {
+        if (!state.settings.token || !state.credentialReady || state.operation || state.pairing.phase !== 'idle') return;
+        const version = controlVersion;
+        platform.call(CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, (error, inventory) => {
+            if (error) {
+                const repeated = state.deviceSync.error === error.message;
+                state.deviceSync = { error: error.message };
+                if (error.code === 'UNAUTHORIZED' || error.code === 'CERT_CHANGED') return handleError('Device update', error);
+                if (repeated) changed();
+                else notice('Device update failed: ' + error.message, 'error');
+                return;
+            }
+            const recovered = state.deviceSync.error !== null;
+            state.deviceSync = { error: null };
+            if (version === controlVersion && !Object.keys(controls).some(id => controls[id].inFlight)) {
+                state.inventory = inventory;
+            }
+            if (recovered) notice('Hub reachable again.', 'ok');
+            else changed();
+        });
+    }
+
     function forgetPairing() {
         if (!canAct() || !resetPairing()) return;
         persist();
@@ -412,6 +513,10 @@ function create(platform, options) {
         startPairing,
         cancelPairing,
         refreshInventory,
+        toggleDevice,
+        dimDevice,
+        triggerScene,
+        syncDevices,
         forgetPairing,
         loadServiceInfo,
         directHttpsTest

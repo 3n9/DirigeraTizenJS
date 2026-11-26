@@ -10,10 +10,21 @@ const CMD = Protocol.COMMANDS;
 const SAMPLE_PIN = new Array(65).join('A');
 const SAMPLE_ADDRESS = '192.0.2.10'; // TEST-NET-1, never a real hub
 const SAMPLE_TOKEN = 'sample-token';
+const sampleLight = (id, name, roomId, roomName, isOn, lightLevel, canDim) => ({
+    id, name, type: 'light', roomId, roomName, reachable: true, isOn, lightLevel, canToggle: true, canDim
+});
 const SAMPLE_INVENTORY = {
-    rooms: ['Living room', 'Kitchen'],
-    devices: ['Floor lamp · light', 'Ceiling light · light', 'Temperature sensor · sensor'],
-    scenes: ['Evening', 'Bright']
+    rooms: [{ id: 'room-1', name: 'Living room' }, { id: 'room-2', name: 'Kitchen' }],
+    devices: [
+        sampleLight('light-1', 'Floor lamp', 'room-1', 'Living room', true, 70, true),
+        sampleLight('light-2', 'Ceiling light', 'room-1', 'Living room', false, 100, true),
+        sampleLight('light-3', 'Worktop light', 'room-2', 'Kitchen', true, 40, true),
+        { id: 'outlet-1', name: 'Coffee machine', type: 'outlet', roomId: 'room-2', roomName: 'Kitchen', reachable: true,
+            isOn: false, lightLevel: null, canToggle: true, canDim: false },
+        { id: 'sensor-1', name: 'Temperature sensor', type: 'sensor', roomId: 'room-1', roomName: 'Living room', reachable: true,
+            isOn: null, lightLevel: null, canToggle: false, canDim: false }
+    ],
+    scenes: [{ id: 'scene-1', name: 'Evening' }, { id: 'scene-2', name: 'Bright' }]
 };
 const REPLY_DELAY_MS = 150;
 const CACHE_PREFIX = 'dirigerajs.preview.cache.';

@@ -2,6 +2,7 @@
 'use strict';
 
 const Model = require('./model.js');
+const Tiles = require('./tiles.js');
 
 const WALLPAPER_DETAILS = { midnight: 'Dark blue and charcoal', ocean: 'Deep blue', forest: 'Deep green' };
 
@@ -74,7 +75,7 @@ function pageRows(page, state, view, now) {
     if (page === 'settings') return settingsRows(state);
     if (page === 'dirigera') return dirigeraRows(state, view, now);
     if (page === 'diagnostics') return diagnosticsRows();
-    return [];
+    return Tiles.buildTiles(state); // home
 }
 
 function buildRows(page, state, view, now) {

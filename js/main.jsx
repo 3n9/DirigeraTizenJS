@@ -18,6 +18,8 @@ store.init();
 
 const WEATHER_CHECK_MS = 5 * 60 * 1000; // the store refreshes only when the forecast is older than 20 minutes
 setInterval(() => store.refreshWeather(), WEATHER_CHECK_MS);
+const DEVICE_SYNC_MS = 60 * 1000; // until the hub's live event stream is used
+setInterval(store.syncDevices, DEVICE_SYNC_MS);
 
 if (!platform.preview) {
     TV_KEYS.forEach(name => {
@@ -31,6 +33,7 @@ if (!platform.preview) {
         if (document.hidden) return;
         store.heartbeat(); // resumed from background: restart the service promptly
         store.refreshWeather();
+        store.syncDevices();
         platform.keepScreenOn(); // the TV may restore its screen saver while the app is hidden
     });
 }

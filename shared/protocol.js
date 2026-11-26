@@ -27,6 +27,8 @@ module.exports = {
         PAIR_WAIT: 'pairWait',
         PAIR_CANCEL: 'pairCancel',
         INVENTORY: 'inventory',
+        DEVICE_SET: 'deviceSet',
+        SCENE_TRIGGER: 'sceneTrigger',
         QUIT: 'quit'
     },
     uiAppId: function (packageId) { return appId(packageId, UI_APP_NAME); },

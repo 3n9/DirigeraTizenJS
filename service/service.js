@@ -106,6 +106,10 @@ function handle(request) {
         return done(null, { cancelled: true });
       case COMMANDS.INVENTORY:
         return hub.readInventory(target(args), args.token, done);
+      case COMMANDS.DEVICE_SET:
+        return hub.setDevice(target(args), args.token, args.id, args.attributes, done);
+      case COMMANDS.SCENE_TRIGGER:
+        return hub.triggerScene(target(args), args.token, args.id, done);
       case COMMANDS.QUIT:
         done(null, { bye: true });
         return setTimeout(function () { exitService('UI quit'); }, 100);

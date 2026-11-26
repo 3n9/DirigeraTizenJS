@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
@@ -85,13 +85,52 @@ function WeatherCard({ weather, location }) {
     );
 }
 
-export function Home({ state }) {
+function Tile({ tile, focused, onClick }) {
+    const element = useRef(null);
+    useEffect(() => {
+        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView(false);
+    }, [focused]);
+    const className = 'tile tile-' + tile.id + (tile.on ? ' on' : '') + (tile.disabled ? ' disabled' : '') + (focused ? ' focused' : '');
+    return (
+        <div ref={element} class={className} role="button" onClick={onClick}>
+            <div class="tile-room">{tile.room}</div>
+            <div class="tile-title">{tile.title}</div>
+            <div class="tile-detail">{tile.detail}</div>
+            {tile.level !== null ? <div class="tile-level"><div style={{ width: tile.level + '%' }} /></div> : null}
+        </div>
+    );
+}
+
+function Devices({ state, tiles, focusedIndex, onClickTile }) {
+    if (!state.settings.token) {
+        return <div class="devices-empty muted">Pair with your DIRIGERA hub (Dirigera tab) to control lights here.</div>;
+    }
+    if (!tiles.length) {
+        const text = state.deviceSync.error ? 'Hub unavailable: ' + state.deviceSync.error : 'Loading devices…';
+        return <div class="devices-empty muted">{text}</div>;
+    }
+    return (
+        <div class="devices">
+            {state.deviceSync.error ? <div class="devices-warning">Hub unavailable · showing the last known state</div> : null}
+            <div class="tiles">
+                {tiles.map((tile, index) => (
+                    <Tile key={tile.key} tile={tile} focused={index === focusedIndex} onClick={() => onClickTile(tile, index)} />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+export function Home({ state, tiles, focusedIndex, onClickTile }) {
     const shiftTime = useNow(SHIFT_EVERY_MS);
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
     return (
         <div class="home" style={{ transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' }}>
-            <Clock />
-            <WeatherCard weather={state.weather} location={state.settings.location} />
+            <div class="home-info">
+                <Clock />
+                <WeatherCard weather={state.weather} location={state.settings.location} />
+            </div>
+            <Devices state={state} tiles={tiles} focusedIndex={focusedIndex} onClickTile={onClickTile} />
         </div>
     );
 }

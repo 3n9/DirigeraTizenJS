@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import * as Nav from '../nav.js';
 import { buildRows } from '../rows.js';
+import { TILE_COLUMNS } from '../tiles.js';
 import { useStore } from './useStore.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
@@ -22,12 +23,13 @@ function modeText(platform, state) {
 
 function hintText(view) {
     if (view.editing) return 'OK: save · Back: cancel';
+    if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · CH▲/▼: brightness · Back: menu';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
         const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
         return 'Up/Down: move · CH▲/▼: page · OK: select · ' + details + ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
     }
-    if (view.page === 'home') return 'Left/Right: menu · Back: exit';
+    if (view.page === 'home') return 'Left/Right: menu · Down: devices · Back: exit';
     return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
 }
 
@@ -91,6 +93,8 @@ export function App({ store, platform }) {
         pairCancel: store.cancelPairing,
         inventory: store.refreshInventory,
         forget: confirmForget,
+        device: row => store.toggleDevice(row.deviceId),
+        scene: row => store.triggerScene(row.sceneId),
         diagnostics: () => setView(current => Nav.showPage(current, 'diagnostics')),
         return: () => setView(current => Nav.showPage(current, 'dirigera')),
         service: store.loadServiceInfo,
@@ -104,15 +108,29 @@ export function App({ store, platform }) {
 
     // The document listener is registered once, right after the first render, and always calls the latest handler.
     const panel = useRef(null);
+    // Keys pressed faster than the TV redraws must see the view the previous key produced,
+    // not the one from the last render.
+    const latestView = useRef(view);
+    latestView.current = view;
     const onKey = useRef(null);
     onKey.current = event => {
-        const result = Nav.handleKey({ ...view, rowIndex }, event.keyCode, rows.length);
+        const current = latestView.current;
+        const columns = current.page === 'home' ? TILE_COLUMNS : 1;
+        const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
+            event.keyCode, rows.length, columns);
         if (!result) return;
         event.preventDefault();
-        if (result.effect === 'activate') activate(rows[rowIndex]);
+        if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
         else if (result.effect === 'quit') store.quit();
+        else if (result.effect === 'adjustUp' || result.effect === 'adjustDown') {
+            const tile = rows[result.view.rowIndex];
+            if (tile && tile.canDim) store.dimDevice(tile.deviceId, result.effect === 'adjustUp' ? 1 : -1);
+        }
         else if (SCROLL_FRACTION[result.effect]) scrollPanel(panel.current, result.effect);
-        else setView(result.view);
+        else {
+            latestView.current = result.view;
+            setView(result.view);
+        }
     };
     useLayoutEffect(() => {
         const listener = event => onKey.current(event);
@@ -133,7 +151,8 @@ export function App({ store, platform }) {
                 {heading ? [<h1 key="title">{heading[0]}</h1>, <p key="subtitle">{heading[1]}</p>] : null}
             </div>
             <div id="content">
-                {view.page === 'home' ? <Home state={state} /> : (
+                {view.page === 'home' ? <Home state={state} tiles={rows} focusedIndex={view.region === 'content' ? rowIndex : -1}
+                    onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
                     <div class="layout">
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
                             settings={settings} onFinishEdit={finishEdit}

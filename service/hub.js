@@ -287,15 +287,85 @@ function readInventory(target, token, callback) {
   })(0);
 
   function finish() {
+    var rooms = lists[0].filter(isObject).map(function (room) { return { id: String(room.id || ''), name: name(room.name) }; });
     callback(null, {
-      rooms: lists[0].map(function (room) { return name(room && room.name); }),
-      devices: lists[1].map(function (device) {
-        var attributes = device && device.attributes || {};
-        return name(attributes.customName) + ' · ' + name(device && (device.deviceType || device.type));
-      }),
-      scenes: lists[2].map(function (scene) { return name(scene && scene.info && scene.info.name); })
+      rooms: rooms,
+      devices: lists[1].filter(isObject).map(deviceSummary),
+      scenes: lists[2].filter(isObject).map(function (scene) {
+        return { id: String(scene.id || ''), name: name(scene.info && scene.info.name) };
+      })
     });
   }
+}
+
+function isObject(value) { return value !== null && typeof value === 'object'; }
+
+function canReceive(device, attribute) {
+  var list = device.capabilities && device.capabilities.canReceive;
+  return Array.isArray(list) && list.indexOf(attribute) >= 0;
+}
+
+// What the UI needs of a hub device: identity, room and the state it can show or change.
+function deviceSummary(device) {
+  var attributes = isObject(device.attributes) ? device.attributes : {};
+  var room = isObject(device.room) ? device.room : {};
+  return {
+    id: String(device.id || ''),
+    name: name(attributes.customName),
+    type: String(device.deviceType || device.type || 'unknown'),
+    roomId: room.id ? String(room.id) : null,
+    roomName: typeof room.name === 'string' ? room.name : null,
+    reachable: device.isReachable !== false,
+    isOn: typeof attributes.isOn === 'boolean' ? attributes.isOn : null,
+    lightLevel: typeof attributes.lightLevel === 'number' ? attributes.lightLevel : null,
+    canToggle: canReceive(device, 'isOn'),
+    canDim: canReceive(device, 'lightLevel')
+  };
+}
+
+// Hub ids are UUID-like strings (sometimes with a "_1" suffix); anything else is refused
+// before it can reach the request path.
+var ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
+
+function authorizedTarget(target, token, id) {
+  checkTarget(target, true);
+  if (!token) throw makeError('NO_TOKEN', 'Pair with the hub first.');
+  if (typeof id !== 'string' || !ID_PATTERN.test(id)) throw makeError('BAD_ID', 'Invalid hub item id.');
+}
+
+// Only these attributes may be sent, with these value checks.
+function deviceAttributes(input) {
+  var output = {};
+  var count = 0;
+  if (input && typeof input.isOn === 'boolean') { output.isOn = input.isOn; count++; }
+  if (input && typeof input.lightLevel === 'number') {
+    output.lightLevel = Math.max(1, Math.min(100, Math.round(input.lightLevel)));
+    count++;
+  }
+  if (!count) throw makeError('BAD_ATTRIBUTES', 'Nothing to change on the device.');
+  return output;
+}
+
+// PATCH /v1/devices/{id} with [{ attributes: {...} }]. callback(error, { id, attributes })
+function setDevice(target, token, id, attributes, callback) {
+  var body;
+  try {
+    authorizedTarget(target, token, id);
+    body = JSON.stringify([{ attributes: deviceAttributes(attributes) }]);
+  } catch (error) { return process.nextTick(function () { callback(error); }); }
+  request(target, { method: 'PATCH', path: '/v1/devices/' + id, body: body, token: token }, function (error) {
+    if (error) return callback(error);
+    callback(null, { id: id, attributes: JSON.parse(body)[0].attributes });
+  });
+}
+
+// POST /v1/scenes/{id}/trigger. callback(error, { id })
+function triggerScene(target, token, id, callback) {
+  try { authorizedTarget(target, token, id); } catch (error) { return process.nextTick(function () { callback(error); }); }
+  request(target, { method: 'POST', path: '/v1/scenes/' + id + '/trigger', token: token }, function (error) {
+    if (error) return callback(error);
+    callback(null, { id: id });
+  });
 }
 
 module.exports = {
@@ -306,6 +376,8 @@ module.exports = {
   waitForPair: waitForPair,
   retryPair: retryPair,
   readInventory: readInventory,
+  setDevice: setDevice,
+  triggerScene: triggerScene,
   validAddress: validAddress,
   validFingerprint: validFingerprint,
   parseResponse: parseResponse,

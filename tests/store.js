@@ -317,6 +317,104 @@ test('unknown places and cleared locations', () => {
   assert.strictEqual(platform.requests.length, 0);
 });
 
+const INVENTORY = () => ({
+  rooms: [{ id: 'r1', name: 'Living room' }],
+  devices: [
+    { id: 'lamp', name: 'Lamp', type: 'light', roomId: 'r1', roomName: 'Living room', reachable: true, isOn: false, lightLevel: 50, canToggle: true, canDim: true },
+    { id: 'gone', name: 'Gone', type: 'light', roomId: null, roomName: null, reachable: false, isOn: false, lightLevel: 10, canToggle: true, canDim: true }
+  ],
+  scenes: [{ id: 's1', name: 'Evening' }]
+});
+function paired() {
+  const context = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  context.platform.reply(CMD.INVENTORY, null, INVENTORY()); // quiet sync after the token loads
+  return context;
+}
+const lamp = state => state.inventory.devices[0];
+
+test('paired start loads devices quietly', () => {
+  const { state } = paired();
+  assert.strictEqual(lamp(state).name, 'Lamp');
+  assert(!state.logs.some(entry => /Loaded/.test(entry.text)), 'no log entry for background syncs');
+});
+
+test('toggle shows at once, sends one PATCH and keeps the result', () => {
+  const { platform, store, state } = paired();
+  store.toggleDevice('lamp');
+  assert.strictEqual(lamp(state).isOn, true);
+  const call = platform.reply(CMD.DEVICE_SET, null, {});
+  assert.deepStrictEqual(call.args, { address: '192.168.1.20', fingerprint: PIN_A, token: 'secret', id: 'lamp', attributes: { isOn: true } });
+  assert.strictEqual(lamp(state).isOn, true);
+});
+
+test('changes during a request are merged; a failure restores the confirmed state', () => {
+  const { platform, store, state } = paired();
+  store.dimDevice('lamp', 1);            // off -> on at 10%
+  assert.deepStrictEqual([lamp(state).isOn, lamp(state).lightLevel], [true, 10]);
+  store.dimDevice('lamp', 1);
+  store.dimDevice('lamp', 1);
+  assert.strictEqual(platform.pending(CMD.DEVICE_SET), 1, 'one request at a time per device');
+  platform.reply(CMD.DEVICE_SET, null, {});
+  const second = platform.reply(CMD.DEVICE_SET, { code: 'NETWORK', message: 'down' });
+  assert.deepStrictEqual(second.args.attributes, { lightLevel: 30 });
+  assert.deepStrictEqual([lamp(state).isOn, lamp(state).lightLevel], [true, 10], 'back to the last confirmed state');
+  assert(/Changing Lamp failed/.test(state.lastNotice));
+});
+
+test('dimming steps, limits and unreachable devices', () => {
+  const { platform, store, state } = paired();
+  store.dimDevice('lamp', -1);
+  assert.strictEqual(platform.pending(CMD.DEVICE_SET), 0, 'dimming down a light that is off does nothing');
+  lamp(state).isOn = true;
+  lamp(state).lightLevel = 7;
+  store.dimDevice('lamp', -1);
+  assert.strictEqual(lamp(state).lightLevel, 1, 'never below 1%');
+  store.toggleDevice('gone');
+  assert(/unreachable/.test(state.lastNotice));
+  assert.strictEqual(platform.calls.filter(call => call.args && call.args.id === 'gone').length, 0);
+});
+
+test('scene runs and the tiles are refreshed', () => {
+  const { platform, store, state } = paired();
+  store.triggerScene('s1');
+  assert.strictEqual(platform.reply(CMD.SCENE_TRIGGER, null, {}).args.id, 's1');
+  assert(/Scene "Evening" started/.test(state.lastNotice));
+  assert.strictEqual(platform.pending(CMD.INVENTORY), 1);
+});
+
+test('background sync: errors logged once, older results dropped, rejected token handled', () => {
+  const { platform, store, state } = paired();
+  store.syncDevices();
+  platform.reply(CMD.INVENTORY, { code: 'NETWORK', message: 'down' });
+  store.syncDevices();
+  platform.reply(CMD.INVENTORY, { code: 'NETWORK', message: 'down' });
+  assert.strictEqual(state.logs.filter(entry => /Device update failed/.test(entry.text)).length, 1);
+  assert.strictEqual(state.deviceSync.error, 'down');
+
+  store.syncDevices();
+  store.toggleDevice('lamp');                    // a change made while the sync runs
+  const fresh = INVENTORY();
+  platform.reply(CMD.INVENTORY, null, fresh);
+  assert.notStrictEqual(state.inventory, fresh, 'a sync started before a change does not overwrite it');
+  assert.strictEqual(state.deviceSync.error, null);
+  assert(/reachable again/.test(state.lastNotice));
+  platform.reply(CMD.DEVICE_SET, null, {});
+
+  store.syncDevices();
+  platform.reply(CMD.INVENTORY, { code: 'UNAUTHORIZED', message: 'rejected' });
+  assert.strictEqual(state.settings.token, null);
+  assert.strictEqual(state.inventory, null);
+});
+
+test('no device requests without pairing', () => {
+  const { platform, store, state } = setup({});
+  store.syncDevices();
+  store.toggleDevice('lamp');
+  store.triggerScene('s1');
+  assert.strictEqual(platform.calls.length, 0);
+  assert.strictEqual(state.inventory, null);
+});
+
 let failures = 0;
 tests.forEach(({ name, fn }) => {
   try { fn(); console.log('ok   ' + name); } catch (error) { failures++; console.log('FAIL ' + name + ': ' + (error.stack || error)); }

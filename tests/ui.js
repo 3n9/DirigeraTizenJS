@@ -71,7 +71,7 @@ assert.strictEqual(Nav.handleKey(Nav.showPage(panelView, 'diagnostics'), K.RIGHT
 // ---------- rows ----------
 const baseState = {
   settings: Model.normalize({ address: '192.168.1.20', fingerprint: pin }), credentialReady: true, hubs: [],
-  proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: ['A'], devices: [], scenes: [] }
+  proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
@@ -85,6 +85,37 @@ const waiting = buildRows('dirigera', { ...baseState, pairing: { phase: 'waiting
   .find(item => item.id === 'pairBegin');
 assert(/41 s left/.test(waiting.detail), 'the pairing row counts down');
 assert(!buildRows('dirigera', baseState, Nav.initialView(), 0).some(row => row.title === 'A'), 'inventory is listed in the panel, not as rows');
+
+// ---------- tiles ----------
+const { buildTiles, TILE_COLUMNS } = require('../js/tiles.js');
+const device = (id, name, roomName, extra) => Object.assign({ id, name, type: 'light', roomId: null, roomName, reachable: true,
+  isOn: false, lightLevel: 50, canToggle: true, canDim: true }, extra);
+const tileState = {
+  settings: { token: 't' },
+  inventory: { rooms: [], scenes: [{ id: 's', name: 'Evening' }], devices: [
+    device('b', 'Lamp B', 'Kitchen', { isOn: true, lightLevel: 30 }),
+    device('a', 'Lamp A', 'Kitchen', { reachable: false }),
+    device('c', 'Plug', 'Bedroom', { type: 'outlet', canDim: false, isOn: true, lightLevel: null }),
+    device('d', 'Sensor', 'Bedroom', { canToggle: false })
+  ] }
+};
+const tiles = buildTiles(tileState);
+assert.deepStrictEqual(tiles.map(tile => tile.title), ['Plug', 'Lamp A', 'Lamp B', 'Evening'], 'by room, then name; sensors left out; scenes last');
+assert.deepStrictEqual(tiles.map(tile => tile.detail), ['On', 'Unreachable', 'On · 30%', 'OK to run']);
+assert.deepStrictEqual([tiles[1].disabled, tiles[2].level, tiles[0].level], [true, 30, null]);
+assert.deepStrictEqual(buildTiles({ ...tileState, settings: { token: null } }), [], 'no tiles without pairing');
+
+// grid navigation (7 tiles in rows of 3)
+const grid = (index, code) => Nav.handleKey({ ...Nav.initialView(), region: 'content', rowIndex: index }, code, 7, TILE_COLUMNS);
+assert.strictEqual(grid(1, K.RIGHT).view.rowIndex, 2);
+assert.strictEqual(grid(2, K.RIGHT).view.rowIndex, 2, 'Right stops at the end of a row');
+assert.strictEqual(grid(3, K.LEFT).view.rowIndex, 3, 'Left stops at the start of a row');
+assert.strictEqual(grid(4, K.DOWN).view.rowIndex, 6, 'Down to a shorter last row goes to its last tile');
+assert.strictEqual(grid(6, K.DOWN).view.rowIndex, 6);
+assert.strictEqual(grid(5, K.UP).view.rowIndex, 2);
+assert.strictEqual(grid(1, K.UP).view.region, 'tabs');
+assert.strictEqual(grid(1, K.CHANNEL_UP).effect, 'adjustUp');
+assert.strictEqual(grid(1, K.ENTER).effect, 'activate');
 
 // ---------- bundle ----------
 const bundle = esbuild.buildSync(bundleOptions({ write: false })).outputFiles[0].text;
@@ -119,6 +150,29 @@ async function run() {
 
   assert(/\d{1,2}:\d\d/.test(text('.clock-time')), 'Home shows the clock');
   assert(/Set a location/.test(text('.weather')));
+
+  // Device tiles (the preview starts paired with sample devices).
+  const tileTitles = () => Array.from(document.querySelectorAll('.tile-title')).map(node => node.textContent);
+  assert.deepStrictEqual(tileTitles(), ['Coffee machine', 'Worktop light', 'Ceiling light', 'Floor lamp', 'Evening', 'Bright']);
+  press(K.DOWN); // two keys before a redraw: the second must see the first's result
+  await press(K.RIGHT);
+  await press(K.LEFT);
+  assert.strictEqual(text('.tile.focused .tile-title'), 'Coffee machine');
+  assert(/brightness/.test(text('#hint')));
+  await press(K.RIGHT);
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 40%');
+  await press(K.CHANNEL_UP);
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 50%', 'Channel Up brightens');
+  await press(K.ENTER);
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'Off', 'OK switches off at once');
+  assert.strictEqual($('.tile.focused .tile-level'), null);
+  await press(K.DOWN); await press(K.RIGHT);
+  assert.strictEqual(text('.tile.focused .tile-title'), 'Bright');
+  await press(K.ENTER);
+  await settle(200);
+  assert(/Scene "Bright" started/.test(text('#toast')));
+  await press(K.BACK);
+  assert.strictEqual($('.tile.focused'), null);
 
   await press(K.RIGHT);
   assert.strictEqual(text('.tab.selected'), 'Settings');
@@ -197,7 +251,7 @@ async function run() {
   // The inventory is shown in the panel, not as rows.
   row('Refresh rooms, devices and scenes').click();
   await settle(250);
-  assert(/Floor lamp/.test(text('#panel')));
+  assert(/Floor lamp · light · Living room/.test(text('#panel')));
   assert.strictEqual(row('Floor lamp · light'), null);
 
   // Forget needs two presses.
@@ -208,9 +262,10 @@ async function run() {
   await settle();
   assert(/Pairing forgotten/.test(text('#toast')));
 
-  // Home shows the (sample) weather for the saved location.
+  // Home shows the (sample) weather for the saved location and the device tiles.
   document.querySelectorAll('.tab')[0].click();
   await settle();
+  assert(/Pair with your DIRIGERA hub/.test(text('.devices-empty')), 'no tiles after forgetting the pairing');
   assert(/3°/.test(text('.weather-temp')), 'current temperature');
   assert.strictEqual(document.querySelectorAll('.forecast-day').length, 4);
   assert(/Sample city/.test(text('.weather')));
