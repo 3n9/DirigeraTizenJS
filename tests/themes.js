@@ -63,6 +63,7 @@ Themes.themes.forEach(theme => {
         need('danger on surface/' + where, contrast(c.danger, surface), 4.5);
         need('text on raised/' + where, contrast(c.text, raised), 7);
         need('muted on raised/' + where, contrast(c.muted, raised), 4.5);
+        need('weekend card vs weekday card/' + where, contrast(raised, surface), 1.05);
         need('tile-on text/' + where, contrast(c.tileOnText, tileOn), 4.5);
         need('focus on surface/' + where, contrast(over(c.focus, surface), surface), 3);
         need('focus on ' + where, contrast(over(c.focus, page), page), 3);

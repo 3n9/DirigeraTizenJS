@@ -156,7 +156,7 @@ function warnings(inventory) {
 
 const ARROWS = { up: ' ↑', down: ' ↓', steady: '' };
 
-// Rows for the expanded forecast's "Indoors now" cards: [{ label, value, note }].
+// Rows for the expanded forecast's "Indoors" cards: [{ label, value, note }].
 function details(device, trend) {
     const r = device.sensor;
     const rows = [];

@@ -295,7 +295,8 @@ async function run() {
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.climate-warnings li')).map(node => node.textContent),
     ['Kitchen CO₂ 1180 ppm · ventilate', 'TIMMERFLOTTE battery 12% · replace soon']);
   await press(K.DOWN); await press(K.ENTER); // expanded forecast
-  assert.strictEqual(document.querySelectorAll('.indoor-card').length, 3, 'Indoors now: one card per sensor');
+  assert.strictEqual(text('.indoor-details .section-title'), 'Indoors');
+  assert.strictEqual(document.querySelectorAll('.indoor-card').length, 3, 'Indoors: one card per sensor');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.indoor-card-name')).map(node => node.textContent),
     ['Living room', 'Kitchen', 'Bedroom'], 'cards are named by room');
   assert(!/VINDSTYRKA|ALPSTUGA|TIMMERFLOTTE/.test(text('.indoor-cards')), 'sensor names are left out');
@@ -647,6 +648,10 @@ async function run() {
   assert.strictEqual($('.weather-hint'), null, 'focusing weather does not add a forecast hint');
   await press(K.ENTER);
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
+  assert.strictEqual($('.indoor-details'), null, 'indoor details disappear after forgetting the hub');
+  assert.strictEqual(text('.forecast-expanded-body > .section-title'), 'Forecast');
+  assert.strictEqual(document.querySelectorAll('.forecast-expanded-day.weekend').length, 4,
+    'two full weeks include four weekend cards');
   assert.strictEqual(text('.forecast-expanded-date'), 'Today', 'the first day is labelled Today');
   assert.strictEqual($('.forecast-expanded-day.today'), null, 'but not highlighted: no day looks selected');
   assert.strictEqual(text('.forecast-expanded-head h1'), 'Sample city');

@@ -111,14 +111,14 @@ function WeatherCard({ weather, location, indoor, focused, onClick }) {
     );
 }
 
-// "Indoors now" in the expanded forecast: every reading of every sensor, one card each.
+// Indoor readings in the expanded forecast: every reading of every sensor, one card each.
 function IndoorDetails({ sensors, trends }) {
     if (!sensors.length) return null;
     // Cards are named by room; the sensor's own name only tells two sensors in one room apart.
     const shared = sensor => sensors.filter(other => other.roomName === sensor.roomName).length > 1;
     return (
         <section class="indoor-details">
-            <h2 class="section-title">Indoors now</h2>
+            <h2 class="section-title">Indoors</h2>
             <div class="indoor-cards">
                 {sensors.map(sensor => (
                     <div key={sensor.id} class={'indoor-card' + (sensor.reachable ? '' : ' dim')}>
@@ -153,17 +153,19 @@ function ForecastDetails({ weather, location, sensors, trends, forecastRef, styl
             </div>
             <div class="forecast-expanded-body" ref={forecastRef}>
             <IndoorDetails sensors={sensors} trends={trends} />
-            {sensors.length && days.length ? <h2 class="section-title">14-day forecast</h2> : null}
+            {days.length ? <h2 class="section-title">Forecast</h2> : null}
             {days.length ? (
                 <div class="forecast-expanded-grid">
                     {days.map((day, index) => {
+                        const weekday = new Date(day.date + 'T12:00:00').getDay();
+                        const weekend = weekday === 0 || weekday === 6;
                         const condition = Weather.describe(day.code, true);
                         const amount = day.precipitation === null || day.precipitation === undefined
                             ? '–' : day.precipitation.toFixed(1) + ' mm';
                         const chance = day.precipitationProbability === null || day.precipitationProbability === undefined
                             ? '–' : Math.round(day.precipitationProbability) + '%';
                         return (
-                            <div class="forecast-expanded-day" key={day.date}>
+                            <div class={'forecast-expanded-day' + (weekend ? ' weekend' : '')} key={day.date}>
                                 <div class="forecast-expanded-date">{index === 0 ? 'Today'
                                     : format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
                                 <div class={'forecast-expanded-symbol' + (condition.text.indexOf('Snow') === 0 ? ' snow' : '')}
