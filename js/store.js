@@ -409,7 +409,7 @@ function create(platform, options) {
     // confirmed state.
     function changeDevice(device, attributes) {
         const control = controls[device.id] || (controls[device.id] = { inFlight: false, queued: null, confirmed: null });
-        if (!control.confirmed) control.confirmed = { isOn: device.isOn, lightLevel: device.lightLevel };
+        if (!control.confirmed) control.confirmed = { isOn: device.isOn, lightLevel: device.lightLevel, colorTemperature: device.colorTemperature };
         Object.assign(device, attributes);
         controlVersion++;
         changed();
@@ -458,6 +458,17 @@ function create(platform, options) {
         const level = Math.max(1, Math.min(100, Math.round((current + direction * 10) / 10) * 10 || 1));
         if (direction < 0 && !device.isOn) return;
         changeDevice(device, direction > 0 && !device.isOn ? { isOn: true, lightLevel: level } : { lightLevel: level });
+    }
+
+    // direction: +1 cooler or -1 warmer, in tenths of the light's own range (rounded to 10 K).
+    function shiftWarmth(id, direction) {
+        const device = findDevice(id);
+        if (!device || !device.canWarmth || !device.reachable || !canControl()) return;
+        const range = device.warmthRange;
+        const step = Math.max(10, Math.round((range.cool - range.warm) / 10 / 10) * 10);
+        const current = typeof device.colorTemperature === 'number' ? device.colorTemperature : range.warm;
+        const kelvin = Math.max(range.warm, Math.min(range.cool, current + direction * step));
+        if (kelvin !== device.colorTemperature) changeDevice(device, { colorTemperature: kelvin });
     }
 
     function triggerScene(id) {
@@ -552,6 +563,7 @@ function create(platform, options) {
         refreshInventory,
         toggleDevice,
         dimDevice,
+        shiftWarmth,
         triggerScene,
         syncDevices,
         forgetPairing,

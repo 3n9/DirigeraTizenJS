@@ -412,6 +412,27 @@ test('dimming steps, limits and unreachable devices', () => {
   assert.strictEqual(platform.calls.filter(call => call.args && call.args.id === 'gone').length, 0);
 });
 
+test('warmth moves in tenths of the light range, stays inside it and is undone on failure', () => {
+  const { platform, store, state } = paired();
+  store.shiftWarmth('lamp', 1);
+  assert.strictEqual(platform.pending(CMD.DEVICE_SET), 0, 'a light without warmth is left alone');
+  Object.assign(lamp(state), { canWarmth: true, warmthRange: { warm: 2202, cool: 4000 }, colorTemperature: 2700 });
+  store.shiftWarmth('lamp', 1);
+  assert.strictEqual(lamp(state).colorTemperature, 2880, 'one step is a tenth of the range, rounded to 10 K');
+  const sent = platform.calls.filter(call => call.cmd === CMD.DEVICE_SET).pop();
+  assert.deepStrictEqual(sent.args.attributes, { colorTemperature: 2880 });
+  platform.reply(CMD.DEVICE_SET, null, {});
+  lamp(state).colorTemperature = 3950;
+  store.shiftWarmth('lamp', 1);
+  assert.strictEqual(lamp(state).colorTemperature, 4000, 'never past the cool end');
+  platform.reply(CMD.DEVICE_SET, null, {});
+  store.shiftWarmth('lamp', 1);
+  assert.strictEqual(platform.pending(CMD.DEVICE_SET), 0, 'at the end nothing is sent');
+  store.shiftWarmth('lamp', -1);
+  platform.reply(CMD.DEVICE_SET, { code: 'NETWORK', message: 'down' });
+  assert.strictEqual(lamp(state).colorTemperature, 4000, 'a refused change returns to the last confirmed warmth');
+});
+
 test('scene runs and the tiles are refreshed', () => {
   const { platform, store, state } = paired();
   store.triggerScene('s1');

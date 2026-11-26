@@ -169,6 +169,21 @@ assert.strictEqual(grid(0, K.UP).view.region, 'tabs');
 assert.strictEqual(grid(3, K.CHANNEL_UP).effect, 'adjustUp');
 assert.strictEqual(grid(3, K.ENTER).effect, 'activate');
 assert.strictEqual(Nav.gridMove(layout, 0, K.LEFT), -1);
+// light settings (hold OK on a light)
+const LIGHT_ROWS = ['power', 'brightness', 'warmth'];
+const lightView = Nav.openLight({ ...Nav.initialView(), region: 'content' }, 'lamp', LIGHT_ROWS);
+assert.deepStrictEqual([lightView.region, lightView.lightId, lightView.lightRow], ['light', 'lamp', 1], 'opens on brightness');
+assert.strictEqual(Nav.openLight(Nav.initialView(), 'plug', ['power']).lightRow, 0);
+const lightKey = (view, code) => Nav.handleKey(view, code, layout.length, layout, LIGHT_ROWS);
+assert.strictEqual(lightKey(lightView, K.RIGHT).effect, 'lightUp');
+assert.strictEqual(lightKey(lightView, K.LEFT).effect, 'lightDown');
+assert.strictEqual(lightKey(lightView, K.CHANNEL_DOWN).effect, 'lightDown');
+assert.strictEqual(lightKey(lightView, K.DOWN).view.lightRow, 2);
+assert.strictEqual(lightKey({ ...lightView, lightRow: 2 }, K.DOWN).view.lightRow, 2);
+assert.strictEqual(lightKey(lightView, K.UP).view.lightRow, 0);
+assert.strictEqual(lightKey({ ...lightView, lightRow: 0 }, K.RIGHT).effect, null, 'power has nothing to adjust');
+assert.strictEqual(lightKey(lightView, K.ENTER).effect, 'lightToggle', 'OK switches the light from any row');
+assert.strictEqual(lightKey(lightView, K.BACK).view.region, 'content');
 const weatherView = Nav.handleKey(Nav.initialView(), K.DOWN, layout.length, layout).view;
 assert.strictEqual(Nav.handleKey(weatherView, K.RIGHT, layout.length, layout).view.region, 'content');
 assert.strictEqual(Nav.handleKey(weatherView, K.ENTER, layout.length, layout).view.region, 'forecast');
@@ -228,10 +243,15 @@ window.eval(bundle);
 const settle = (ms) => new Promise(resolve => setTimeout(resolve, ms || 0));
 const $ = selector => document.querySelector(selector);
 const text = selector => ($(selector) ? $(selector).textContent : null);
-function press(code, target) {
-  const event = new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true });
+// A key press: keydown, then keyup (OK on a device tile acts on release, holding it opens settings).
+function key(type, code, target) {
+  const event = new window.KeyboardEvent(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'keyCode', { value: code });
   (target || document).dispatchEvent(event);
+}
+function press(code, target) {
+  key('keydown', code, target);
+  key('keyup', code, target);
   return settle();
 }
 const row = title => Array.from(document.querySelectorAll('.row')).find(node => node.querySelector('.title').textContent === title) || null;
@@ -288,6 +308,43 @@ async function run() {
   await press(K.ENTER);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'Off', 'OK switches off at once');
   assert.strictEqual($('.tile.focused .tile-level'), null);
+
+  // Holding OK on a light opens its settings; the release after that does not switch it.
+  await press(K.DOWN);
+  assert.strictEqual(text('.tile.focused .tile-title'), 'Floor lamp');
+  key('keydown', K.ENTER); key('keydown', K.ENTER); // held: the key repeats
+  await settle(700);
+  assert($('.light-sheet'), 'a long press opens the light settings');
+  key('keyup', K.ENTER);
+  await settle();
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%', 'releasing after a long press does not switch the light');
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.light-label')).map(node => node.textContent), ['Power', 'Brightness', 'Warmth']);
+  assert.strictEqual(text('.light-row.focused .light-label'), 'Brightness', 'the settings open on brightness');
+  assert(/Left\/Right: adjust/.test(text('#hint')));
+  await press(K.RIGHT);
+  assert.strictEqual(text('.light-row.focused .light-value'), '80%');
+  await press(K.LEFT);
+  assert.strictEqual(text('.light-row.focused .light-value'), '70%');
+  await press(K.DOWN); await press(K.LEFT);
+  assert.strictEqual(text('.light-row.focused .light-value'), 'Warm · 2520 K', 'Left makes the light warmer by a tenth of its range');
+  await press(K.ENTER);
+  assert.strictEqual(text('.light-row .switch-label'), 'Off', 'OK switches the light from any row');
+  await press(K.ENTER);
+  await press(K.BACK);
+  assert.strictEqual($('.light-sheet'), null, 'Back closes the settings');
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%');
+  await press(K.UP);
+  assert.strictEqual(text('.tile.focused .tile-title'), 'Worktop light');
+  // A device without brightness or warmth just switches on a long press.
+  await press(K.LEFT);
+  key('keydown', K.ENTER);
+  await settle(700);
+  key('keyup', K.ENTER);
+  await settle();
+  assert.strictEqual($('.light-sheet'), null);
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'On', 'a long press switches the outlet');
+  await press(K.ENTER);
+  await press(K.RIGHT);
   await press(K.UP); await press(K.LEFT);
   assert.strictEqual(text('.tile.focused .tile-title'), 'Bright');
   await press(K.ENTER);

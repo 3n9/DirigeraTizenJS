@@ -45,10 +45,18 @@ function focusPanel(view) {
     return { ...view, region: 'panel' };
 }
 
+// The settings of one light (Home, opened by holding OK on its tile). rows: the row names it
+// has, from 'power', 'brightness', 'warmth'; it opens on brightness when there is one.
+function openLight(view, deviceId, rows) {
+    return { ...view, region: 'light', lightId: deviceId, lightRow: Math.max(0, rows.indexOf('brightness')) };
+}
+
 // Focus regions: 'tabs', Home 'weather' / 'content' / 'forecast', and list 'content' / 'panel'.
 // Returns null when the key is not handled (the browser keeps its default),
-// otherwise { view, effect } where effect is null, 'activate', 'quit', 'scrollUp', 'scrollDown',
-// 'pageUp', 'pageDown', 'adjustUp' or 'adjustDown'. Channel Up/Down (Page Up/Down in a browser) move a page at a time.
+// otherwise { view, effect } where effect is null, 'activate', 'activateNode', 'quit', 'scrollUp',
+// 'scrollDown', 'pageUp', 'pageDown', 'adjustUp', 'adjustDown', 'lightUp', 'lightDown' or
+// 'lightToggle'. Channel Up/Down (Page Up/Down in a browser) move a page at a time.
+
 // Opens or closes a tree group and focuses it.
 function toggleGroup(view, groupId, index) {
     const expanded = { ...view.expanded };
@@ -172,6 +180,23 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
         if (isPageDown(code)) return result(null, 'pageDown');
         return null;
     }
+    // Light settings: Up/Down choose a row, Left/Right (or Channel Up/Down) adjust it, OK switches
+    // the light on or off from any row, Back closes. panelNodes: the row names.
+    if (view.page === 'home' && view.region === 'light') {
+        const rows = panelNodes || [];
+        const row = rows[Math.min(view.lightRow || 0, rows.length - 1)];
+        if (back) return result({ ...view, region: 'content' });
+        if (code === KEY.UP || code === KEY.DOWN) {
+            const next = Math.max(0, Math.min(rows.length - 1, (view.lightRow || 0) + (code === KEY.UP ? -1 : 1)));
+            return result({ ...view, lightRow: next });
+        }
+        const up = code === KEY.RIGHT || isPageUp(code);
+        const down = code === KEY.LEFT || isPageDown(code);
+        if ((up || down) && row !== 'power') return result(null, up ? 'lightUp' : 'lightDown');
+        if (up || down) return result();
+        if (code === KEY.ENTER) return result(null, 'lightToggle');
+        return null;
+    }
     if (view.page === 'home' && view.region === 'weather') {
         if (back || code === KEY.UP) return result({ ...view, region: 'tabs' });
         if (code === KEY.RIGHT && rowCount) return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
@@ -218,4 +243,4 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     return null;
 }
 
-module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, toggleGroup, gridMove, handleKey };
+module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };

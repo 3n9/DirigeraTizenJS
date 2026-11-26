@@ -134,8 +134,8 @@ var server = https.createServer({ key: fs.readFileSync(path.join(dir, 'key.pem')
     if (url[0] === '/v1/rooms') return json(200, [{ id: 'r1', name: 'Living room' }, { name: '' }]);
     if (url[0] === '/v1/devices') return json(200, [{
       id: 'd1_1', deviceType: 'light', isReachable: true, room: { id: 'r1', name: 'Living room' },
-      attributes: { customName: 'Lamp', isOn: true, lightLevel: 40 },
-      capabilities: { canReceive: ['customName', 'isOn', 'lightLevel'] }
+      attributes: { customName: 'Lamp', isOn: true, lightLevel: 40, colorTemperature: 2700, colorTemperatureMin: 4000, colorTemperatureMax: 2202 },
+      capabilities: { canReceive: ['customName', 'isOn', 'lightLevel', 'colorTemperature'] }
     }, { id: 'd2', type: 'sensor', isReachable: false, attributes: { customName: 'Motion' }, capabilities: {} }, {
       id: 'd3', type: 'sensor', deviceType: 'environmentSensor', isReachable: true, room: { id: 'r1', name: 'Living room' },
       attributes: { customName: 'Air', currentTemperature: 21.4, currentRH: 45, currentPM25: 4, vocIndex: 102, currentCO2: 'n/a',
@@ -223,29 +223,30 @@ test('inventory with token', function (done) {
     assert.deepStrictEqual(inventory.rooms, [{ id: 'r1', name: 'Living room' }, { id: '', name: '(unnamed)' }]);
     assert.deepStrictEqual(inventory.devices, [{
       id: 'd1_1', name: 'Lamp', type: 'light', roomId: 'r1', roomName: 'Living room', reachable: true,
-      isOn: true, lightLevel: 40, canToggle: true, canDim: true, sensor: null, raw: null
+      isOn: true, lightLevel: 40, canToggle: true, canDim: true, colorTemperature: 2700,
+      warmthRange: { warm: 2202, cool: 4000 }, canWarmth: true, sensor: null, raw: null
     }, {
       id: 'd2', name: 'Motion', type: 'sensor', roomId: null, roomName: null, reachable: false,
-      isOn: null, lightLevel: null, canToggle: false, canDim: false, sensor: null, raw: {}
+      isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, sensor: null, raw: {}
     }, {
       id: 'd3', name: 'Air', type: 'environmentSensor', roomId: 'r1', roomName: 'Living room', reachable: true,
-      isOn: null, lightLevel: null, canToggle: false, canDim: false,
+      isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false,
       sensor: { temperature: 21.4, humidity: 45, pm25: 4, voc: 102, battery: 80 },
       raw: { batteryPercentage: 80, currentPM25: 4, currentRH: 45, currentTemperature: 21.4, vocIndex: 102 }
     }, {
       id: 'd4', name: 'Remote', type: 'lightController', roomId: null, roomName: null, reachable: true,
-      isOn: null, lightLevel: null, canToggle: false, canDim: false, sensor: null, raw: null
+      isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, sensor: null, raw: null
     }]);
     assert.deepStrictEqual(inventory.scenes, [{ id: 's1', name: 'Evening' }]);
   }));
 });
 
 test('device change is sent as a PATCH with checked attributes', function (done) {
-  hub.setDevice(target(expectedFingerprint), TOKEN, 'd1_1', { isOn: false, lightLevel: 250, color: 'red' },
+  hub.setDevice(target(expectedFingerprint), TOKEN, 'd1_1', { isOn: false, lightLevel: 250, colorTemperature: 2733.6, color: 'red' },
     check(done, function (error, result) {
       assert.ifError(error);
-      assert.deepStrictEqual(lastBody, [{ attributes: { isOn: false, lightLevel: 100 } }]);
-      assert.deepStrictEqual(result, { id: 'd1_1', attributes: { isOn: false, lightLevel: 100 } });
+      assert.deepStrictEqual(lastBody, [{ attributes: { isOn: false, lightLevel: 100, colorTemperature: 2734 } }]);
+      assert.deepStrictEqual(result, { id: 'd1_1', attributes: { isOn: false, lightLevel: 100, colorTemperature: 2734 } });
       assert(requests.indexOf('PATCH /v1/devices/d1_1 Bearer ' + TOKEN) >= 0);
     }));
 });

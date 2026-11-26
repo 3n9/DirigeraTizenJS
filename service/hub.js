@@ -340,8 +340,18 @@ function rawReadings(attributes) {
   return raw;
 }
 
+// The warmth range of a light in kelvin, { warm, cool }, or null. The hub reports it as
+// colorTemperatureMin/Max; which of the two is the warmer end is not relied on.
+function warmthRange(attributes) {
+  var a = attributes.colorTemperatureMin;
+  var b = attributes.colorTemperatureMax;
+  if (!isNumber(a) || !isNumber(b) || a === b) return null;
+  return { warm: Math.min(a, b), cool: Math.max(a, b) };
+}
+
 // What the UI needs of a hub device: identity, room and the state it can show or change.
 function deviceSummary(device) {
+  var range = warmthRange(isObject(device.attributes) ? device.attributes : {});
   var attributes = isObject(device.attributes) ? device.attributes : {};
   var room = isObject(device.room) ? device.room : {};
   return {
@@ -355,6 +365,9 @@ function deviceSummary(device) {
     lightLevel: typeof attributes.lightLevel === 'number' ? attributes.lightLevel : null,
     canToggle: canReceive(device, 'isOn'),
     canDim: canReceive(device, 'lightLevel'),
+    colorTemperature: isNumber(attributes.colorTemperature) ? attributes.colorTemperature : null,
+    warmthRange: range,
+    canWarmth: canReceive(device, 'colorTemperature') && range !== null,
     sensor: sensorReadings(attributes),
     raw: /sensor/i.test(String(device.deviceType || device.type || '')) ? rawReadings(attributes) : null
   };
@@ -377,6 +390,10 @@ function deviceAttributes(input) {
   if (input && typeof input.isOn === 'boolean') { output.isOn = input.isOn; count++; }
   if (input && typeof input.lightLevel === 'number') {
     output.lightLevel = Math.max(1, Math.min(100, Math.round(input.lightLevel)));
+    count++;
+  }
+  if (input && isNumber(input.colorTemperature)) { // kelvin; the light keeps itself within its own range
+    output.colorTemperature = Math.max(1000, Math.min(10000, Math.round(input.colorTemperature)));
     count++;
   }
   if (!count) throw makeError('BAD_ATTRIBUTES', 'Nothing to change on the device.');

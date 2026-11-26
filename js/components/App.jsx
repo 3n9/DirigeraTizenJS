@@ -9,12 +9,20 @@ import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
 import { Home } from './Home.jsx';
+import { LightSettings } from './LightSettings.jsx';
 
 // Tab pages are named by the menu; only Diagnostics (opened from Dirigera) gets a heading.
 const HEADINGS = {
     diagnostics: ['Diagnostics', 'Service details and test results · Back returns to Dirigera']
 };
 const FORGET_CONFIRM_MS = 5000;
+// Holding OK this long on a device tile opens its settings (like YouTube's long press);
+// a shorter press switches the device when OK is released.
+const LONG_PRESS_MS = 600;
+
+// The rows of a light's settings, in order.
+const lightRows = device => (device
+    ? ['power'].concat(device.canDim ? ['brightness'] : [], device.canWarmth ? ['warmth'] : []) : []);
 
 // The connection state as a chip in the top bar: text plus a coloured dot ('ok', 'busy', 'off').
 function modeText(platform, state) {
@@ -39,7 +47,8 @@ function hintText(view, hasTree, settingsSection) {
     if (view.editing) return 'OK: save · Back: cancel';
     if (view.page === 'home' && view.region === 'forecast') return 'Up/Down: scroll · CH▲/▼: page · Back/OK: weather card';
     if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
-    if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · CH▲/▼: brightness · Back: menu';
+    if (view.page === 'home' && view.region === 'light') return 'Up/Down: choose · Left/Right: adjust · OK: on/off · Back: close';
+    if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · hold OK: light settings · CH▲/▼: brightness · Back: menu';
     if (view.region === 'panel' && hasTree) return view.page === 'settings'
         ? settingsSection === 'clock' ? 'Up/Down: move · OK: change · Left/Back: choices'
             : 'Arrows: move · OK: use this theme · CH▲/▼: jump · Left/Back: choices'
@@ -150,8 +159,22 @@ export function App({ store, platform }) {
         if (action) action(row);
     }
 
+    const findDevice = id => (state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] || null : null);
+
+    // Long press on a device tile: a light with brightness or warmth opens its settings; any other
+    // device just switches, as with a short press.
+    function openLightSettings(tile) {
+        const device = findDevice(tile.deviceId);
+        const rowsOfLight = lightRows(device);
+        if (rowsOfLight.length < 2) return activate(tile);
+        const next = Nav.openLight(latestView.current, device.id, rowsOfLight);
+        latestView.current = next;
+        setView(next);
+    }
+
     // The document listener is registered once, right after the first render, and always calls the latest handler.
     const panel = useRef(null);
+    const hold = useRef(null); // OK held on a device tile: { tile, fired, timer }
     // Keys pressed faster than the TV redraws must see the view the previous key produced,
     // not the one from the last render.
     const latestView = useRef(view);
@@ -159,6 +182,23 @@ export function App({ store, platform }) {
     const onKey = useRef(null);
     onKey.current = event => {
         const current = latestView.current;
+        if (current.page === 'home' && current.region === 'content' && event.keyCode === Nav.KEY.ENTER) {
+            const tile = rows[Math.min(current.rowIndex, rows.length - 1)];
+            if (tile && tile.id === 'device') {
+                event.preventDefault();
+                if (hold.current) return; // the key repeats while it is held
+                const pressed = { tile, fired: false, timer: null };
+                pressed.timer = setTimeout(() => { pressed.fired = true; openLightSettings(tile); }, LONG_PRESS_MS);
+                hold.current = pressed;
+                return;
+            }
+        }
+        if (current.region === 'light' && !findDevice(current.lightId)) { // the light left the inventory
+            const next = { ...current, region: 'content' };
+            latestView.current = next;
+            setView(next);
+            return;
+        }
         if (current.page === 'settings' && current.region === 'content' && event.keyCode === Nav.KEY.RIGHT &&
             !settingsSection(current)) {
             event.preventDefault();
@@ -166,7 +206,7 @@ export function App({ store, platform }) {
         }
         const layout = current.page === 'home' ? rows : null; // tiles carry their { line, x }
         const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
-            event.keyCode, rows.length, layout, treeFor(current));
+            event.keyCode, rows.length, layout, current.region === 'light' ? lightRows(findDevice(current.lightId)) : treeFor(current));
         if (!result) return;
         event.preventDefault();
         if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
@@ -177,6 +217,13 @@ export function App({ store, platform }) {
             if (node && node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
         }
         else if (result.effect === 'quit') store.quit();
+        else if (result.effect === 'lightToggle') store.toggleDevice(current.lightId);
+        else if (result.effect === 'lightUp' || result.effect === 'lightDown') {
+            const row = lightRows(findDevice(current.lightId))[current.lightRow];
+            const direction = result.effect === 'lightUp' ? 1 : -1;
+            if (row === 'brightness') store.dimDevice(current.lightId, direction);
+            if (row === 'warmth') store.shiftWarmth(current.lightId, direction);
+        }
         else if (result.effect === 'adjustUp' || result.effect === 'adjustDown') {
             const tile = rows[result.view.rowIndex];
             if (tile && tile.canDim) store.dimDevice(tile.deviceId, result.effect === 'adjustUp' ? 1 : -1);
@@ -189,11 +236,28 @@ export function App({ store, platform }) {
             setView(next);
         }
     };
+    // OK released: a short press switches the device; after a long press (settings already open)
+    // the release does nothing.
+    const onKeyUp = useRef(null);
+    onKeyUp.current = event => {
+        const pressed = hold.current;
+        if (event.keyCode !== Nav.KEY.ENTER || !pressed) return;
+        event.preventDefault();
+        clearTimeout(pressed.timer);
+        hold.current = null;
+        if (!pressed.fired) activate(pressed.tile);
+    };
     useLayoutEffect(() => {
         const listener = event => onKey.current(event);
+        const upListener = event => onKeyUp.current(event);
         document.addEventListener('keydown', listener);
-        return () => document.removeEventListener('keydown', listener);
+        document.addEventListener('keyup', upListener);
+        return () => {
+            document.removeEventListener('keydown', listener);
+            document.removeEventListener('keyup', upListener);
+        };
     }, []);
+    const lightDevice = view.page === 'home' && view.region === 'light' ? findDevice(view.lightId) : null;
 
     const heading = HEADINGS[view.page];
     const mode = modeText(platform, state);
@@ -208,7 +272,8 @@ export function App({ store, platform }) {
         <main key="main" id="main" aria-live="polite">
             {heading ? <div id="page-heading"><h1>{heading[0]}</h1><p>{heading[1]}</p></div> : null}
             <div id="content">
-                {view.page === 'home' ? <Home state={state} tiles={rows} focusedIndex={view.region === 'content' ? rowIndex : -1}
+                {view.page === 'home' ? <Home state={state} tiles={rows}
+                    focusedIndex={view.region === 'content' || view.region === 'light' ? rowIndex : -1}
                     weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}
                     onClickWeather={() => setView(current => ({ ...current, region: 'forecast' }))}
                     onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
@@ -230,6 +295,9 @@ export function App({ store, platform }) {
                     </div>
                 )}
             </div>
+            {lightDevice ? <LightSettings device={lightDevice} rows={lightRows(lightDevice)} focusedRow={view.lightRow}
+                onClose={() => setView(current => ({ ...current, region: 'content' }))}
+                onToggle={() => store.toggleDevice(lightDevice.id)} /> : null}
         </main>,
         <footer key="footer">
             <span id="hint">{hintText(view, tree.length > 0, section)}</span>
