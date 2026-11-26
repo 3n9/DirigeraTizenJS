@@ -35,7 +35,7 @@ The editor palettes (Kanagawa, Nightfox, Rosé Pine, Catppuccin) keep their hues
 |---|---|---|---|---|
 | Metro | Windows Phone / Xbox: type over chrome, flat tiles ([Metro][metro]) | Square corners; lowercase tabs and headings; no top bar | Light frame | Solid accent tile |
 | Material | Material 3 dark tonal schemes (generated with `@material/material-color-utilities`) | Rounded cards, pill tabs, tonal surfaces | Accent outline, card grows 3% | Primary container colour |
-| Glass | Apple tvOS: focus lifts the item, translucent materials ([Apple focus][apple-focus], [Apple materials][apple-materials]) | Large radius, translucent panes over two soft glows | Pane lifts 4% with a shadow | Opaque light pane (like Control Center) |
+| Glass | Apple tvOS: focus lifts the item, translucent materials ([Apple focus][apple-focus], [Apple materials][apple-materials]) | Large radius, translucent panes over two soft glows | Pane lifts 4% with a shadow | Glass tinted with the accent (30%); an opaque light pane glared on a dark always-on screen |
 | Soft / Classic | Editor palettes; the original app themes | Medium radius, flat page | Accent outline | Tinted tile |
 
 Home Assistant wall dashboards (Mushroom, Bubble Card, the Tile card) use the same ideas: few large tiles, the state shown by colour plus text, and rounded cards on a quiet background. Glass themes on Home Assistant use `backdrop-filter`, which caused rendering problems there as well. ([HA tile card][ha-tile], [Liquid Glass theme][ha-glass])

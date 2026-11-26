@@ -40,11 +40,13 @@ const metro = (accent, tileOn) => ({
 const material = scheme => Object.assign({ border: 'transparent', success: '#a9d291', danger: '#ffb4ab' }, scheme);
 
 // Glass (tvOS-like): translucent light panes over a dark page lit by two soft colour glows.
-// An "on" tile turns into an opaque light pane, like Control Center toggles.
+// An "on" tile is tinted glass: the accent at 30% (not an opaque light pane, which glares on a
+// dark screen that is always on).
+const tint = hex => 'rgba(' + [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16)).join(', ') + ', 0.3)';
 const glass = (base, glowA, glowB, accent, extra) => Object.assign({
     base, glowA, glowB, surface: 'rgba(255, 255, 255, 0.08)', raised: 'rgba(255, 255, 255, 0.14)',
     border: 'rgba(255, 255, 255, 0.14)', text: '#f0f0f5', muted: '#c4c7d4', accent,
-    success: '#a6e3b8', danger: '#ffaaa2', tileOn: '#dadbe5', tileOnText: '#16171f', focus: 'rgba(255, 255, 255, 0.8)'
+    success: '#a6e3b8', danger: '#ffaaa2', tileOn: tint(accent), tileOnText: '#f4f6fb', focus: 'rgba(255, 255, 255, 0.8)'
 }, extra);
 
 const themes = [
