@@ -207,7 +207,7 @@ const treeInventory = {
 const closed = buildTree(treeInventory, {});
 assert.deepStrictEqual(closed.map(node => node.title), ['Attic', 'Bedroom', 'Kitchen', 'No room', 'Scenes']);
 assert.deepStrictEqual(closed.map(node => node.detail),
-  ['0 devices', '1 device · 1 unreachable', '2 devices · 1 on', '1 device', '1 scene']);
+  ['0 devices', '1 device', '2 devices', '1 device', '1 scene'], 'room lines show only the device count');
 const open = buildTree(treeInventory, { 'room-r2': true, 'no-room': true });
 assert.deepStrictEqual(open.map(node => node.title), ['Attic', 'Bedroom', 'Kitchen', 'Coffee', 'Worktop', 'No room', 'Remote', 'Scenes']);
 assert.deepStrictEqual([open[4].detail, open[6].detail], ['light · On · 40%', 'controller']);
@@ -530,11 +530,11 @@ async function run() {
   assert.deepStrictEqual(nodeTitles(), ['Bedroom', 'Kitchen', 'Living room', 'Scenes'], 'rooms start closed');
   await press(K.RIGHT);
   assert.strictEqual(focusedNode(), 'Bedroom');
-  assert.strictEqual(text('.tree-node.focused .tree-detail'), '19.6° · 52% · 1 device · 1 low battery',
-    'a room shows its climate and low batteries');
+  assert.strictEqual(text('.tree-node.focused .tree-detail'), '1 device',
+    'a closed room shows only its device count');
   assert(/OK\/Right: open/.test(text('#hint')));
   await press(K.DOWN); await press(K.DOWN);
-  assert(/21\.4° · 45% · 3 devices · 1 on/.test(text('.tree-node.focused .tree-detail')));
+  assert.strictEqual(text('.tree-node.focused .tree-detail'), '3 devices');
   await press(K.ENTER);
   assert.deepStrictEqual(nodeTitles(), ['Bedroom', 'Kitchen', 'Living room', 'Ceiling light', 'Floor lamp', 'VINDSTYRKA', 'Scenes']);
   assert(/light · On · 70%/.test(Array.from(document.querySelectorAll('.tree-node.item'))[1].textContent));

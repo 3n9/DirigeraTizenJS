@@ -24,13 +24,10 @@ const batteryOf = device => (typeof device.battery === 'number' ? device.battery
     : device.sensor && typeof device.sensor.battery === 'number' ? device.sensor.battery : null);
 const lowBattery = device => batteryOf(device) !== null && batteryOf(device) <= Climate.LIMITS.batteryLow;
 
+// A room line shows only how many devices it has; their state, readings and batteries are on
+// the device lines, seen when the room is opened.
 function groupDetail(devices) {
-    const on = devices.filter(device => device.reachable && device.isOn === true).length;
-    const offline = devices.filter(device => !device.reachable).length;
-    const climate = Climate.climateText(Climate.summary(devices.filter(device => device.sensor)));
-    const low = devices.filter(lowBattery).length;
-    return [climate, devices.length + (devices.length === 1 ? ' device' : ' devices'), low ? low + ' low battery' : '',
-        on ? on + ' on' : '', offline ? offline + ' unreachable' : ''].filter(Boolean).join(' · ');
+    return devices.length + (devices.length === 1 ? ' device' : ' devices');
 }
 
 function deviceNode(device, groupId) {
