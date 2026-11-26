@@ -83,7 +83,9 @@ var localStorage = {
   getItem: function (key) { return saved[key] || null; },
   setItem: function (key, value) { saved[key] = value; }
 };
-var window = { DirigeraModel: Model, DirigeraProtocol: require('../shared/protocol.js'), listeners: {}, console: { log: function () {} },
+var window = { DirigeraModel: Model, DirigeraProtocol: require('../shared/protocol.js'),
+  DirigeraStore: require('../js/store.js'), DirigeraTizenPlatform: require('../js/platform/tizen.js'),
+  DirigeraPreviewPlatform: require('../js/platform/preview.js'), listeners: {}, console: { log: function () {} },
   addEventListener: function (name, fn) { this.listeners[name] = fn; } };
 var context = { window: window, document: document, localStorage: localStorage,
   navigator: { userAgent: 'Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) Chrome/63.0.3239.84 TV Safari/537.36' },

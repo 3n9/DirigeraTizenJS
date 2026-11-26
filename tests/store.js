@@ -1,0 +1,241 @@
+'use strict';
+// Store tests against a scripted fake platform: no DOM, no timers, no network.
+const assert = require('assert');
+const Protocol = require('../shared/protocol.js');
+const Store = require('../js/store.js');
+
+const CMD = Protocol.COMMANDS;
+const PIN_A = 'A'.repeat(64);
+const PIN_B = 'B'.repeat(64);
+
+// Service calls are queued; tests answer them explicitly with reply().
+function fakePlatform(options) {
+  const opts = Object.assign({ settings: {}, token: null, clearError: null, saveError: null }, options);
+  const platform = {
+    preview: false,
+    tokenStoreName: 'fake store',
+    sampleInventory: null,
+    calls: [],
+    saved: [],
+    secret: opts.token,
+    clears: 0,
+    call(cmd, args, timeoutMs, callback) { platform.calls.push({ cmd, args, callback }); },
+    credentials: {
+      load: callback => callback(null, platform.secret),
+      save: (token, callback) => {
+        if (opts.saveError) return callback(new Error(opts.saveError));
+        platform.secret = token;
+        callback(null);
+      },
+      clear: () => {
+        platform.clears++;
+        if (opts.clearError) return new Error(opts.clearError);
+        platform.secret = null;
+        return null;
+      }
+    },
+    loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, location: '', wallpaper: 'midnight' }, opts.settings),
+    saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
+    directHttpsTest: (address, callback) => callback(null, { status: 200 }),
+    quit: () => true,
+    // Answer the oldest pending call for `cmd`.
+    reply(cmd, error, result) {
+      const index = platform.calls.findIndex(call => call.cmd === cmd);
+      assert(index >= 0, 'no pending ' + cmd + ' call; pending: ' + platform.calls.map(call => call.cmd).join(', '));
+      const call = platform.calls.splice(index, 1)[0];
+      call.callback(error, result);
+      return call;
+    },
+    pending: cmd => platform.calls.filter(call => call.cmd === cmd).length
+  };
+  return platform;
+}
+
+function setup(options) {
+  const platform = fakePlatform(options);
+  const store = Store.create(platform);
+  store.init();
+  if (platform.pending(CMD.INFO)) platform.reply(CMD.INFO, null, { node: 'v4.4.3', openssl: '1.0.2', interfaces: [] });
+  return { platform, store, state: store.state };
+}
+
+const lastNotice = state => state.lastNotice;
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+test('init restores a token only for a pinned, valid hub', () => {
+  const paired = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  assert.strictEqual(paired.state.settings.token, 'secret');
+  assert(paired.state.credentialReady);
+
+  const orphan = setup({ settings: { address: '', fingerprint: null }, token: 'orphan' });
+  assert.strictEqual(orphan.state.settings.token, null);
+  assert.strictEqual(orphan.platform.secret, null, 'orphaned token must be removed from secure storage');
+});
+
+test('saved settings never contain the token', () => {
+  const { platform, store } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  store.setLocation('Vilnius');
+  platform.saved.forEach(saved => assert(!saved.token, 'token leaked into saved settings'));
+});
+
+test('invalid address is rejected without touching pairing', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  assert.strictEqual(store.setAddress('999.1.1.1'), false);
+  assert.strictEqual(state.settings.address, '192.168.1.20');
+  assert.strictEqual(state.settings.token, 'secret');
+  assert.strictEqual(platform.clears, 0);
+});
+
+test('new address resets pin, token and pending trust', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  state.proposed = { address: '192.168.1.20', fingerprint: PIN_B };
+  assert(store.setAddress('192.168.1.30'));
+  assert.deepStrictEqual([state.settings.address, state.settings.fingerprint, state.settings.token, state.proposed],
+    ['192.168.1.30', null, null, null]);
+  assert.strictEqual(platform.secret, null);
+  assert.strictEqual(platform.saved[platform.saved.length - 1].address, '192.168.1.30');
+});
+
+test('address change is refused when secure storage cannot be cleared', () => {
+  const { store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret', clearError: 'locked' });
+  assert.strictEqual(store.setAddress('192.168.1.30'), false);
+  assert.strictEqual(state.settings.address, '192.168.1.20');
+  assert.strictEqual(state.settings.fingerprint, PIN_A);
+  assert(/locked/.test(lastNotice(state)));
+});
+
+test('status proposes the certificate; trust pins it', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20' } });
+  store.checkStatus();
+  assert.strictEqual(state.operation, 'Hub status');
+  platform.reply(CMD.STATUS, null, { fingerprint: PIN_A, apiVersion: '1' });
+  assert.strictEqual(state.operation, null);
+  assert.deepStrictEqual(state.proposed, { address: '192.168.1.20', fingerprint: PIN_A });
+  store.trustProposed();
+  assert.strictEqual(state.settings.fingerprint, PIN_A);
+  assert.strictEqual(state.proposed, null);
+});
+
+test('trust is refused for a certificate seen at another address', () => {
+  const { store, state } = setup({ settings: { address: '192.168.1.20' } });
+  state.proposed = { address: '192.168.1.99', fingerprint: PIN_A };
+  store.trustProposed();
+  assert.strictEqual(state.settings.fingerprint, null);
+});
+
+test('changed certificate is offered for review, not trusted', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  store.checkStatus();
+  platform.reply(CMD.STATUS, { code: 'CERT_CHANGED', message: 'changed', fingerprint: PIN_B });
+  assert.deepStrictEqual(state.proposed, { address: '192.168.1.20', fingerprint: PIN_B });
+  assert.strictEqual(state.settings.fingerprint, PIN_A);
+});
+
+test('rejected token is removed everywhere', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  state.inventory = { rooms: [], devices: [], scenes: [] };
+  store.refreshInventory();
+  assert.strictEqual(platform.calls[0].args.token, 'secret');
+  platform.reply(CMD.INVENTORY, { code: 'UNAUTHORIZED', message: 'rejected' });
+  assert.strictEqual(state.settings.token, null);
+  assert.strictEqual(state.inventory, null);
+  assert.strictEqual(platform.secret, null);
+  assert.strictEqual(state.settings.fingerprint, PIN_A, 'pin survives a rejected token');
+});
+
+test('one operation at a time', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20' } });
+  store.scan();
+  store.checkStatus();
+  assert.strictEqual(platform.pending(CMD.STATUS), 0);
+  assert(/Please wait/.test(lastNotice(state)));
+  platform.reply(CMD.SCAN, null, { hubs: [{ address: '192.168.1.40', port: 8443, name: 'hub', service: '_ihsp._tcp' }], notes: [] });
+  assert.strictEqual(state.hubs.length, 1);
+  store.checkStatus();
+  assert.strictEqual(platform.pending(CMD.STATUS), 1);
+});
+
+test('pairing: starting → waiting → saving → paired', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A } });
+  store.startPairing();
+  assert.strictEqual(state.pairing.phase, 'starting');
+  platform.reply(CMD.PAIR_BEGIN, null, { expiresInSeconds: 60 });
+  assert.strictEqual(state.pairing.phase, 'waiting');
+  assert(store.isBusy());
+  platform.reply(CMD.PAIR_WAIT, null, { token: 'new-token' });
+  assert.strictEqual(state.pairing.phase, 'idle');
+  assert.strictEqual(state.settings.token, 'new-token');
+  assert.strictEqual(platform.secret, 'new-token');
+});
+
+test('cancelled pairing ignores a late token and tells the service', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A } });
+  store.startPairing();
+  platform.reply(CMD.PAIR_BEGIN, null, { expiresInSeconds: 60 });
+  store.cancelPairing();
+  assert.strictEqual(state.pairing.phase, 'idle');
+  assert.strictEqual(platform.pending(CMD.PAIR_CANCEL), 1);
+  platform.reply(CMD.PAIR_WAIT, null, { token: 'late-token' });
+  assert.strictEqual(state.settings.token, null);
+  assert.strictEqual(platform.secret, null);
+});
+
+test('pairing needs a trusted certificate', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20' } });
+  store.startPairing();
+  assert.strictEqual(platform.pending(CMD.PAIR_BEGIN), 0);
+  assert.strictEqual(state.pairing.phase, 'idle');
+});
+
+test('token is not kept when secure storage fails', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, saveError: 'full' });
+  store.startPairing();
+  platform.reply(CMD.PAIR_BEGIN, null, { expiresInSeconds: 60 });
+  platform.reply(CMD.PAIR_WAIT, null, { token: 'new-token' });
+  assert.strictEqual(state.settings.token, null);
+  assert.strictEqual(state.pairing.phase, 'idle');
+  assert(/storage failed/.test(lastNotice(state)));
+});
+
+test('forget clears pin and token', () => {
+  const { platform, store, state } = setup({ settings: { address: '192.168.1.20', fingerprint: PIN_A }, token: 'secret' });
+  store.forgetPairing();
+  assert.strictEqual(state.settings.fingerprint, null);
+  assert.strictEqual(state.settings.token, null);
+  assert.strictEqual(platform.secret, null);
+  assert.strictEqual(state.settings.address, '192.168.1.20', 'address is kept');
+});
+
+test('heartbeat reports only changes in reachability', () => {
+  const { platform, store, state } = setup({});
+  const before = state.logs.length;
+  store.heartbeat();
+  platform.reply(CMD.PING, null, {});
+  assert.strictEqual(state.logs.length, before, 'still reachable: no log entry');
+  store.heartbeat();
+  platform.reply(CMD.PING, { code: 'TIMEOUT', message: 'gone' });
+  store.heartbeat();
+  platform.reply(CMD.PING, { code: 'TIMEOUT', message: 'gone' });
+  store.heartbeat();
+  platform.reply(CMD.PING, null, {});
+  const texts = state.logs.slice(0, state.logs.length - before).map(entry => entry.text);
+  assert.deepStrictEqual(texts, ['Hub service available again.', 'Hub service unreachable: gone']);
+});
+
+test('subscribers are notified and can unsubscribe', () => {
+  const { store } = setup({});
+  let calls = 0;
+  const unsubscribe = store.subscribe(() => calls++);
+  store.setWallpaper('ocean');
+  unsubscribe();
+  store.setWallpaper('forest');
+  assert.strictEqual(calls, 1);
+});
+
+let failures = 0;
+tests.forEach(({ name, fn }) => {
+  try { fn(); console.log('ok   ' + name); } catch (error) { failures++; console.log('FAIL ' + name + ': ' + (error.stack || error)); }
+});
+console.log(failures ? failures + ' store test(s) FAILED' : 'Store tests passed');
+process.exit(failures ? 1 : 0);

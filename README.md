@@ -40,6 +40,18 @@ The app stores the hub address, SHA-256 certificate pin, location label, and wal
 
 `shared/protocol.js` (message-port names, command names, app IDs, heartbeat timing) and `shared/validate.js` are loaded by both the UI (`<script>`) and the service (`require('../shared/…')`).
 
+## Code layout
+
+| File | Role |
+|---|---|
+| `js/app.js` | Rendering, focus and remote keys only. Holds view state (page, focused row, text entry). |
+| `js/store.js` | App state and actions (address, certificate trust, pairing phases `idle → starting → waiting → saving`, inventory, log). No DOM; notifies subscribers on change. |
+| `js/platform/tizen.js` | Service calls over trusted message ports, KeyManager token, `localStorage` settings, exit. |
+| `js/platform/preview.js` | Same interface with sample data for the desktop browser preview. |
+| `js/model.js`, `js/credential-store.js` | Settings normalization and navigation rules; KeyManager wrapper. |
+| `shared/` | Protocol constants and validation used by both UI and service. |
+| `service/` | Node 4.4.3 web service: hub HTTPS with pinning (`hub.js`), mDNS (`mdns.js`), message dispatch (`service.js`). |
+
 ## UI ↔ service messaging
 
 Both sides use **trusted** message ports, so only apps signed with the same certificate can send requests to the service or replies to the UI. The UI pings the service every minute and relaunches it if needed, so it keeps running while the dashboard is on screen. If the UI goes silent for 10 minutes (closed with Home, killed, or suspended), the service exits; it is relaunched automatically when the UI resumes.
@@ -51,6 +63,6 @@ npm install   # once: ESLint and the es-x plugin (dev only, not packaged)
 npm test      # lint + all test files below
 ```
 
-`tests/ui.js` checks saved-state compatibility, rejection of old plaintext tokens, navigation rules, input save/cancel, wallpaper persistence, sample-data separation, and the automatic pairing screen. `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, automatic PKCE pairing retries, cancellation, inventory, HTTP parsing, and mDNS packet parsing. It needs `openssl` and permission to listen on `127.0.0.1`.
+`tests/store.js` drives the store against a scripted fake platform: token restore and orphan removal, address changes and reset, certificate trust and change, rejected tokens, one-operation-at-a-time, every pairing phase including cancellation and storage failure, and heartbeat reporting. `tests/tizen-platform.js` checks the Tizen wiring with a fake `tizen` object: trusted ports only, service launch on first call, reply matching, timeouts, quit, and that the token never reaches `localStorage`. `tests/ui.js` runs the UI against a minimal fake DOM in browser-preview mode. `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks pairing retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, PKCE pairing, inventory, HTTP parsing, and mDNS packet parsing; it needs `openssl` and permission to listen on `127.0.0.1`.
 
 After installing a signed WGT, check that Diagnostics shows the service and the browser engine (trusted ports need both parts signed by the same certificate). Pair once, restart the TV app, and check that the KeyManager pairing survives while `dirigerajs.state` contains no token. Then check automatic pairing after a hub button press, cancellation, inventory, and Forget pairing on the TV. mDNS depends on UDP multicast; manual IP remains available.
