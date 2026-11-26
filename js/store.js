@@ -259,7 +259,7 @@ function create(platform, options) {
         if (!Themes.has(name)) return;
         state.settings.theme = name;
         persist();
-        notice(Themes.get(name).label + ' theme selected.');
+        notice(Themes.fullLabel(name) + ' theme selected.');
     }
 
     function setTimeFormat(format) {

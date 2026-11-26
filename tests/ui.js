@@ -27,7 +27,8 @@ assert.strictEqual(oldState.token, null, 'plaintext tokens from older versions a
 assert.strictEqual(JSON.stringify(Model.publicState(oldState)).indexOf('old-token'), -1);
 assert.strictEqual(Model.normalize({ theme: 'invalid' }).theme, 'midnight');
 assert.strictEqual(Model.normalize({ wallpaper: 'ocean' }).theme, 'ocean', 'old wallpaper choice survives the update');
-assert.strictEqual(Model.normalize({ theme: 'fox-dayfox', wallpaper: 'forest' }).theme, 'fox-dayfox');
+assert.strictEqual(Model.normalize({ theme: 'fox-nordfox', wallpaper: 'forest' }).theme, 'fox-nordfox');
+assert.strictEqual(Model.normalize({ theme: 'fox-dayfox' }).theme, 'rose-pine-dawn', 'a removed theme maps to the closest one');
 assert.strictEqual(Model.publicState(Model.normalize({ wallpaper: 'forest' })).wallpaper, undefined);
 assert.strictEqual(Model.normalize({ location: '  Test city  ' }).location, 'Test city');
 assert.strictEqual(Model.normalize({ timeFormat: '24', showSeconds: true }).timeFormat, '24');
@@ -85,15 +86,17 @@ assert.strictEqual(Nav.handleKey(panelView, K.BACK, 3).view.region, 'content');
 assert.strictEqual(Nav.handleKey(Nav.showPage(panelView, 'diagnostics'), K.RIGHT, 3).view.region, 'panel');
 
 // ---------- rows ----------
-assert.strictEqual(Themes.ids.length, 20, 'all default and upstream variants are offered');
+assert.strictEqual(Themes.ids.length, 24, 'all theme variants are offered');
 assert.strictEqual(new Set(Themes.ids).size, Themes.ids.length, 'theme IDs are unique');
-assert.deepStrictEqual(Themes.buildTree('midnight', {}).map(node => node.title),
-  ['Default', 'Fox', 'Kanagawa', 'Rosé Pine', 'Catppuccin']);
-assert.deepStrictEqual(Themes.buildTree('fox-dayfox', { 'theme-fox': true }).filter(node => node.themeId).map(node => node.title),
-  ['Nightfox', 'Dayfox', 'Dawnfox', 'Duskfox', 'Nordfox', 'Terafox', 'Carbonfox']);
-assert.strictEqual(Themes.buildTree('fox-dayfox', { 'theme-fox': true }).find(node => node.themeId === 'fox-dayfox').selected, true);
-assert.deepStrictEqual(Themes.reveal('fox-dayfox', { 'theme-default': true }),
-  { expanded: { 'theme-default': true, 'theme-fox': true }, index: 6 }, 'reveal opens the group of the current theme');
+const THEME_GROUPS = ['Default', 'Metro', 'Material', 'Glass', 'Kanagawa', 'Fox', 'Rosé Pine', 'Catppuccin', 'Daylight'];
+assert.deepStrictEqual(Themes.buildTree('midnight', {}).map(node => node.title), THEME_GROUPS);
+assert.deepStrictEqual(Themes.buildTree('fox-nordfox', { 'theme-fox': true }).filter(node => node.themeId).map(node => node.title),
+  ['Nightfox', 'Nordfox', 'Carbonfox']);
+assert.strictEqual(Themes.buildTree('fox-nordfox', { 'theme-fox': true }).find(node => node.themeId === 'fox-nordfox').selected, true);
+assert.deepStrictEqual(Themes.reveal('fox-nordfox', { 'theme-default': true }),
+  { expanded: { 'theme-default': true, 'theme-fox': true }, index: 10 }, 'reveal opens the group of the current theme');
+assert.strictEqual(Themes.fullLabel('kanagawa-wave'), 'Kanagawa Wave');
+assert.strictEqual(Themes.fullLabel('ocean'), 'Deep blue');
 const baseState = {
   settings: Model.normalize({ address: '192.168.1.20', fingerprint: pin }), credentialReady: true, hubs: [],
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
@@ -214,7 +217,7 @@ const saved = key => JSON.parse(window.localStorage.getItem(key) || 'null');
 
 async function run() {
   await settle();
-  assert.strictEqual(document.body.className, 'theme-midnight');
+  assert.strictEqual(document.body.className, 'theme-midnight style-classic');
   assert(/SAMPLE DATA/.test(text('#mode')));
   assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
 
@@ -281,21 +284,23 @@ async function run() {
   assert($('.panel.focused'), 'OK on Theme enters the tree');
   assert(!/Home preview|Weather data by Open-Meteo/.test(text('.panel')), 'Settings only shows active controls');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node.group .tree-title')).map(node => node.textContent),
-    ['Default', 'Fox', 'Kanagawa', 'Rosé Pine', 'Catppuccin']);
+    THEME_GROUPS);
   assert.strictEqual(text('.tree-node.focused .tree-title'), 'Midnight', 'the tree opens on the current theme');
   await press(K.DOWN); await press(K.ENTER); // Deep blue
-  assert.strictEqual(document.body.className, 'theme-ocean');
+  assert.strictEqual(document.body.className, 'theme-ocean style-classic');
   assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'ocean');
   assert.strictEqual(saved('dirigerajs.preview.settings').wallpaper, undefined);
-  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Open Fox
-  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Dayfox
-  assert.strictEqual(document.body.className, 'theme-fox-dayfox');
-  assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'fox-dayfox');
-  assert.strictEqual(document.body.style.getPropertyValue('--theme-base'), '#f6f2ee');
+  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Open Metro
+  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Teal
+  assert.strictEqual(document.body.className, 'theme-metro-teal style-metro');
+  assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'metro-teal');
+  assert.strictEqual(document.body.style.getPropertyValue('--theme-base'), '#121212');
+  assert.strictEqual(document.body.style.getPropertyValue('--theme-tile-on'), '#00695f');
+  assert(/Metro Teal/.test(text('.panel .status')), 'the panel names the group and variant');
   assert(/Selected/.test(text('.tree-node.selected .tree-detail')));
   await press(K.BACK);
-  await press(K.RIGHT); // re-enter: the Fox group is open and Dayfox focused
-  assert.strictEqual(text('.tree-node.focused .tree-title'), 'Dayfox');
+  await press(K.RIGHT); // re-enter: the Metro group is open and Teal focused
+  assert.strictEqual(text('.tree-node.focused .tree-title'), 'Teal');
 
   // Clock options live together in one section and persist independently.
   await press(K.BACK);

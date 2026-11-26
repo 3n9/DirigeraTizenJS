@@ -47,7 +47,7 @@ function SettingsPanel({ state, section, tree, focusedNode, onClickNode }) {
         <>
             <h2>{section === 'clock' ? 'Clock' : 'Theme'}</h2>
             {section === 'clock' ? <p class="muted">Choose a time format and whether to show seconds.</p> : [
-                <p key="current" class="status">Current: {Themes.get(settings.theme).label}</p>,
+                <p key="current" class="status">Current: {Themes.fullLabel(settings.theme)}</p>,
                 <p key="hint" class="muted">OK/Right: open a group · OK on a theme: apply it</p>
             ]}
             <InventoryTree nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
@@ -71,8 +71,8 @@ function TreeNode({ node, focused, first, onClick }) {
     return (
         <div ref={element} class={className} role={node.kind === 'group' || node.clockOption ? 'button' : null} onClick={onClick}>
             <span class="tree-marker">{marker}</span>
-            <span class="tree-title">{node.title}</span>
             {node.swatch ? <span class="theme-swatch" style={{ backgroundColor: node.swatch, borderColor: node.swatchAccent }} /> : null}
+            <span class="tree-title">{node.title}</span>
             <span class="tree-detail">{node.detail}</span>
         </div>
     );

@@ -11,7 +11,7 @@ function settingsRows(state) {
     const settings = state.settings;
     return [
         { key: 'location', id: 'location', title: 'Location', detail: settings.location || 'Not set · used for the weather on Home' },
-        { key: 'theme', id: 'theme', title: 'Theme', detail: Themes.get(settings.theme).label + ' · OK/Right: choose' },
+        { key: 'theme', id: 'theme', title: 'Theme', detail: Themes.fullLabel(settings.theme) + ' · OK/Right: choose' },
         { key: 'clock', id: 'clock', title: 'Clock', detail: (settings.timeFormat === '24' ? '24-hour' : '12-hour') +
             ' · Seconds ' + (settings.showSeconds ? 'on' : 'off') + ' · OK/Right: configure' },
         { key: 'rooms', id: 'placeholder', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
