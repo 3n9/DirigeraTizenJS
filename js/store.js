@@ -281,6 +281,13 @@ function create(platform, options) {
         notice(show ? 'Seconds shown on clock.' : 'Seconds hidden on clock.');
     }
 
+    function setNavigationSounds(enabled) {
+        if (typeof enabled !== 'boolean') return;
+        state.settings.navigationSounds = enabled;
+        persist();
+        notice(enabled ? 'Navigation sounds on.' : 'Navigation sounds off.');
+    }
+
     // ---------- hub ----------
 
     function setAddress(address) {
@@ -580,6 +587,7 @@ function create(platform, options) {
         setTheme,
         setTimeFormat,
         setShowSeconds,
+        setNavigationSounds,
         refreshWeather,
         setAddress,
         pickHub,

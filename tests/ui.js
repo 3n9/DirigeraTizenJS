@@ -19,7 +19,9 @@ const K = Nav.KEY;
 
 // ---------- model ----------
 assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, location: '', theme: 'midnight',
-  timeFormat: '12', showSeconds: false });
+  timeFormat: '12', showSeconds: false, navigationSounds: false });
+assert.strictEqual(Model.normalize({ navigationSounds: true }).navigationSounds, true);
+assert.strictEqual(Model.normalize({ navigationSounds: 'true' }).navigationSounds, false);
 const pin = 'a'.repeat(64);
 const oldState = Model.normalize({ address: '192.168.1.20', fingerprint: pin, token: 'old-token' });
 assert.strictEqual(oldState.fingerprint, pin.toUpperCase());
@@ -112,8 +114,11 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'placeholder', 'placeholder']);
-assert.deepStrictEqual([0, 1, 2, 3, 9].map(index => settingsSection(baseState, index)), [null, 'theme', 'clock', null, null]);
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'accessibility', 'placeholder', 'placeholder']);
+assert.deepStrictEqual([0, 1, 2, 3, 9].map(index => settingsSection(baseState, index)), [null, 'theme', 'clock', 'accessibility', null]);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[3].detail, 'Off · silent navigation');
+assert.strictEqual(Nav.handleKey({ ...Nav.initialView(), page: 'settings', region: 'panel' }, K.ENTER, 6, null,
+  [{ kind: 'option', soundOption: true }]).effect, 'activateNode');
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
@@ -486,6 +491,18 @@ async function run() {
   await press(K.BACK); await press(K.BACK); await press(K.LEFT); // Home
   assert(/^\d{1,2}:\d\d:\d\d$/.test(text('.clock-digits')));
   assert(/^(am|pm)$/.test(text('.clock-meridiem')));
+
+  document.querySelectorAll('.tab')[1].click();
+  await settle();
+  row('Navigation sounds').click();
+  await settle();
+  assert.strictEqual(text('.panel h2'), 'Navigation sounds');
+  assert.strictEqual(text('.option-row .switch-label'), 'Off');
+  await press(K.ENTER);
+  assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, true);
+  assert.strictEqual(text('.option-row .switch-label'), 'On');
+  await press(K.ENTER);
+  assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, false);
 
   // Mouse works in the preview too.
   document.querySelectorAll('.tab')[2].click();

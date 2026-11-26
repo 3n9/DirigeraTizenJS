@@ -15,14 +15,15 @@ function normalize(saved) {
         location: typeof saved.location === 'string' ? saved.location.trim().slice(0, 80) : '',
         theme: Themes.migrate(saved.theme) || Themes.migrate(saved.wallpaper) || 'midnight',
         timeFormat: saved.timeFormat === '24' ? '24' : '12',
-        showSeconds: saved.showSeconds === true
+        showSeconds: saved.showSeconds === true,
+        navigationSounds: saved.navigationSounds === true
     };
 }
 
 // The fields that may be written to plain storage.
 function publicState(settings) {
     return { address: settings.address, fingerprint: settings.fingerprint, location: settings.location, theme: settings.theme,
-        timeFormat: settings.timeFormat, showSeconds: settings.showSeconds };
+        timeFormat: settings.timeFormat, showSeconds: settings.showSeconds, navigationSounds: settings.navigationSounds };
 }
 
 module.exports = { validAddress: Validate.validAddress, normalize, publicState };

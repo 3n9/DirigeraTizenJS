@@ -113,7 +113,8 @@ function create(env) {
         // Only cosmetic preferences are kept; sample hub identity is never written.
         saveSettings(settings) {
             storage.setItem(PREVIEW_KEY, JSON.stringify({ location: settings.location, theme: settings.theme,
-                timeFormat: settings.timeFormat, showSeconds: settings.showSeconds }));
+                timeFormat: settings.timeFormat, showSeconds: settings.showSeconds,
+                navigationSounds: settings.navigationSounds }));
         },
         cache: {
             load(name) {

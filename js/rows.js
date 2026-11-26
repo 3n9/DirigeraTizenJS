@@ -15,6 +15,8 @@ function settingsRows(state) {
         { key: 'theme', id: 'theme', section: 'Home screen', title: 'Theme', detail: Themes.fullLabel(settings.theme), opens: true },
         { key: 'clock', id: 'clock', section: 'Home screen', title: 'Clock', opens: true,
             detail: (settings.timeFormat === '24' ? '24-hour' : '12-hour') + ' · seconds ' + (settings.showSeconds ? 'shown' : 'hidden') },
+        { key: 'accessibility', id: 'accessibility', section: 'Accessibility', title: 'Navigation sounds', opens: true,
+            detail: settings.navigationSounds ? 'On · a quiet tick when focus moves' : 'Off · silent navigation' },
         { key: 'rooms', id: 'placeholder', section: 'Coming later', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
         { key: 'accessories', id: 'placeholder', section: 'Coming later', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true }
     ];
@@ -77,10 +79,10 @@ function pageRows(page, state, view, now) {
     return Tiles.buildTiles(state); // home
 }
 
-// 'theme' or 'clock' when that Settings row (which opens options in the panel) is at `index`.
+// The Settings section opened by the row at `index`, if any.
 function settingsSection(state, index) {
     const row = settingsRows(state)[index];
-    return row && (row.id === 'theme' || row.id === 'clock') ? row.id : null;
+    return row && (row.id === 'theme' || row.id === 'clock' || row.id === 'accessibility') ? row.id : null;
 }
 
 function buildRows(page, state, view, now) {

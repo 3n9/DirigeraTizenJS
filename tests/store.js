@@ -36,7 +36,7 @@ function fakePlatform(options) {
       }
     },
     loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, location: '', theme: 'midnight',
-      timeFormat: '12', showSeconds: false }, opts.settings),
+      timeFormat: '12', showSeconds: false, navigationSounds: false }, opts.settings),
     saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
     directHttpsTest: (address, callback) => callback(null, { status: 200 }),
     cached: Object.assign({}, opts.cached),
@@ -260,6 +260,16 @@ test('clock options save independently and reject invalid values', () => {
   store.setTimeFormat('invalid');
   store.setShowSeconds('true');
   assert.strictEqual(platform.saved.length, before + 2);
+});
+
+test('navigation sounds stay off by default and persist when enabled', () => {
+  const { platform, store, state } = setup({});
+  assert.strictEqual(state.settings.navigationSounds, false);
+  store.setNavigationSounds(true);
+  assert.strictEqual(state.settings.navigationSounds, true);
+  assert.strictEqual(platform.saved[platform.saved.length - 1].navigationSounds, true);
+  store.setNavigationSounds('true');
+  assert.strictEqual(state.settings.navigationSounds, true);
 });
 
 const FORECAST = {
