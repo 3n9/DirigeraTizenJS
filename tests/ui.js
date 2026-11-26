@@ -241,7 +241,8 @@ const saved = key => JSON.parse(window.localStorage.getItem(key) || 'null');
 async function run() {
   await settle();
   assert.strictEqual(document.body.className, 'theme-midnight style-classic');
-  assert(/SAMPLE DATA/.test(text('#mode')));
+  assert(/Sample data/.test(text('#mode')));
+  assert.strictEqual($('#page-heading'), null, 'tab pages are named by the menu, not a heading');
   assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
 
   assert(/\d{1,2}:\d\d/.test(text('.clock-time')), 'Home shows the clock');
@@ -399,7 +400,8 @@ async function run() {
   assert(/Right: log/.test(text('#hint')));
 
   await press(K.BACK);
-  assert.strictEqual(text('#page-heading h1'), 'DIRIGERA hub');
+  assert.strictEqual(text('.tab.selected'), 'Dirigera');
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.row-section')).map(node => node.textContent), ['Connect', 'Manage']);
 
   // Pairing in the preview completes on its own after the sample delays.
   assert.strictEqual(row('Complete pairing'), null);
@@ -408,7 +410,7 @@ async function run() {
   assert(/s left/.test(text('.row.busy .detail')), 'the pairing row shows the countdown');
   assert(/Press the action button/.test(text('#toast')));
   assert(row('Cancel pairing'));
-  assert.strictEqual(text('#mode'), 'SAMPLE DATA · BROWSER PREVIEW');
+  assert.strictEqual(text('#mode'), 'Sample data · browser preview');
   await settle(250);
   assert(/Sample pairing completed/.test(text('#toast')));
   assert.strictEqual(row('Cancel pairing'), null);

@@ -3,23 +3,36 @@ import * as Nav from '../nav.js';
 import { buildRows, settingsSection as sectionAt } from '../rows.js';
 import { buildTree } from '../tree.js';
 import Themes from '../themes.js';
+import ClockText from '../clock.js';
 import { useStore } from './useStore.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
 import { Home } from './Home.jsx';
 
+// Tab pages are named by the menu; only Diagnostics (opened from Dirigera) gets a heading.
 const HEADINGS = {
-    settings: ['Home settings', 'Preferences for the future home screen'],
-    dirigera: ['DIRIGERA hub', 'Connect, pair, and browse hub inventory'],
-    diagnostics: ['Diagnostics', 'Connectivity details and test results']
+    diagnostics: ['Diagnostics', 'Service details and test results · Back returns to Dirigera']
 };
 const FORGET_CONFIRM_MS = 5000;
 
+// The connection state as a chip in the top bar: text plus a coloured dot ('ok', 'busy', 'off').
 function modeText(platform, state) {
-    if (platform.preview) return 'SAMPLE DATA · BROWSER PREVIEW';
-    if (state.pairing.phase !== 'idle') return 'PAIRING';
-    return state.settings.token ? 'PAIRED' : 'NOT PAIRED';
+    if (platform.preview) return ['Sample data · browser preview', 'busy'];
+    if (state.pairing.phase !== 'idle') return ['Pairing', 'busy'];
+    if (state.settings.token && state.deviceSync.error) return ['Hub unavailable', 'off'];
+    return state.settings.token ? ['Hub connected', 'ok'] : ['Not paired', 'off'];
+}
+
+// A small clock in the top bar on pages other than Home.
+function TopClock({ settings }) {
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        const timer = setInterval(() => setNow(new Date()), 15000);
+        return () => clearInterval(timer);
+    }, []);
+    const clock = ClockText.display(now, settings.timeFormat, false);
+    return <div class="top-clock">{clock.time + (clock.period ? ' ' + clock.period : '')}</div>;
 }
 
 function hintText(view, hasTree, settingsSection) {
@@ -33,7 +46,7 @@ function hintText(view, hasTree, settingsSection) {
         : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
-        const details = view.page === 'diagnostics' ? 'Right: log' : view.page === 'settings'
+        const details = view.page === 'diagnostics' ? 'Right: log' : view.page === 'dirigera' ? 'Right: rooms and devices' : view.page === 'settings'
             ? settingsSection ? 'Right: options' : '' : 'Right: details';
         return 'Up/Down: move · CH▲/▼: page · OK: select' + (details ? ' · ' + details : '') +
             ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
@@ -183,17 +196,17 @@ export function App({ store, platform }) {
     }, []);
 
     const heading = HEADINGS[view.page];
+    const mode = modeText(platform, state);
     return [
         <header key="top" class="topbar">
             <div class="brand">DIRIGERA</div>
             <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={view.region === 'tabs'}
                 onSelect={index => setView(current => Nav.selectTab(current, index))} />
-            <div id="mode" class="mode">{modeText(platform, state)}</div>
+            {view.page !== 'home' ? <TopClock settings={settings} /> : null}
+            <div id="mode" class={'mode ' + mode[1]}><span class="dot" />{mode[0]}</div>
         </header>,
         <main key="main" id="main" aria-live="polite">
-            <div id="page-heading">
-                {heading ? [<h1 key="title">{heading[0]}</h1>, <p key="subtitle">{heading[1]}</p>] : null}
-            </div>
+            {heading ? <div id="page-heading"><h1>{heading[0]}</h1><p>{heading[1]}</p></div> : null}
             <div id="content">
                 {view.page === 'home' ? <Home state={state} tiles={rows} focusedIndex={view.region === 'content' ? rowIndex : -1}
                     weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}

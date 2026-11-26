@@ -147,12 +147,11 @@ function TreeNode({ node, focused, first, onClick }) {
         else if (element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
     }, [focused]);
     const marker = node.kind === 'group' ? (node.expanded ? '▾' : '▸') : '';
-    const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '') +
-        (node.selected ? ' selected' : '');
+    const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '') + (node.on ? ' on' : '');
     return (
-        <div ref={element} class={className} role={node.kind === 'group' || node.clockOption ? 'button' : null} onClick={onClick}>
+        <div ref={element} class={className} role={node.kind === 'group' ? 'button' : null} onClick={onClick}>
             <span class="tree-marker">{marker}</span>
-            {node.swatch ? <span class="theme-swatch" style={{ backgroundColor: node.swatch, borderColor: node.swatchAccent }} /> : null}
+            {node.icon ? <span class="tree-icon"><Icon name={node.icon} /></span> : null}
             <span class="tree-title">{node.title}</span>
             <span class="tree-detail">{node.detail}</span>
         </div>
@@ -172,20 +171,27 @@ function InventoryTree({ nodes, focusedIndex, onClickNode }) {
 
 function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
     const { settings, proposed, inventory } = state;
-    const connection = settings.token ? 'Paired' : settings.fingerprint ? 'Certificate trusted · pair next' : 'Not paired';
+    const connection = settings.token ? ['Paired', 'ok'] : settings.fingerprint ? ['Certificate trusted · pair next', 'busy'] : ['Not paired', 'off'];
+    const step = !settings.address ? 'Find the hub or enter its address.'
+        : !settings.fingerprint ? 'Check the hub, then trust its certificate.'
+            : !settings.token ? 'Start pairing, then press the action button on the hub.' : null;
     return (
         <>
-            <h2>Connection</h2>
-            <p class="status">{connection}</p>
-            {state.pairing.phase === 'waiting'
-                ? <p class="status">Press the action button on your DIRIGERA hub. Pairing completes automatically.</p> : null}
-            <p>Hub: {settings.address || 'Not selected'}</p>
-            <p class="fingerprint">SHA-256: {groupedFingerprint(settings.fingerprint)}</p>
-            {proposed ? <p class="fingerprint">Seen certificate: {groupedFingerprint(proposed.fingerprint)}</p> : null}
+            <div class="status-card">
+                <div class={'status-line ' + connection[1]}><span class="dot" />{connection[0]}</div>
+                {state.pairing.phase === 'waiting'
+                    ? <p class="status">Press the action button on your DIRIGERA hub. Pairing completes automatically.</p> : null}
+                {step && state.pairing.phase === 'idle' ? <p class="next-step">Next: {step}</p> : null}
+                <dl class="facts">
+                    <dt>Hub</dt><dd>{settings.address || 'Not selected'}</dd>
+                    <dt>Certificate</dt><dd>{settings.fingerprint ? 'Pinned' : 'Not trusted'}</dd>
+                </dl>
+                {settings.fingerprint ? <p class="fingerprint">SHA-256 {groupedFingerprint(settings.fingerprint)}</p> : null}
+                {proposed ? <p class="fingerprint">Seen certificate: {groupedFingerprint(proposed.fingerprint)}</p> : null}
+            </div>
             {inventory ? [
-                <h2 key="heading">Inventory</h2>,
-                <p key="counts">{inventory.rooms.length} rooms · {inventory.devices.length} devices · {inventory.scenes.length} scenes</p>,
-                <p key="hint" class="muted">Right: browse · OK: open or close a room</p>,
+                <h2 key="heading">Rooms and devices<span class="section-detail">
+                    {inventory.rooms.length} rooms · {inventory.devices.length} devices · {inventory.scenes.length} scenes</span></h2>,
                 <InventoryTree key="tree" nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
             ] : null}
         </>

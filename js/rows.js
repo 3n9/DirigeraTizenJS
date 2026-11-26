@@ -38,12 +38,13 @@ function dirigeraRows(state, view, now) {
     if (pairing === 'waiting') {
         rows.push({ key: 'pairCancel', id: 'pairCancel', title: 'Cancel pairing', detail: 'Stop waiting for the hub button' });
     }
-    rows.push({ key: 'inventory', id: 'inventory', title: 'Refresh rooms, devices and scenes',
-        detail: settings.token ? 'Read from the hub · listed in the panel (Right)' : 'Pair first', disabled: !settings.token || !state.credentialReady });
+    rows.forEach(row => { row.section = 'Connect'; });
+    rows.push({ key: 'inventory', id: 'inventory', section: 'Manage', title: 'Refresh rooms, devices and scenes',
+        detail: settings.token ? 'Read from the hub · browse them on the right' : 'Pair first', disabled: !settings.token || !state.credentialReady });
     rows.push(
-        { key: 'forget', id: 'forget', title: now < view.forgetArmedUntil ? 'Press OK again to forget pairing' : 'Forget pairing',
+        { key: 'forget', id: 'forget', section: 'Manage', title: now < view.forgetArmedUntil ? 'Press OK again to forget pairing' : 'Forget pairing',
             detail: 'Clears the certificate and token', disabled: !settings.fingerprint && !settings.token },
-        { key: 'diagnostics', id: 'diagnostics', title: 'Diagnostics', detail: 'Service information and test log' });
+        { key: 'diagnostics', id: 'diagnostics', section: 'Manage', title: 'Diagnostics', detail: 'Service information and test log', opens: true });
     return rows;
 }
 

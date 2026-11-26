@@ -2,7 +2,7 @@
    flattened to the nodes currently visible. `expanded` maps group ids to true. Pure. */
 'use strict';
 
-const { deviceDetail } = require('./tiles.js');
+const { deviceDetail, deviceIcon } = require('./tiles.js');
 
 const NO_ROOM = 'no-room';
 const SCENES = 'scenes';
@@ -19,8 +19,9 @@ function groupDetail(devices) {
 function deviceNode(device, groupId) {
     const state = deviceDetail(device);
     return {
-        key: 'device-' + device.id, kind: 'item', groupId, depth: 1, title: device.name,
-        detail: [device.type, state].filter(Boolean).join(' · '), dim: !device.reachable
+        key: 'device-' + device.id, kind: 'item', groupId, depth: 1, title: device.name, icon: deviceIcon(device.type),
+        detail: [device.type, state].filter(Boolean).join(' · '), dim: !device.reachable,
+        on: device.reachable && device.isOn === true
     };
 }
 
@@ -34,14 +35,14 @@ function groups(inventory) {
         group.devices.push(device);
     });
     const list = rooms.concat(noRoom.devices.length ? [noRoom] : []).map(group => ({
-        id: group.id, title: group.name, detail: groupDetail(group.devices),
+        id: group.id, title: group.name, detail: groupDetail(group.devices), icon: group.id === NO_ROOM ? 'device' : 'room',
         children: group.devices.slice().sort(byName).map(device => deviceNode(device, group.id))
     }));
     if (inventory.scenes.length) {
         list.push({
-            id: SCENES, title: 'Scenes', detail: inventory.scenes.length + (inventory.scenes.length === 1 ? ' scene' : ' scenes'),
+            id: SCENES, title: 'Scenes', icon: 'scene', detail: inventory.scenes.length + (inventory.scenes.length === 1 ? ' scene' : ' scenes'),
             children: inventory.scenes.slice().sort(byName).map(scene => ({
-                key: 'scene-' + scene.id, kind: 'item', groupId: SCENES, depth: 1, title: scene.name, detail: 'Scene', dim: false
+                key: 'scene-' + scene.id, kind: 'item', groupId: SCENES, depth: 1, title: scene.name, detail: 'Scene', dim: false, icon: 'scene'
             }))
         });
     }
@@ -54,7 +55,7 @@ function buildTree(inventory, expanded) {
     const nodes = [];
     groups(inventory).forEach(group => {
         const isOpen = open[group.id] === true;
-        nodes.push({ key: 'group-' + group.id, kind: 'group', groupId: group.id, depth: 0, title: group.title,
+        nodes.push({ key: 'group-' + group.id, kind: 'group', groupId: group.id, depth: 0, title: group.title, icon: group.icon,
             detail: group.detail, expanded: isOpen, childCount: group.children.length });
         if (isOpen) nodes.push(...group.children);
     });
