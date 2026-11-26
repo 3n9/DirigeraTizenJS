@@ -55,7 +55,8 @@ function hintText(view, hasTree, settingsSection) {
     if (view.page === 'home' && view.region === 'light') return 'Up/Down: choose · Left/Right: adjust · OK: on/off · Back: close';
     if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · hold OK or ▶❚❚: light settings · CH▲/▼: brightness · Back: menu';
     if (view.region === 'panel' && hasTree) return view.page === 'settings'
-        ? settingsSection === 'clock' || settingsSection === 'accessibility' ? 'Up/Down: move · OK: change · Left/Back: choices'
+        ? settingsSection === 'clock'
+            ? 'Up/Down: move · OK: change · Left/Back: choices'
             : 'Arrows: move · OK: use this theme · CH▲/▼: jump · Left/Back: choices'
         : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
@@ -96,10 +97,6 @@ export function App({ store, platform }) {
         const shown = current.region === 'panel' ? settingsSection(current) : null;
         if (!shown) return [];
         if (shown === 'theme') return Themes.buildCards(settings.theme);
-        if (shown === 'accessibility') return [
-            { key: 'navigation-sounds', kind: 'option', soundOption: true,
-                title: 'Play a tick when focus moves', toggle: settings.navigationSounds }
-        ];
         return [
             { key: 'clock-timeFormat', kind: 'option', clockOption: 'timeFormat', title: 'Time format',
                 choices: [{ label: '12-hour', active: settings.timeFormat !== '24' }, { label: '24-hour', active: settings.timeFormat === '24' }] },
@@ -151,7 +148,8 @@ export function App({ store, platform }) {
         address: () => startEdit('address'),
         theme: () => setView(openSection),
         clock: () => setView(openSection),
-        accessibility: () => setView(openSection),
+        movement: () => store.setScreenMovement(!settings.screenMovement),
+        accessibility: () => store.setNavigationSounds(!settings.navigationSounds),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),
         status: store.checkStatus,
@@ -246,7 +244,6 @@ export function App({ store, platform }) {
             if (node && node.themeId) store.setTheme(node.themeId);
             if (node && node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
             if (node && node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
-            if (node && node.soundOption) store.setNavigationSounds(!settings.navigationSounds);
         }
         else if (result.effect === 'quit') store.quit();
         else if (result.effect === 'settings') {
@@ -331,7 +328,6 @@ export function App({ store, platform }) {
                                 if (node.themeId) store.setTheme(node.themeId);
                                 if (node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
                                 if (node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
-                                if (node.soundOption) store.setNavigationSounds(!settings.navigationSounds);
                             }} /> : null}
                     </div>
                 )}

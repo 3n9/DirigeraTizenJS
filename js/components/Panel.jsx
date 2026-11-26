@@ -129,10 +129,10 @@ function OptionRow({ node, focused, onClick }) {
 }
 
 function SettingsPanel({ state, section, tree, focusedNode, onClickNode }) {
-    if (section === 'clock' || section === 'accessibility') {
+    if (section === 'clock') {
         return (
             <>
-                <h2>{section === 'clock' ? 'Clock' : 'Navigation sounds'}</h2>
+                <h2>Clock</h2>
                 <p class="muted">OK changes the focused option.</p>
                 <div class="options">
                     {tree.map((node, index) => (

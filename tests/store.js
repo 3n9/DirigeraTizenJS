@@ -36,7 +36,7 @@ function fakePlatform(options) {
       }
     },
     loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, title: 'DIRIGERA', location: '', theme: 'midnight',
-      timeFormat: '12', showSeconds: false, navigationSounds: false }, opts.settings),
+      timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true }, opts.settings),
     saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
     directHttpsTest: (address, callback) => callback(null, { status: 200 }),
     cached: Object.assign({}, opts.cached),
@@ -270,6 +270,17 @@ test('navigation sounds stay off by default and persist when enabled', () => {
   assert.strictEqual(platform.saved[platform.saved.length - 1].navigationSounds, true);
   store.setNavigationSounds('true');
   assert.strictEqual(state.settings.navigationSounds, true);
+});
+
+test('screen movement preference persists and rejects non-booleans', () => {
+  const { platform, store, state } = setup({});
+  assert.strictEqual(state.settings.screenMovement, true);
+  store.setScreenMovement(false);
+  assert.strictEqual(state.settings.screenMovement, false);
+  assert.strictEqual(platform.saved[platform.saved.length - 1].screenMovement, false);
+  const count = platform.saved.length;
+  store.setScreenMovement('false');
+  assert.strictEqual(platform.saved.length, count);
 });
 
 test('app title is bounded and an empty title restores the default', () => {

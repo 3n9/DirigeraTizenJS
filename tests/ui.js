@@ -19,7 +19,9 @@ const K = Nav.KEY;
 
 // ---------- model ----------
 assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, title: 'DIRIGERA', location: '', theme: 'midnight',
-  timeFormat: '12', showSeconds: false, navigationSounds: false });
+  timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true });
+assert.strictEqual(Model.normalize({ screenMovement: false }).screenMovement, false);
+assert.strictEqual(Model.normalize({ screenMovement: 'false' }).screenMovement, true);
 assert.strictEqual(Model.normalize({ title: '  My   home  ' }).title, 'My home');
 assert.strictEqual(Model.normalize({ title: '' }).title, 'DIRIGERA');
 assert.strictEqual(Model.normalize({ title: '12345678901234567890' }).title, '1234567890123456');
@@ -117,11 +119,11 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'accessibility', 'placeholder', 'placeholder']);
-assert.deepStrictEqual([0, 1, 2, 3, 4, 9].map(index => settingsSection(baseState, index)), [null, 'theme', 'clock', null, 'accessibility', null]);
-assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[4].detail, 'Off · silent navigation');
-assert.strictEqual(Nav.handleKey({ ...Nav.initialView(), page: 'settings', region: 'panel' }, K.ENTER, 6, null,
-  [{ kind: 'option', soundOption: true }]).effect, 'activateNode');
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'movement', 'accessibility', 'placeholder', 'placeholder']);
+assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 9].map(index => settingsSection(baseState, index)),
+  [null, 'theme', 'clock', null, null, null, null]);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[5].toggle, false);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[4].toggle, true);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
@@ -480,7 +482,7 @@ async function run() {
   await press(K.ENTER); // 24-hour
   assert.strictEqual(saved('dirigerajs.preview.settings').timeFormat, '24');
   assert.strictEqual(text('.option-row.focused .segmented .active'), '24-hour', 'the choice is drawn as a two-way control');
-  assert.strictEqual($('.switch.on'), null);
+  assert.strictEqual($('.option-row .switch.on'), null);
   await press(K.DOWN); await press(K.ENTER); // seconds on
   assert.strictEqual(saved('dirigerajs.preview.settings').showSeconds, true);
   assert($('.option-row.focused .switch.on'), 'the switch shows On');
@@ -504,13 +506,38 @@ async function run() {
   await settle();
   row('Navigation sounds').click();
   await settle();
-  assert.strictEqual(text('.panel h2'), 'Navigation sounds');
-  assert.strictEqual(text('.option-row .switch-label'), 'Off');
-  await press(K.ENTER);
+  assert.strictEqual($('.panel'), null, 'Navigation sounds does not open a pane');
+  assert(/quiet tick/.test(row('Navigation sounds').textContent));
+  assert.strictEqual(row('Navigation sounds').querySelector('.switch-label').textContent, 'On');
+  assert.strictEqual(row('Navigation sounds').getAttribute('aria-pressed'), 'true');
   assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, true);
-  assert.strictEqual(text('.option-row .switch-label'), 'On');
   await press(K.ENTER);
+  assert.strictEqual(row('Navigation sounds').querySelector('.switch-label').textContent, 'Off');
   assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, false);
+
+  row('Screen movement').click();
+  await settle();
+  assert.strictEqual($('.panel'), null, 'the switch does not open a pane');
+  assert(/burn-in/.test(row('Screen movement').textContent), 'the row explains why movement is enabled');
+  assert.strictEqual(row('Screen movement').querySelector('.switch-label').textContent, 'Off');
+  assert.strictEqual(row('Screen movement').getAttribute('aria-pressed'), 'false');
+  assert.strictEqual(saved('dirigerajs.preview.settings').screenMovement, false, 'click toggles in place');
+  await press(K.ENTER);
+  assert.strictEqual(saved('dirigerajs.preview.settings').screenMovement, true, 'OK toggles in place');
+  assert.strictEqual(row('Screen movement').querySelector('.switch-label').textContent, 'On');
+  await press(K.ENTER);
+  assert.strictEqual(saved('dirigerajs.preview.settings').screenMovement, false);
+  document.querySelectorAll('.tab')[0].click();
+  await settle();
+  assert.strictEqual($('.home').style.transform, '', 'Home stops shifting when movement is off');
+  await press(K.DOWN); await press(K.ENTER);
+  assert.strictEqual($('.forecast-expanded').style.transform, '', 'the expanded forecast also stops shifting');
+  await press(K.BACK);
+  document.querySelectorAll('.tab')[1].click();
+  await settle();
+  row('Screen movement').click();
+  await settle();
+  assert.strictEqual(saved('dirigerajs.preview.settings').screenMovement, true);
 
   row('App title').click();
   await settle();

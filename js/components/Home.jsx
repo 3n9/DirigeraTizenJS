@@ -285,7 +285,8 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
 export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, onClickWeather, onClickTile }) {
     const shiftTime = useNow(SHIFT_EVERY_MS);
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
-    const style = { transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' };
+    const style = state.settings.screenMovement === false ? {} :
+        { transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' };
     // The expanded forecast can stay open for hours too, so it shifts the same way.
     const sensors = state.settings.token ? Climate.sensorsOf(state.inventory) : [];
     if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}

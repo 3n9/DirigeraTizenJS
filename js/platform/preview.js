@@ -126,7 +126,7 @@ function create(env) {
         saveSettings(settings) {
             storage.setItem(PREVIEW_KEY, JSON.stringify({ title: settings.title, location: settings.location, theme: settings.theme,
                 timeFormat: settings.timeFormat, showSeconds: settings.showSeconds,
-                navigationSounds: settings.navigationSounds }));
+                navigationSounds: settings.navigationSounds, screenMovement: settings.screenMovement }));
         },
         cache: {
             load(name) {

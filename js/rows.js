@@ -16,8 +16,10 @@ function settingsRows(state) {
         { key: 'clock', id: 'clock', section: 'Home screen', title: 'Clock', opens: true,
             detail: (settings.timeFormat === '24' ? '24-hour' : '12-hour') + ' · seconds ' + (settings.showSeconds ? 'shown' : 'hidden') },
         { key: 'title', id: 'title', section: 'App', title: 'App title', detail: settings.title || 'DIRIGERA' },
-        { key: 'accessibility', id: 'accessibility', section: 'Accessibility', title: 'Navigation sounds', opens: true,
-            detail: settings.navigationSounds ? 'On · a quiet tick when focus moves' : 'Off · silent navigation' },
+        { key: 'movement', id: 'movement', section: 'App', title: 'Screen movement', toggle: settings.screenMovement,
+            detail: 'Shifts the screen slightly to help reduce burn-in from static content' },
+        { key: 'accessibility', id: 'accessibility', section: 'Accessibility', title: 'Navigation sounds',
+            toggle: settings.navigationSounds, detail: 'Plays a quiet tick when remote focus moves' },
         { key: 'rooms', id: 'placeholder', section: 'Coming later', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
         { key: 'accessories', id: 'placeholder', section: 'Coming later', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true }
     ];
@@ -83,7 +85,7 @@ function pageRows(page, state, view, now) {
 // The Settings section opened by the row at `index`, if any.
 function settingsSection(state, index) {
     const row = settingsRows(state)[index];
-    return row && (row.id === 'theme' || row.id === 'clock' || row.id === 'accessibility') ? row.id : null;
+    return row && (row.id === 'theme' || row.id === 'clock') ? row.id : null;
 }
 
 function buildRows(page, state, view, now) {

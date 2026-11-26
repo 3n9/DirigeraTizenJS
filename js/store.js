@@ -293,6 +293,13 @@ function create(platform, options) {
         notice(enabled ? 'Navigation sounds on.' : 'Navigation sounds off.');
     }
 
+    function setScreenMovement(enabled) {
+        if (typeof enabled !== 'boolean') return;
+        state.settings.screenMovement = enabled;
+        persist();
+        notice(enabled ? 'Screen movement on.' : 'Screen movement off.');
+    }
+
     // ---------- hub ----------
 
     function setAddress(address) {
@@ -585,6 +592,7 @@ function create(platform, options) {
         setTimeFormat,
         setShowSeconds,
         setNavigationSounds,
+        setScreenMovement,
         refreshWeather,
         setAddress,
         pickHub,

@@ -21,7 +21,8 @@ function normalize(saved) {
         theme: Themes.migrate(saved.theme) || Themes.migrate(saved.wallpaper) || 'midnight',
         timeFormat: saved.timeFormat === '24' ? '24' : '12',
         showSeconds: saved.showSeconds === true,
-        navigationSounds: saved.navigationSounds === true
+        navigationSounds: saved.navigationSounds === true,
+        screenMovement: saved.screenMovement !== false
     };
 }
 
@@ -29,7 +30,8 @@ function normalize(saved) {
 function publicState(settings) {
     return { address: settings.address, fingerprint: settings.fingerprint, title: normalizeTitle(settings.title),
         location: settings.location, theme: settings.theme,
-        timeFormat: settings.timeFormat, showSeconds: settings.showSeconds, navigationSounds: settings.navigationSounds };
+        timeFormat: settings.timeFormat, showSeconds: settings.showSeconds, navigationSounds: settings.navigationSounds,
+        screenMovement: settings.screenMovement };
 }
 
 module.exports = { validAddress: Validate.validAddress, normalize, normalizeTitle, TITLE_MAX_LENGTH, publicState };

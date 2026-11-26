@@ -53,6 +53,8 @@ assert.strictEqual(text(sensorsOnly, '.devices-empty'), 'No lights, outlets or s
 assert.strictEqual(text(sensorsOnly, '.climate-warnings li'), 'Office CO₂ 1500 ppm · open a window now', 'warnings show without tiles');
 assert.strictEqual(text(sensorsOnly, '.weather__inside .weather__stats'), 'Temperature21.0°Humidity45%AirPoor',
     'Inside uses three sensor stat boxes');
+assert.strictEqual(show({ settings: { token: 'token', location: '', timeFormat: '24', showSeconds: false,
+    screenMovement: false } }).querySelector('.home').style.transform, '', 'screen movement can be disabled');
 
 // Not paired: nothing from the hub.
 assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, location: '', timeFormat: '24', showSeconds: false } }), '.devices-empty')));
