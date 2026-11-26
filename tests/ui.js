@@ -130,28 +130,41 @@ const tileState = {
   ] }
 };
 const tiles = buildTiles(tileState);
-assert.deepStrictEqual(tiles.map(tile => tile.title), ['Plug', 'Lamp A', 'Lamp B', 'Evening'], 'by room, then name; sensors left out; scenes last');
-assert.deepStrictEqual(tiles.map(tile => tile.detail), ['On', 'Unreachable', 'On · 30%', 'OK to run']);
-assert.deepStrictEqual([tiles[1].disabled, tiles[2].level, tiles[0].level], [true, 30, null]);
+assert.deepStrictEqual(tiles.map(tile => tile.title), ['Evening', 'Plug', 'Lamp A', 'Lamp B'], 'scenes first, then rooms by name; sensors left out');
+assert.deepStrictEqual(tiles.map(tile => tile.detail), ['OK to run', 'On', 'Unreachable', 'On · 30%']);
+assert.deepStrictEqual([tiles[2].disabled, tiles[3].level, tiles[1].level], [true, 30, null]);
+assert.deepStrictEqual(tiles.map(tile => tile.section.title), ['Scenes', 'Bedroom', 'Kitchen', 'Kitchen']);
+assert.deepStrictEqual(tiles.map(tile => tile.section.detail), ['', '1 on', '1 on', '1 on']);
+assert.deepStrictEqual(tiles.map(tile => tile.icon), ['scene', 'outlet', 'light', 'light']);
+assert.deepStrictEqual(tiles.map(tile => tile.line), [0, 1, 2, 2], 'each room starts a new line');
+assert.strictEqual(TILE_COLUMNS, 3);
+const strayRooms = buildTiles({ settings: { token: 't' }, inventory: { rooms: [], scenes: [], devices: [
+  device('x', 'Lamp X', 'Hall', { roomId: 'unknown' }), device('y', 'Lamp Y', 'Hall') ] } });
+assert.deepStrictEqual(strayRooms.map(tile => tile.section.title), ['Hall', 'Hall'], 'one section per room name, with or without an id');
 assert.deepStrictEqual(buildTiles({ ...tileState, settings: { token: null } }), [], 'no tiles without pairing');
 
-// grid navigation (7 tiles in rows of 3)
-const grid = (index, code) => Nav.handleKey({ ...Nav.initialView(), region: 'content', rowIndex: index }, code, 7, TILE_COLUMNS);
-assert.strictEqual(grid(1, K.RIGHT).view.rowIndex, 2);
-assert.strictEqual(grid(2, K.RIGHT).view.rowIndex, 2, 'Right stops at the end of a row');
-assert.strictEqual(grid(3, K.LEFT).view.region, 'weather', 'Left from the first device column reaches weather');
-assert.strictEqual(grid(4, K.DOWN).view.rowIndex, 6, 'Down to a shorter last row goes to its last tile');
+// spatial navigation: two scene chips, a room with four devices (two lines), a room with one
+const at = (line, column) => ({ line, x: (column + 0.5) / 3 });
+const layout = [at(0, 0), at(0, 1), at(1, 0), at(1, 1), at(1, 2), at(2, 0), at(3, 0)];
+const grid = (index, code) => Nav.handleKey({ ...Nav.initialView(), region: 'content', rowIndex: index }, code, layout.length, layout);
+assert.strictEqual(grid(0, K.RIGHT).view.rowIndex, 1);
+assert.strictEqual(grid(1, K.RIGHT).view.rowIndex, 1, 'Right stops at the end of a line');
+assert.strictEqual(grid(3, K.LEFT).view.rowIndex, 2);
+assert.strictEqual(grid(2, K.LEFT).view.region, 'weather', 'Left from the start of a line reaches weather');
+assert.strictEqual(grid(4, K.DOWN).view.rowIndex, 5, 'Down to a shorter line goes to its nearest tile');
+assert.strictEqual(grid(5, K.DOWN).view.rowIndex, 6, 'Down crosses into the next room');
 assert.strictEqual(grid(6, K.DOWN).view.rowIndex, 6);
-assert.strictEqual(grid(5, K.UP).view.rowIndex, 2);
-assert.strictEqual(grid(1, K.UP).view.region, 'tabs');
-assert.strictEqual(grid(1, K.CHANNEL_UP).effect, 'adjustUp');
-assert.strictEqual(grid(1, K.ENTER).effect, 'activate');
-const weatherView = Nav.handleKey(Nav.initialView(), K.DOWN, 7, TILE_COLUMNS).view;
-assert.strictEqual(Nav.handleKey(weatherView, K.RIGHT, 7, TILE_COLUMNS).view.region, 'content');
-assert.strictEqual(Nav.handleKey(weatherView, K.ENTER, 7, TILE_COLUMNS).view.region, 'forecast');
+assert.strictEqual(grid(4, K.UP).view.rowIndex, 1, 'Up picks the scene chip closest in position');
+assert.strictEqual(grid(0, K.UP).view.region, 'tabs');
+assert.strictEqual(grid(3, K.CHANNEL_UP).effect, 'adjustUp');
+assert.strictEqual(grid(3, K.ENTER).effect, 'activate');
+assert.strictEqual(Nav.gridMove(layout, 0, K.LEFT), -1);
+const weatherView = Nav.handleKey(Nav.initialView(), K.DOWN, layout.length, layout).view;
+assert.strictEqual(Nav.handleKey(weatherView, K.RIGHT, layout.length, layout).view.region, 'content');
+assert.strictEqual(Nav.handleKey(weatherView, K.ENTER, layout.length, layout).view.region, 'forecast');
 const forecastView = { ...weatherView, region: 'forecast' };
-assert.strictEqual(Nav.handleKey(forecastView, K.DOWN, 7, TILE_COLUMNS).effect, 'scrollDown');
-assert.strictEqual(Nav.handleKey(forecastView, K.BACK, 7, TILE_COLUMNS).view.region, 'weather');
+assert.strictEqual(Nav.handleKey(forecastView, K.DOWN, layout.length, layout).effect, 'scrollDown');
+assert.strictEqual(Nav.handleKey(forecastView, K.BACK, layout.length, layout).view.region, 'weather');
 
 // ---------- inventory tree ----------
 const { buildTree } = require('../js/tree.js');
@@ -228,17 +241,23 @@ async function run() {
 
   // Device tiles (the preview starts paired with sample devices).
   const tileTitles = () => Array.from(document.querySelectorAll('.tile-title')).map(node => node.textContent);
-  assert.deepStrictEqual(tileTitles(), ['Coffee machine', 'Worktop light', 'Ceiling light', 'Floor lamp', 'Evening', 'Bright']);
+  assert.deepStrictEqual(tileTitles(), ['Bright', 'Evening', 'Coffee machine', 'Worktop light', 'Ceiling light', 'Floor lamp']);
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.section-title')).map(node => node.firstChild.textContent),
+    ['Scenes', 'Kitchen', 'Living room'], 'scenes, then a section per room');
+  assert(/1 on/.test(text('.device-section.room .section-detail')));
+  assert.strictEqual(document.querySelectorAll('.tile .icon').length, 6, 'every tile and chip has an icon');
   press(K.DOWN); // two keys before a redraw: the second must see the first's result
   await press(K.RIGHT);
   await press(K.LEFT);
   assert($('.weather.focused'), 'Left returns from the first tile to weather');
   await press(K.RIGHT);
-  assert.strictEqual(text('.tile.focused .tile-title'), 'Coffee machine');
+  assert.strictEqual(text('.tile.focused .tile-title'), 'Bright');
   await press(K.LEFT);
   assert($('.weather.focused'), 'Left from the device grid focuses the weather card');
   await press(K.RIGHT);
   assert(/brightness/.test(text('#hint')));
+  await press(K.DOWN);
+  assert.strictEqual(text('.tile.focused .tile-title'), 'Coffee machine', 'Down goes from the scenes into the first room');
   await press(K.RIGHT);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 40%');
   await press(K.CHANNEL_UP);
@@ -246,7 +265,7 @@ async function run() {
   await press(K.ENTER);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'Off', 'OK switches off at once');
   assert.strictEqual($('.tile.focused .tile-level'), null);
-  await press(K.DOWN); await press(K.RIGHT);
+  await press(K.UP); await press(K.LEFT);
   assert.strictEqual(text('.tile.focused .tile-title'), 'Bright');
   await press(K.ENTER);
   await settle(200);

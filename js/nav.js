@@ -87,26 +87,79 @@ function handleTreeKey(view, code, nodes, result) {
     return null;
 }
 
-// A grid of tiles (Home): arrows move in two directions, Channel Up/Down adjust the focused tile.
-function handleGridKey(view, code, count, columns, result) {
-    const index = view.rowIndex;
-    const move = to => result({ ...view, rowIndex: to });
-    if (code === KEY.UP) return index >= columns ? move(index - columns) : result({ ...view, region: 'tabs' });
-    if (code === KEY.DOWN) {
-        const lastRow = Math.floor((count - 1) / columns);
-        return Math.floor(index / columns) < lastRow ? move(Math.min(index + columns, count - 1)) : result();
+// Spatial movement through items laid out on lines (sections may have different widths).
+// layout: one { line, x } per item in reading order; x is the item's horizontal centre (0..1).
+// Left/Right move along the line; Up/Down go to the nearest line above/below and pick the item
+// closest in x. Returns the new index, or -1 at an edge.
+function gridMove(layout, index, code) {
+    const here = layout[index];
+    if (!here) return -1;
+    if (code === KEY.LEFT) return index > 0 && layout[index - 1].line === here.line ? index - 1 : -1;
+    if (code === KEY.RIGHT) return index + 1 < layout.length && layout[index + 1].line === here.line ? index + 1 : -1;
+    const step = code === KEY.UP ? -1 : 1;
+    let line = null;
+    layout.forEach(item => {
+        const distance = (item.line - here.line) * step;
+        if (distance > 0 && (line === null || distance < (line - here.line) * step)) line = item.line;
+    });
+    if (line === null) return -1;
+    let best = -1;
+    layout.forEach((item, i) => {
+        if (item.line === line && (best < 0 || Math.abs(item.x - here.x) < Math.abs(layout[best].x - here.x))) best = i;
+    });
+    return best;
+}
+
+// Moves up to `lines` lines at once (Channel Up/Down), stopping at the edge.
+function gridPage(layout, index, code, lines) {
+    let current = index;
+    for (let i = 0; i < lines; i++) {
+        const next = gridMove(layout, current, code);
+        if (next < 0) break;
+        current = next;
     }
-    if (code === KEY.LEFT) return index % columns > 0 ? move(index - 1) : result({ ...view, region: 'weather' });
-    if (code === KEY.RIGHT) return index % columns < columns - 1 && index + 1 < count ? move(index + 1) : result();
+    return current;
+}
+
+// Home tiles: arrows move spatially, Up from the top line reaches the menu, Left from the first
+// item of a line reaches the weather card, Channel Up/Down adjust the focused tile.
+function handleGridKey(view, code, layout, result) {
+    const index = view.rowIndex;
+    const arrow = code === KEY.UP || code === KEY.DOWN || code === KEY.LEFT || code === KEY.RIGHT;
+    if (arrow) {
+        const next = gridMove(layout, index, code);
+        if (next >= 0) return result({ ...view, rowIndex: next });
+        if (code === KEY.UP) return result({ ...view, region: 'tabs' });
+        if (code === KEY.LEFT) return result({ ...view, region: 'weather' });
+        return result();
+    }
     if (isPageUp(code)) return result(null, 'adjustUp');
     if (isPageDown(code)) return result(null, 'adjustDown');
     if (code === KEY.ENTER) return result(null, 'activate');
     return null;
 }
 
-// columns > 1 lays the content out as a grid (Home tiles); otherwise it is a vertical list.
-// panelNodes: tree nodes shown in the details panel (or none: the panel just scrolls).
-function handleKey(view, code, rowCount, columns, panelNodes) {
+// Cards in the details panel (the theme gallery): arrows move spatially, Channel Up/Down jump
+// three lines, OK applies, Left from the first card of a line returns to the choices.
+function handlePanelGridKey(view, code, nodes, result) {
+    const layout = nodes;
+    const index = Math.min(view.panelIndex, nodes.length - 1);
+    if (code === KEY.UP || code === KEY.DOWN || code === KEY.LEFT || code === KEY.RIGHT) {
+        const next = gridMove(layout, index, code);
+        if (next >= 0) return result({ ...view, panelIndex: next });
+        return code === KEY.LEFT ? result({ ...view, region: 'content' }) : result();
+    }
+    if (isPageUp(code)) return result({ ...view, panelIndex: gridPage(layout, index, KEY.UP, ROWS_PER_PAGE - 2) });
+    if (isPageDown(code)) return result({ ...view, panelIndex: gridPage(layout, index, KEY.DOWN, ROWS_PER_PAGE - 2) });
+    if (code === KEY.ENTER) return result({ ...view, panelIndex: index }, 'activateNode');
+    return null;
+}
+
+// layout: an array of { line, x } lays the content out spatially (Home tiles and scenes);
+// anything else means a vertical list.
+// panelNodes: nodes shown in the details panel: a tree, cards with { line, x }, or none (the
+// panel just scrolls).
+function handleKey(view, code, rowCount, layout, panelNodes) {
     if (view.editing) return null; // the text entry handles its own keys
     const result = (next, effect) => ({ view: next || view, effect: effect || null });
     const back = code === KEY.BACK || code === KEY.ESC;
@@ -129,6 +182,7 @@ function handleKey(view, code, rowCount, columns, panelNodes) {
 
     if (view.region === 'panel') {
         if (back) return result({ ...view, region: 'content' });
+        if (panelNodes && panelNodes.length && panelNodes[0].line !== undefined) return handlePanelGridKey(view, code, panelNodes, result);
         if (panelNodes && panelNodes.length) return handleTreeKey(view, code, panelNodes, result);
         if (code === KEY.LEFT) return result({ ...view, region: 'content' });
         if (code === KEY.UP) return result(null, 'scrollUp');
@@ -153,7 +207,7 @@ function handleKey(view, code, rowCount, columns, panelNodes) {
         if (code === KEY.DOWN || code === KEY.UP || code === KEY.ENTER) return result();
         return null;
     }
-    if (columns > 1) return handleGridKey(view, code, rowCount, columns, result);
+    if (Array.isArray(layout)) return handleGridKey(view, code, layout, result);
     if (code === KEY.UP) return result(view.rowIndex > 0 ? { ...view, rowIndex: view.rowIndex - 1 } : { ...view, region: 'tabs' });
     if (code === KEY.DOWN) return result({ ...view, rowIndex: Math.min(view.rowIndex + 1, Math.max(rowCount - 1, 0)) });
     if (isPageUp(code)) return result({ ...view, rowIndex: Math.max(view.rowIndex - ROWS_PER_PAGE, 0) });
@@ -164,4 +218,4 @@ function handleKey(view, code, rowCount, columns, panelNodes) {
     return null;
 }
 
-module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, toggleGroup, handleKey };
+module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, toggleGroup, gridMove, handleKey };

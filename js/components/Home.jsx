@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
+import { Icon } from './Icon.jsx';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
 // OLED panels or leave retention on LCDs.
@@ -103,15 +104,16 @@ function ForecastDetails({ weather, location, forecastRef, style }) {
             </div>
             {days.length ? (
                 <div class="forecast-expanded-grid" ref={forecastRef}>
-                    {days.map(day => {
+                    {days.map((day, index) => {
                         const condition = Weather.describe(day.code, true);
                         const amount = day.precipitation === null || day.precipitation === undefined
                             ? '–' : day.precipitation.toFixed(1) + ' mm';
                         const chance = day.precipitationProbability === null || day.precipitationProbability === undefined
                             ? '–' : Math.round(day.precipitationProbability) + '%';
                         return (
-                            <div class="forecast-expanded-day" key={day.date}>
-                                <div class="forecast-expanded-date">{format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+                            <div class={'forecast-expanded-day' + (index === 0 ? ' today' : '')} key={day.date}>
+                                <div class="forecast-expanded-date">{index === 0 ? 'Today'
+                                    : format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
                                 <div class={'forecast-expanded-symbol' + (condition.text.indexOf('Snow') === 0 ? ' snow' : '')}
                                     title={condition.text}>{condition.symbol}</div>
                                 <div class="forecast-expanded-condition">{condition.text}</div>
@@ -132,17 +134,39 @@ function ForecastDetails({ weather, location, forecastRef, style }) {
 function Tile({ tile, focused, onClick }) {
     const element = useRef(null);
     useEffect(() => {
-        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView(false);
+        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
     }, [focused]);
-    const className = 'tile tile-' + tile.id + (tile.on ? ' on' : '') + (tile.disabled ? ' disabled' : '') + (focused ? ' focused' : '');
+    const kind = tile.id === 'scene' ? ' chip' : '';
+    const className = 'tile tile-' + tile.id + kind + (tile.on ? ' on' : '') + (tile.disabled ? ' disabled' : '') + (focused ? ' focused' : '');
+    if (tile.id === 'scene') {
+        return (
+            <div ref={element} class={className} role="button" onClick={onClick}>
+                <Icon name="scene" className="chip-icon" />
+                <span class="tile-title">{tile.title}</span>
+            </div>
+        );
+    }
     return (
         <div ref={element} class={className} role="button" onClick={onClick}>
-            <div class="tile-room">{tile.room}</div>
-            <div class="tile-title">{tile.title}</div>
-            <div class="tile-detail">{tile.detail}</div>
+            <span class="tile-icon"><Icon name={tile.icon} /></span>
+            <div class="tile-text">
+                <div class="tile-title">{tile.title}</div>
+                <div class="tile-detail">{tile.detail}</div>
+            </div>
             {tile.level !== null ? <div class="tile-level"><div style={{ width: tile.level + '%' }} /></div> : null}
         </div>
     );
+}
+
+// Consecutive tiles of the same section, with the tile's index in the full list.
+function sectionsOf(tiles) {
+    const sections = [];
+    tiles.forEach((tile, index) => {
+        const last = sections[sections.length - 1];
+        if (last && last.info.key === tile.section.key) last.items.push({ tile, index });
+        else sections.push({ info: tile.section, items: [{ tile, index }] });
+    });
+    return sections;
 }
 
 function Devices({ state, tiles, focusedIndex, onClickTile }) {
@@ -156,9 +180,20 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
     return (
         <div class="devices">
             {state.deviceSync.error ? <div class="devices-warning">Hub unavailable · showing the last known state</div> : null}
-            <div class="tiles">
-                {tiles.map((tile, index) => (
-                    <Tile key={tile.key} tile={tile} focused={index === focusedIndex} onClick={() => onClickTile(tile, index)} />
+            <div class="device-sections">
+                {sectionsOf(tiles).map(section => (
+                    <section key={section.info.key} class={'device-section ' + section.info.kind}>
+                        <h2 class="section-title">
+                            {section.info.title}
+                            {section.info.detail ? <span class="section-detail">{section.info.detail}</span> : null}
+                        </h2>
+                        <div class={section.info.kind === 'scenes' ? 'chips' : 'tiles'}>
+                            {section.items.map(item => (
+                                <Tile key={item.tile.key} tile={item.tile} focused={item.index === focusedIndex}
+                                    onClick={() => onClickTile(item.tile, item.index)} />
+                            ))}
+                        </div>
+                    </section>
                 ))}
             </div>
         </div>

@@ -1,7 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import * as Nav from '../nav.js';
 import { buildRows, settingsSection as sectionAt } from '../rows.js';
-import { TILE_COLUMNS } from '../tiles.js';
 import { buildTree } from '../tree.js';
 import Themes from '../themes.js';
 import { useStore } from './useStore.js';
@@ -154,9 +153,9 @@ export function App({ store, platform }) {
             event.preventDefault();
             return;
         }
-        const columns = current.page === 'home' ? TILE_COLUMNS : 1;
+        const layout = current.page === 'home' ? rows : null; // tiles carry their { line, x }
         const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
-            event.keyCode, rows.length, columns, treeFor(current));
+            event.keyCode, rows.length, layout, treeFor(current));
         if (!result) return;
         event.preventDefault();
         if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
