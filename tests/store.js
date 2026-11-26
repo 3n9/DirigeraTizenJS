@@ -284,7 +284,11 @@ test('app title is bounded and an empty title restores the default', () => {
 });
 
 const FORECAST = {
-  current: { temperature_2m: 3.4, apparent_temperature: -0.6, weather_code: 3, is_day: 1, wind_speed_10m: 14 },
+  current: { time: '2026-11-26T07:15', temperature_2m: 3.4, apparent_temperature: -0.6,
+    relative_humidity_2m: 87, weather_code: 3, is_day: 1, wind_speed_10m: 4 },
+  hourly: { time: Array.from({ length: 8 }, (_, index) => '2026-11-26T' + String(index + 7).padStart(2, '0') + ':00'),
+    temperature_2m: [2, 3, 3, 4, 5, 5, 4, 3], weather_code: [3, 3, 3, 2, 2, 3, 61, 61],
+    is_day: Array(8).fill(1), precipitation_probability: [15, 20, 20, 10, 10, 15, 40, 50] },
   daily: {
     time: Array.from({ length: 14 }, (_, index) => new Date(Date.UTC(2026, 10, 26 + index)).toISOString().slice(0, 10)),
     weather_code: Array(14).fill(3),
@@ -314,10 +318,15 @@ test('location finds the place, loads the forecast and caches it', () => {
   platform.respond(null, PLACES);
   assert(/latitude=1&longitude=2/.test(platform.requests[0].url), 'the country after the comma picks the result');
   assert(/forecast_days=14/.test(platform.requests[0].url), 'the expanded forecast requests fourteen days');
+  assert(/hourly=temperature_2m,weather_code,is_day,precipitation_probability/.test(platform.requests[0].url));
+  assert(/wind_speed_unit=ms/.test(platform.requests[0].url));
   assert(/precipitation_sum,precipitation_probability_max/.test(platform.requests[0].url));
   platform.respond(null, FORECAST);
   assert.strictEqual(state.weather.loading, false);
   assert.strictEqual(state.weather.forecast.current.temperature, 3.4);
+  assert.strictEqual(state.weather.forecast.current.humidity, 87);
+  assert.deepStrictEqual(state.weather.forecast.hourly.map(hour => hour.time.slice(11, 16)),
+    ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00']);
   assert.deepStrictEqual([state.weather.forecast.daily[0].precipitation, state.weather.forecast.daily[0].precipitationProbability], [2.5, 70]);
   assert.strictEqual(platform.cached.weather.location, 'Vilnius, US');
   store.refreshWeather();

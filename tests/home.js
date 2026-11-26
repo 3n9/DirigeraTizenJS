@@ -51,7 +51,8 @@ const sensorsOnly = show({
 });
 assert.strictEqual(text(sensorsOnly, '.devices-empty'), 'No lights, outlets or scenes on the hub yet.');
 assert.strictEqual(text(sensorsOnly, '.climate-warnings li'), 'Office CO₂ 1500 ppm · open a window now', 'warnings show without tiles');
-assert.strictEqual(text(sensorsOnly, '.indoor-values'), '21.0° · 45%', 'the Inside line uses the sensors');
+assert.strictEqual(text(sensorsOnly, '.weather__inside .weather__stats'), 'Temperature21.0°Humidity45%AirPoor',
+    'Inside uses three sensor stat boxes');
 
 // Not paired: nothing from the hub.
 assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, location: '', timeFormat: '24', showSeconds: false } }), '.devices-empty')));

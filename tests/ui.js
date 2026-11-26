@@ -283,14 +283,14 @@ async function run() {
   // Device tiles (the preview starts paired with sample devices).
   const tileTitles = () => Array.from(document.querySelectorAll('.tile-title')).map(node => node.textContent);
   assert.deepStrictEqual(tileTitles(), ['Bright', 'Evening', 'Coffee machine', 'Worktop light', 'Ceiling light', 'Floor lamp']);
-  assert.deepStrictEqual(Array.from(document.querySelectorAll('.section-title')).map(node => node.firstChild.textContent),
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.device-section .section-title')).map(node => node.firstChild.textContent),
     ['Scenes', 'Kitchen', 'Living room'], 'scenes, then a section per room');
   assert(/1 on/.test(text('.device-section.room .section-detail')));
   assert.strictEqual(document.querySelectorAll('.tile .icon').length, 6, 'every tile and chip has an icon');
   // Indoor climate from the sample sensors: medians inside, the room's climate in its heading,
   // and warnings only for readings that need attention.
-  assert.strictEqual(text('.indoor-values'), '21.4° · 45%', 'Inside shows the median of all rooms');
-  assert.strictEqual(text('.indoor .air'), 'Air fair', 'the worst air rating (Kitchen CO₂)');
+  assert.strictEqual(text('.weather__inside .weather__stats'), 'Temperature21.4°Humidity45%AirFair',
+    'Inside shows median temperature, humidity and the worst air rating in three boxes');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.section-climate')).map(node => node.textContent), ['22.3° · 41%', '21.4° · 45%']);
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.climate-warnings li')).map(node => node.textContent),
     ['Kitchen CO₂ 1180 ppm · ventilate', 'TIMMERFLOTTE battery 12% · replace soon']);
@@ -631,11 +631,13 @@ async function run() {
   document.querySelectorAll('.tab')[0].click();
   await settle();
   assert(/Pair with your DIRIGERA hub/.test(text('.devices-empty')), 'no tiles after forgetting the pairing');
-  assert(/3°/.test(text('.weather-temp')), 'current temperature');
-  assert.strictEqual(document.querySelectorAll('.forecast-day').length, 6);
-  assert(/°\/.*°/.test(text('.forecast-temps')), 'day and night temperatures share a line');
-  assert(!/Today/.test(text('.forecast')), 'the six forecast days start tomorrow');
-  assert(/Sample city/.test(text('.weather')));
+  assert.strictEqual(text('.weather__temp'), '3°', 'current temperature');
+  assert.strictEqual(text('#weather-title'), 'Sample city');
+  assert.strictEqual(document.querySelectorAll('.weather > .weather__stats > div').length, 3);
+  assert.strictEqual(document.querySelectorAll('.hourly li').length, 6, 'six upcoming hours');
+  assert.strictEqual($('.weather__hourly').nextElementSibling.className, 'weather__inside',
+    'Inside follows the hourly forecast');
+  assert(/H 4° L -1°/.test(text('.weather__feels')));
   assert.strictEqual($('.weather-hint'), null, 'the weather card has no forecast hint');
   await press(K.DOWN);
   assert($('.weather.focused'), 'Down from Home menu focuses weather even without paired devices');

@@ -44,69 +44,70 @@ function Clock({ timeFormat, showSeconds }) {
     );
 }
 
-function dayName(date) {
-    return format(new Date(date + 'T12:00:00'), { weekday: 'short' });
-}
+const reading = (value, formatValue) => typeof value === 'number' ? formatValue(value) : '–';
+const percent = value => reading(value, number => Math.round(number) + '%');
+const hourLabel = time => time.slice(11, 16);
 
-// Inside the home, from the hub's climate sensors: median temperature and humidity of all rooms
-// and the worst air rating. Shown under the outdoor weather so the two can be compared.
+// The hub may be unpaired or have no climate sensors; keep the Inside section in the same place.
 function Indoor({ indoor }) {
-    if (!indoor || !indoor.count) return null;
-    const values = Climate.climateText(indoor);
     return (
-        <div class="indoor">
-            <span class="indoor-label">Inside</span>
-            {values ? <span class="indoor-values">{values}</span> : null}
-            {indoor.air ? <span class={'air air-' + indoor.air.toLowerCase()}><span class="dot" />Air {indoor.air.toLowerCase()}</span> : null}
-        </div>
+        <section class="weather__inside" aria-labelledby="inside-title">
+            <h3 class="weather__eyebrow" id="inside-title">Inside</h3>
+            {indoor && indoor.count ? (
+                <dl class="weather__stats">
+                    <div><dt>Temperature</dt><dd>{reading(indoor.temperature, value => value.toFixed(1) + '°')}</dd></div>
+                    <div><dt>Humidity</dt><dd>{percent(indoor.humidity)}</dd></div>
+                    <div><dt>Air</dt><dd class={indoor.air ? 'air-' + indoor.air.toLowerCase() : ''}>{indoor.air || '–'}</dd></div>
+                </dl>
+            ) : <p class="weather__unavailable">Pair a hub with indoor sensors to see readings.</p>}
+        </section>
     );
 }
 
 function WeatherCard({ weather, location, indoor, focused, onClick }) {
     const className = 'weather' + (focused ? ' focused' : '');
-    if (!location) {
-        return <div class={className} role="button" onClick={onClick}>
-            <p class="muted weather-message">Set a location in Settings to show the weather.</p>
-            <Indoor indoor={indoor} />
-        </div>;
-    }
     const forecast = weather && weather.forecast;
-    if (!forecast) {
-        const text = weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading weather for ' + location + '…';
-        return <div class={className} role="button" onClick={onClick}><p class="muted weather-message">{text}</p><Indoor indoor={indoor} /></div>;
-    }
-    const current = forecast.current;
-    const now = Weather.describe(current.code, current.isDay);
-    const place = weather.place && weather.place.name ? weather.place.name : location;
+    const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
+    const current = forecast && forecast.current;
+    const now = current && Weather.describe(current.code, current.isDay);
+    const hours = forecast && forecast.hourly || [];
+    const today = forecast && forecast.daily[0];
+    const updated = current && current.time ? hourLabel(current.time)
+        : weather && weather.fetchedAt ? format(new Date(weather.fetchedAt), { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     return (
-        <div class={className} role="button" onClick={onClick}>
-            <div class="weather-now">
-                <span class="weather-symbol">{now.symbol}</span>
-                <span class="weather-temp">{Weather.degrees(current.temperature)}</span>
-                <div class="weather-text">
-                    <div>{now.text}</div>
-                    <div class="muted">
-                        {'Feels like ' + Weather.degrees(current.apparent) + (current.wind === null ? '' : ' · wind ' + Math.round(current.wind) + ' km/h')}
+        <section class={className} role="button" aria-labelledby="weather-title" onClick={onClick}>
+            <div class="weather__head">
+                <h2 class="section-title" id="weather-title">{place || 'Weather'}</h2>
+                {updated ? <p class="weather__updated">Updated <time dateTime={current && current.time || undefined}>{updated}</time></p> : null}
+            </div>
+            {current ? <>
+                <div class="weather__now">
+                    <Icon name={Weather.iconName(current.code, current.isDay)} className="weather__icon" />
+                    <div class="weather__summary">
+                        <p class="weather__temp">{Weather.degrees(current.temperature)}</p>
+                        <p class="weather__cond">{now.text}</p>
+                        <p class="weather__feels">Feels like {Weather.degrees(current.apparent)} · H {Weather.degrees(today && today.max)} L {Weather.degrees(today && today.min)}</p>
                     </div>
-                    <div class="muted">{place + (weather.error ? ' · update failed, showing last forecast' : '')}</div>
                 </div>
-            </div>
-            <div class="forecast">
-                {forecast.daily.slice(1, Weather.COMPACT_DAYS).map(day => {
-                    const look = Weather.describe(day.code, true);
-                    return (
-                        <div key={day.date} class="forecast-day">
-                            <div class="muted">{dayName(day.date)}</div>
-                            <div class="forecast-symbol" title={look.text}>{look.symbol}</div>
-                            <div class="forecast-temps" title="Day / night">
-                                {Weather.degrees(day.max) + '/' + Weather.degrees(day.min)}
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+                <dl class="weather__stats">
+                    <div><dt>Wind</dt><dd>{reading(current.wind, value => Math.round(value) + ' m/s')}</dd></div>
+                    <div><dt>Humidity</dt><dd>{percent(current.humidity)}</dd></div>
+                    <div><dt>Rain chance</dt><dd>{percent(hours[0] && hours[0].precipitationProbability)}</dd></div>
+                </dl>
+                <section class="weather__hourly" aria-labelledby="hourly-title">
+                    <h3 class="weather__eyebrow" id="hourly-title">Next hours</h3>
+                    {hours.length ? <ol class="hourly">
+                        {hours.map(hour => <li key={hour.time}>
+                            <time dateTime={hour.time}>{hourLabel(hour.time)}</time>
+                            <Icon name={Weather.iconName(hour.code, hour.isDay)} />
+                            <span class="hourly__temp">{Weather.degrees(hour.temperature)}</span>
+                        </li>)}
+                    </ol> : <p class="weather__unavailable">Hourly forecast unavailable.</p>}
+                </section>
+            </> : <p class="weather-message">{!location ? 'Set a location in Settings to show the weather.'
+                : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading weather for ' + location + '…'}</p>}
             <Indoor indoor={indoor} />
-        </div>
+        </section>
     );
 }
 

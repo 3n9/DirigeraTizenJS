@@ -5,9 +5,9 @@
 const REFRESH_MS = 20 * 60 * 1000;   // how often the forecast is renewed
 // Stored with cached forecasts; bump it whenever parseForecast's output changes, so older
 // caches are fetched again once instead of being shown with missing fields.
-const FORMAT = 2;
+const FORMAT = 3;
 const FORECAST_DAYS = 14;            // expanded view: today plus thirteen days
-const COMPACT_DAYS = 7;              // Home card: today plus the next six days
+const COMPACT_HOURS = 6;
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 
@@ -37,6 +37,15 @@ function describe(code, isDay) {
     return { text: 'Unknown', symbol: '?' };
 }
 
+function iconName(code, isDay) {
+    if (code === 0 || code === 1) return isDay === false ? 'weatherMoon' : 'weatherSun';
+    if (code === 2) return 'weatherPartly';
+    if (code === 3 || code === 45 || code === 48) return 'weatherCloud';
+    if (code >= 71 && code <= 77 || code === 85 || code === 86) return 'weatherSnow';
+    if (code >= 95) return 'weatherStorm';
+    return 'weatherRain';
+}
+
 // "Vilnius, Lithuania" -> { name: 'Vilnius', hint: 'lithuania' }
 function splitLocation(location) {
     const parts = String(location || '').split(',');
@@ -61,27 +70,41 @@ function pickPlace(location, response) {
 
 function forecastUrl(place) {
     return FORECAST_URL + '?latitude=' + place.latitude + '&longitude=' + place.longitude +
-        '&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m' +
+        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m' +
+        '&hourly=temperature_2m,weather_code,is_day,precipitation_probability' +
         '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max' +
-        '&timezone=auto&forecast_days=' + FORECAST_DAYS;
+        '&wind_speed_unit=ms&timezone=auto&forecast_days=' + FORECAST_DAYS;
 }
 
 const number = value => (typeof value === 'number' && isFinite(value) ? value : null);
 
-// Returns { current, daily } or throws when the response lacks the current conditions.
+// Returns { current, hourly, daily } or throws when the response lacks the current conditions.
 function parseForecast(response) {
     const current = response && response.current;
     if (!current || number(current.temperature_2m) === null) throw new Error('Weather response has no current conditions.');
     const daily = response.daily || {};
     const days = Array.isArray(daily.time) ? daily.time : [];
+    const hourly = response.hourly || {};
+    const hours = Array.isArray(hourly.time) ? hourly.time : [];
+    const currentTime = typeof current.time === 'string' ? current.time : '';
     return {
         current: {
+            time: currentTime,
             temperature: current.temperature_2m,
             apparent: number(current.apparent_temperature),
             code: number(current.weather_code),
             isDay: current.is_day !== 0,
-            wind: number(current.wind_speed_10m)
+            wind: number(current.wind_speed_10m),
+            humidity: number(current.relative_humidity_2m)
         },
+        hourly: hours.filter(time => typeof time === 'string' && (!currentTime || time > currentTime))
+            .slice(0, COMPACT_HOURS).map(time => {
+                const index = hours.indexOf(time);
+                return { time, temperature: number((hourly.temperature_2m || [])[index]),
+                    code: number((hourly.weather_code || [])[index]),
+                    isDay: (hourly.is_day || [])[index] !== 0,
+                    precipitationProbability: number((hourly.precipitation_probability || [])[index]) };
+            }),
         daily: days.map((date, index) => ({
             date,
             code: number((daily.weather_code || [])[index]),
@@ -95,5 +118,5 @@ function parseForecast(response) {
 
 const degrees = value => (value === null || value === undefined ? '–' : Math.round(value) + '°');
 
-module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_DAYS, describe, splitLocation, geocodeUrl, pickPlace,
+module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_HOURS, describe, iconName, splitLocation, geocodeUrl, pickPlace,
     forecastUrl, parseForecast, degrees };
