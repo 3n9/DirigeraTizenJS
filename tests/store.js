@@ -1,6 +1,7 @@
 'use strict';
 // Store tests against a scripted fake platform: no DOM, no timers, no network.
 const assert = require('assert');
+const Weather = require('../js/weather.js');
 const Protocol = require('../shared/protocol.js');
 const Store = require('../js/store.js');
 
@@ -308,10 +309,21 @@ test('cached forecast shows immediately for the same location only', () => {
   const cached = { weather: { location: 'Vilnius', place: { latitude: 1, longitude: 2 }, forecast: { current: {}, daily: [] }, fetchedAt: Date.now() } };
   const same = setup({ settings: { location: 'Vilnius' }, cached });
   assert.strictEqual(same.state.weather.location, 'Vilnius');
-  assert(/forecast_days=14/.test(same.platform.requests[0].url), 'short cached forecasts are upgraded promptly');
+  assert(/forecast_days=14/.test(same.platform.requests[0].url), 'forecasts cached in an older format are fetched again');
   const other = setup({ settings: { location: 'Kaunas' }, cached });
   assert.strictEqual(other.state.weather.forecast, null, 'a forecast for another location is not shown');
   assert(/name=Kaunas/.test(other.platform.requests[0].url), 'init loads the forecast for the saved location');
+});
+
+test('a forecast with fewer days than requested still counts as fresh', () => {
+  const short = JSON.parse(JSON.stringify(FORECAST));
+  Object.keys(short.daily).forEach(name => { short.daily[name] = short.daily[name].slice(0, 3); });
+  const cached = { weather: { location: 'Vilnius', place: { latitude: 1, longitude: 2 }, forecast: Weather.parseForecast(short),
+    format: Weather.FORMAT, fetchedAt: Date.now() } };
+  const { store, platform } = setup({ settings: { location: 'Vilnius' }, cached });
+  assert.strictEqual(platform.requests.length, 0, 'init uses the cached forecast');
+  store.refreshWeather();
+  assert.strictEqual(platform.requests.length, 0, 'not fetched again until the refresh interval passes');
 });
 
 test('weather failures are logged once and keep the last forecast', () => {

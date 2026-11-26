@@ -3,6 +3,9 @@
 'use strict';
 
 const REFRESH_MS = 20 * 60 * 1000;   // how often the forecast is renewed
+// Stored with cached forecasts; bump it whenever parseForecast's output changes, so older
+// caches are fetched again once instead of being shown with missing fields.
+const FORMAT = 2;
 const FORECAST_DAYS = 14;            // expanded view: today plus thirteen days
 const COMPACT_DAYS = 7;              // Home card: today plus the next six days
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
@@ -92,5 +95,5 @@ function parseForecast(response) {
 
 const degrees = value => (value === null || value === undefined ? '–' : Math.round(value) + '°');
 
-module.exports = { REFRESH_MS, FORECAST_DAYS, COMPACT_DAYS, describe, splitLocation, geocodeUrl, pickPlace,
+module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_DAYS, describe, splitLocation, geocodeUrl, pickPlace,
     forecastUrl, parseForecast, degrees };

@@ -218,8 +218,7 @@ function create(platform, options) {
         const weather = state.weather && state.weather.location === location ? state.weather
             : { location, place: null, forecast: null, fetchedAt: 0, loading: false, error: null };
         if (weather.loading && !force) return;
-        if (!force && weather.forecast && weather.forecast.daily.length >= Weather.FORECAST_DAYS &&
-            weather.forecast.daily[0].precipitation !== undefined &&
+        if (!force && weather.forecast && weather.format === Weather.FORMAT &&
             Date.now() - weather.fetchedAt < Weather.REFRESH_MS) return;
 
         const generation = ++weatherGeneration;
@@ -241,8 +240,8 @@ function create(platform, options) {
             if (error) return fail(error.message);
             let forecast;
             try { forecast = Weather.parseForecast(response); } catch (parseError) { return fail(parseError.message); }
-            Object.assign(weather, { place, forecast, fetchedAt: Date.now(), loading: false, error: null });
-            platform.cache.save('weather', { location, place, forecast, fetchedAt: weather.fetchedAt });
+            Object.assign(weather, { place, forecast, format: Weather.FORMAT, fetchedAt: Date.now(), loading: false, error: null });
+            platform.cache.save('weather', { location, place, forecast, format: Weather.FORMAT, fetchedAt: weather.fetchedAt });
             changed();
         });
 
