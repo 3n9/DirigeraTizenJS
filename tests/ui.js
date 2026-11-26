@@ -94,7 +94,7 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'timeFormat', 'showSeconds', 'placeholder', 'placeholder']);
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'placeholder', 'placeholder']);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
@@ -282,18 +282,22 @@ async function run() {
   assert.strictEqual(document.body.style.getPropertyValue('--theme-base'), '#f6f2ee');
   assert(/Selected/.test(text('.tree-node.selected .tree-detail')));
 
-  // Clock options are independent and persist in preview settings.
-  await press(K.BACK); await press(K.DOWN); await press(K.ENTER); // 24-hour
+  // Clock options live together in one section and persist independently.
+  await press(K.BACK); await press(K.DOWN); await press(K.RIGHT); // Clock section
+  assert.strictEqual(text('.panel h2'), 'Clock');
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node .tree-title')).map(node => node.textContent),
+    ['Time format', 'Show seconds']);
+  await press(K.ENTER); // 24-hour
   assert.strictEqual(saved('dirigerajs.preview.settings').timeFormat, '24');
   await press(K.DOWN); await press(K.ENTER); // seconds on
   assert.strictEqual(saved('dirigerajs.preview.settings').showSeconds, true);
-  await press(K.BACK); await press(K.LEFT); // Home
+  await press(K.BACK); await press(K.BACK); await press(K.LEFT); // Home
   assert(/^\d\d:\d\d:\d\d$/.test(text('.clock-digits')));
   assert.strictEqual($('.clock-meridiem'), null);
   assert($('.clock-time.with-seconds'));
-  await press(K.RIGHT); await press(K.DOWN); await press(K.UP); await press(K.ENTER); // 12-hour again
+  await press(K.RIGHT); await press(K.DOWN); await press(K.ENTER); await press(K.ENTER); // 12-hour again
   assert.strictEqual(saved('dirigerajs.preview.settings').timeFormat, '12');
-  await press(K.BACK); await press(K.LEFT); // Home
+  await press(K.BACK); await press(K.BACK); await press(K.LEFT); // Home
   assert(/^\d{1,2}:\d\d:\d\d$/.test(text('.clock-digits')));
   assert(/^(am|pm)$/.test(text('.clock-meridiem')));
 

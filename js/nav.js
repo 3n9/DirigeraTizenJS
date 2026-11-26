@@ -66,14 +66,14 @@ function handleTreeKey(view, code, nodes, result) {
     const move = to => result({ ...view, panelIndex: Math.max(0, Math.min(to, nodes.length - 1)) });
     const parent = () => {
         for (let i = index; i >= 0; i--) if (nodes[i].kind === 'group') return i;
-        return 0;
+        return -1;
     };
     if (code === KEY.UP) return move(index - 1);
     if (code === KEY.DOWN) return move(index + 1);
     if (isPageUp(code)) return move(index - ROWS_PER_PAGE);
     if (isPageDown(code)) return move(index + ROWS_PER_PAGE);
     if (code === KEY.ENTER) return node.kind === 'group' ? result(toggleGroup(view, node.groupId, index))
-        : result({ ...view, panelIndex: index }, node.themeId ? 'activateNode' : null);
+        : result({ ...view, panelIndex: index }, node.themeId || node.clockOption ? 'activateNode' : null);
     if (code === KEY.RIGHT) {
         if (node.kind !== 'group') return result();
         if (!node.expanded) return result(toggleGroup(view, node.groupId, index));
@@ -81,7 +81,7 @@ function handleTreeKey(view, code, nodes, result) {
     }
     if (code === KEY.LEFT) {
         if (node.kind === 'group' && node.expanded) return result(toggleGroup(view, node.groupId, index));
-        if (node.kind !== 'group') return move(parent());
+        if (node.kind !== 'group') return parent() < 0 ? result({ ...view, region: 'content' }) : move(parent());
         return result({ ...view, region: 'content' });
     }
     return null;

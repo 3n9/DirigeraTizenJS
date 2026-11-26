@@ -23,13 +23,14 @@ function modeText(platform, state) {
     return state.settings.token ? 'PAIRED' : 'NOT PAIRED';
 }
 
-function hintText(view, hasTree) {
+function hintText(view, hasTree, settingsSection) {
     if (view.editing) return 'OK: save · Back: cancel';
     if (view.page === 'home' && view.region === 'forecast') return 'Up/Down: scroll · CH▲/▼: page · Back/OK: weather card';
     if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
     if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · CH▲/▼: brightness · Back: menu';
     if (view.region === 'panel' && hasTree) return view.page === 'settings'
-        ? 'Up/Down: move · OK: open/select · Right: open · Left: close · Back: choices'
+        ? settingsSection === 'clock' ? 'Up/Down: move · OK: switch · Left/Back: choices'
+            : 'Up/Down: move · OK: open/select · Right: open · Left: close · Back: choices'
         : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
@@ -58,8 +59,21 @@ export function App({ store, platform }) {
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
-    const treeFor = current => (current.page === 'dirigera' ? buildTree(state.inventory, current.expanded)
-        : current.page === 'settings' ? Themes.buildTree(settings.theme, current.expanded) : []);
+    const settingsSection = current => {
+        const item = buildRows('settings', state, current, Date.now())[current.rowIndex];
+        return item && item.id === 'clock' ? 'clock' : 'theme';
+    };
+    const treeFor = current => {
+        if (current.page === 'dirigera') return buildTree(state.inventory, current.expanded);
+        if (current.page !== 'settings') return [];
+        if (settingsSection(current) !== 'clock') return Themes.buildTree(settings.theme, current.expanded);
+        return [
+            { key: 'clock-timeFormat', kind: 'option', clockOption: 'timeFormat', title: 'Time format',
+                detail: settings.timeFormat === '24' ? '24-hour · OK: switch' : '12-hour · OK: switch' },
+            { key: 'clock-showSeconds', kind: 'option', clockOption: 'showSeconds', title: 'Show seconds',
+                detail: (settings.showSeconds ? 'On' : 'Off') + ' · OK: switch' }
+        ];
+    };
     const tree = treeFor(view);
     const panelIndex = Math.min(view.panelIndex, Math.max(tree.length - 1, 0));
 
@@ -95,9 +109,8 @@ export function App({ store, platform }) {
     const actions = {
         location: () => startEdit('location'),
         address: () => startEdit('address'),
-        theme: () => setView(current => Nav.focusPanel(current)),
-        timeFormat: () => store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24'),
-        showSeconds: () => store.setShowSeconds(!settings.showSeconds),
+        theme: () => setView(current => ({ ...Nav.focusPanel(current), panelIndex: 0 })),
+        clock: () => setView(current => ({ ...Nav.focusPanel(current), panelIndex: 0 })),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),
         status: store.checkStatus,
@@ -137,6 +150,8 @@ export function App({ store, platform }) {
         else if (result.effect === 'activateNode') {
             const node = treeFor(current)[result.view.panelIndex];
             if (node && node.themeId) store.setTheme(node.themeId);
+            if (node && node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
+            if (node && node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
         }
         else if (result.effect === 'quit') store.quit();
         else if (result.effect === 'adjustUp' || result.effect === 'adjustDown') {
@@ -145,8 +160,10 @@ export function App({ store, platform }) {
         }
         else if (SCROLL_FRACTION[result.effect]) scrollPanel(panel.current, result.effect);
         else {
-            latestView.current = result.view;
-            setView(result.view);
+            const next = current.page === 'settings' && current.region === 'content' && result.view.region === 'panel'
+                ? { ...result.view, panelIndex: 0 } : result.view;
+            latestView.current = next;
+            setView(next);
         }
     };
     useLayoutEffect(() => {
@@ -176,20 +193,22 @@ export function App({ store, platform }) {
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
                             settings={settings} onFinishEdit={finishEdit}
                             onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
-                        <Panel page={view.page} state={state} panelRef={panel} focused={view.region === 'panel'}
+                        <Panel page={view.page} state={state} settingsSection={settingsSection(view)} panelRef={panel} focused={view.region === 'panel'}
                             onClick={() => setView(current => Nav.focusPanel(current))}
                             tree={tree} focusedNode={panelIndex}
                             onClickNode={(node, index) => {
                                 setView(current => (node.kind === 'group'
                                     ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: 'panel', panelIndex: index }));
                                 if (node.themeId) store.setTheme(node.themeId);
+                                if (node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
+                                if (node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
                             }} />
                     </div>
                 )}
             </div>
         </main>,
         <footer key="footer">
-            <span id="hint">{hintText(view, tree.length > 0)}</span>
+            <span id="hint">{hintText(view, tree.length > 0, settingsSection(view))}</span>
             <span id="toast" role="status">{state.lastNotice}</span>
         </footer>
     ];

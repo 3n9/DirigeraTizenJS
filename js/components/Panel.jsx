@@ -50,13 +50,15 @@ function weatherStatus(state) {
     return 'Weather: ' + place + (weather.error ? ' (last update failed)' : '');
 }
 
-function SettingsPanel({ state, tree, focusedNode, onClickNode }) {
+function SettingsPanel({ state, section, tree, focusedNode, onClickNode }) {
     const settings = state.settings;
     return (
         <>
-            <h2>Theme</h2>
-            <p class="status">Current: {Themes.get(settings.theme).label}</p>
-            <p class="muted">OK/Right: open a group · OK on a theme: apply it</p>
+            <h2>{section === 'clock' ? 'Clock' : 'Theme'}</h2>
+            {section === 'clock' ? <p class="muted">Choose a time format and whether to show seconds.</p> : [
+                <p key="current" class="status">Current: {Themes.get(settings.theme).label}</p>,
+                <p key="hint" class="muted">OK/Right: open a group · OK on a theme: apply it</p>
+            ]}
             <InventoryTree nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
             <h2>Home preview</h2>
             <p class="muted">Location: {settings.location || 'Not set'}</p>
@@ -80,7 +82,7 @@ function TreeNode({ node, focused, first, onClick }) {
     const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '') +
         (node.selected ? ' selected' : '');
     return (
-        <div ref={element} class={className} role={node.kind === 'group' ? 'button' : null} onClick={onClick}>
+        <div ref={element} class={className} role={node.kind === 'group' || node.clockOption ? 'button' : null} onClick={onClick}>
             <span class="tree-marker">{marker}</span>
             <span class="tree-title">{node.title}</span>
             {node.swatch ? <span class="theme-swatch" style={{ backgroundColor: node.swatch, borderColor: node.swatchAccent }} /> : null}
@@ -141,22 +143,23 @@ function DiagnosticsPanel({ state }) {
     );
 }
 
-function PanelContent({ page, state, tree, focusedNode, onClickNode }) {
-    if (page === 'settings') return <SettingsPanel state={state} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
+function PanelContent({ page, state, settingsSection, tree, focusedNode, onClickNode }) {
+    if (page === 'settings') return <SettingsPanel state={state} section={settingsSection} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
     if (page === 'dirigera') return <DirigeraPanel state={state} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
     return <DiagnosticsPanel state={state} />;
 }
 
 // The right-hand details pane. It scrolls on its own (Right focuses it, Up/Down scroll),
 // and starts at the top again whenever the page changes.
-export function Panel({ page, state, focused, panelRef, onClick, tree, focusedNode, onClickNode }) {
+export function Panel({ page, state, settingsSection, focused, panelRef, onClick, tree, focusedNode, onClickNode }) {
     useLayoutEffect(() => { if (panelRef.current) panelRef.current.scrollTop = 0; }, [page]);
     useEffect(() => { // on narrow screens the panel sits below the choices
         if (focused && panelRef.current && panelRef.current.scrollIntoView) panelRef.current.scrollIntoView(false);
     }, [focused]);
     return (
         <section ref={panelRef} id="panel" class={'panel' + (focused ? ' focused' : '')} onClick={onClick}>
-            <PanelContent page={page} state={state} tree={tree} focusedNode={focused ? focusedNode : -1} onClickNode={onClickNode} />
+            <PanelContent page={page} state={state} settingsSection={settingsSection} tree={tree}
+                focusedNode={focused ? focusedNode : -1} onClickNode={onClickNode} />
         </section>
     );
 }
