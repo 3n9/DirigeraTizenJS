@@ -326,7 +326,8 @@ async function run() {
   key('keyup', K.ENTER);
   await settle(300);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%', 'releasing after a long press does not switch the light');
-  assert.deepStrictEqual(Array.from(document.querySelectorAll('.light-label')).map(node => node.textContent), ['Power', 'Brightness', 'Warmth']);
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.light-label')).map(node => node.textContent), ['Power', 'Brightness', 'Warmth', 'Colour', 'Hue', 'Saturation'],
+    'a colour bulb has colour rows');
   assert.strictEqual(text('.light-row.focused .light-label'), 'Brightness', 'the settings open on brightness');
   assert(/Left\/Right: adjust/.test(text('#hint')));
   await press(K.RIGHT);
@@ -335,6 +336,23 @@ async function run() {
   assert.strictEqual(text('.light-row.focused .light-value'), '70%');
   await press(K.DOWN); await press(K.LEFT);
   assert.strictEqual(text('.light-row.focused .light-value'), 'Warm · 2520 K', 'Left makes the light warmer by a tenth of its range');
+  // Colour: presets, then hue and saturation on their own; warmth turns the bulb white again.
+  await press(K.DOWN);
+  assert.strictEqual(text('.light-row.focused .light-value'), 'White', 'a bulb showing white has no preset');
+  assert.strictEqual(document.querySelectorAll('.colour-preset').length, 6);
+  await press(K.RIGHT);
+  assert.strictEqual(text('.light-row.focused .light-value'), 'Red', 'Right picks the first preset');
+  await press(K.RIGHT);
+  assert.strictEqual(text('.colour-preset.active'), 'Orange');
+  await press(K.DOWN); await press(K.RIGHT);
+  assert.strictEqual(text('.light-row.focused .light-value'), '40°', 'Right turns the hue by 15°');
+  await press(K.DOWN); await press(K.LEFT);
+  assert.strictEqual(text('.light-row.focused .light-value'), '90%', 'Left lowers the saturation by 10%');
+  assert.strictEqual(Array.from(document.querySelectorAll('.light-value'))[3].textContent, 'Custom colour');
+  assert(/Colour now/.test(Array.from(document.querySelectorAll('.light-value'))[2].textContent), 'warmth says the bulb shows a colour');
+  await press(K.UP); await press(K.UP); await press(K.UP); await press(K.RIGHT);
+  assert.strictEqual(text('.light-row.focused .light-value'), 'Warm · 2700 K', 'a warmth step makes the bulb white again');
+  assert.strictEqual(Array.from(document.querySelectorAll('.light-value'))[3].textContent, 'White');
   await press(K.ENTER);
   assert.strictEqual(text('.light-row .switch-label'), 'Off', 'OK switches the light from any row');
   await press(K.ENTER);

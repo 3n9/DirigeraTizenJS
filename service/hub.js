@@ -372,6 +372,11 @@ function deviceSummary(device) {
     colorTemperature: isNumber(attributes.colorTemperature) ? attributes.colorTemperature : null,
     warmthRange: range,
     canWarmth: canReceive(device, 'colorTemperature') && range !== null,
+    // Colour bulbs: hue in degrees (0–360), saturation 0–1; colorMode is 'color' or 'temperature'.
+    colorHue: isNumber(attributes.colorHue) ? attributes.colorHue : null,
+    colorSaturation: isNumber(attributes.colorSaturation) ? attributes.colorSaturation : null,
+    colorMode: typeof attributes.colorMode === 'string' ? attributes.colorMode : null,
+    canColor: canReceive(device, 'colorHue') && canReceive(device, 'colorSaturation'),
     sensor: sensorReadings(attributes),
     raw: /sensor/i.test(String(device.deviceType || device.type || '')) ? rawReadings(attributes) : null
   };
@@ -394,6 +399,14 @@ function deviceAttributes(input) {
   if (input && typeof input.isOn === 'boolean') { output.isOn = input.isOn; count++; }
   if (input && typeof input.lightLevel === 'number') {
     output.lightLevel = Math.max(1, Math.min(100, Math.round(input.lightLevel)));
+    count++;
+  }
+  if (input && isNumber(input.colorHue)) { // degrees, wrapped into 0–359
+    output.colorHue = ((Math.round(input.colorHue) % 360) + 360) % 360;
+    count++;
+  }
+  if (input && isNumber(input.colorSaturation)) { // 0–1
+    output.colorSaturation = Math.max(0, Math.min(1, Math.round(input.colorSaturation * 100) / 100));
     count++;
   }
   if (input && isNumber(input.colorTemperature)) { // kelvin; the light keeps itself within its own range

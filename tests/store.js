@@ -433,6 +433,32 @@ test('warmth moves in tenths of the light range, stays inside it and is undone o
   assert.strictEqual(lamp(state).colorTemperature, 4000, 'a refused change returns to the last confirmed warmth');
 });
 
+test('colour presets, hue and saturation steps, and restore on failure', () => {
+  const { platform, store, state } = paired();
+  store.colourPreset('lamp', 1);
+  assert.strictEqual(platform.pending(CMD.DEVICE_SET), 0, 'a light without colour is left alone');
+  Object.assign(lamp(state), { canColor: true, colorHue: 30, colorSaturation: 0.8, colorMode: 'temperature' });
+  store.colourPreset('lamp', 1);
+  const sent = () => platform.calls.filter(call => call.cmd === CMD.DEVICE_SET).pop().args.attributes;
+  assert.deepStrictEqual(sent(), { colorHue: 0, colorSaturation: 1 }, 'from white, Right picks the first preset (red)');
+  assert.strictEqual(lamp(state).colorMode, 'color', 'shown as colour at once');
+  platform.reply(CMD.DEVICE_SET, null, {});
+  store.colourPreset('lamp', -1);
+  assert.deepStrictEqual(sent(), { colorHue: 280, colorSaturation: 1 }, 'Left from the first preset wraps to the last');
+  platform.reply(CMD.DEVICE_SET, null, {});
+  store.shiftHue('lamp', 1);
+  assert.deepStrictEqual(sent(), { colorHue: 295, colorSaturation: 1 });
+  platform.reply(CMD.DEVICE_SET, null, {});
+  store.shiftSaturation('lamp', 1);
+  assert.strictEqual(platform.pending(CMD.DEVICE_SET), 1, 'saturation stays at most 1');
+  assert.deepStrictEqual(sent(), { colorHue: 295, colorSaturation: 1 });
+  platform.reply(CMD.DEVICE_SET, null, {});
+  store.shiftSaturation('lamp', -1);
+  platform.reply(CMD.DEVICE_SET, { code: 'NETWORK', message: 'down' });
+  assert.deepStrictEqual([lamp(state).colorHue, lamp(state).colorSaturation, lamp(state).colorMode], [295, 1, 'color'],
+    'a refused change returns to the last confirmed colour');
+});
+
 test('scene runs and the tiles are refreshed', () => {
   const { platform, store, state } = paired();
   store.triggerScene('s1');

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon } from './Icon.jsx';
+import Colors from '../colors.js';
 
 // Where a colour temperature sits in the light's own range, as a word.
 function warmthWord(kelvin, range) {
@@ -58,8 +59,40 @@ export function LightSettings({ device, rows, focusedRow, onClose, onToggle }) {
                             </SettingRow>
                         );
                     }
+                    if (row === 'colour') {
+                        const current = Colors.presetIndex(device);
+                        return (
+                            <SettingRow key={row} focused={focused} adjustable label="Colour" value={Colors.describe(device)}>
+                                <div class="colour-presets">
+                                    {Colors.PRESETS.map((preset, presetIndex) => (
+                                        <span key={preset.name} class={'colour-preset' + (presetIndex === current ? ' active' : '')}>
+                                            <span class="colour-swatch" style={{ background: Colors.css(preset.hue, preset.saturation) }} />
+                                            {preset.name}
+                                        </span>
+                                    ))}
+                                </div>
+                            </SettingRow>
+                        );
+                    }
+                    if (row === 'hue' || row === 'saturation') {
+                        const colour = Colors.colourOf(device);
+                        const hue = typeof device.colorHue === 'number' ? Colors.wrapHue(device.colorHue) : 0;
+                        const saturation = colour ? colour.saturation : 1;
+                        const value = !colour ? 'White now' : row === 'hue' ? hue + '°' : Math.round(saturation * 100) + '%';
+                        const marker = row === 'hue' ? hue / 360 * 100 : saturation * 100;
+                        const background = row === 'hue' ? null
+                            : 'linear-gradient(90deg, ' + Colors.css(hue, 0) + ', ' + Colors.css(hue, 1) + ')';
+                        return (
+                            <SettingRow key={row} focused={focused} adjustable label={row === 'hue' ? 'Hue' : 'Saturation'} value={value}>
+                                <div class={'light-slider ' + row} style={background ? { background } : null}>
+                                    <span class="light-marker" style={{ left: marker + '%' }} />
+                                </div>
+                            </SettingRow>
+                        );
+                    }
                     return (
-                        <SettingRow key={row} focused={focused} adjustable label="Warmth" value={warmthWord(kelvin, range) + ' · ' + Math.round(kelvin) + ' K'}>
+                        <SettingRow key={row} focused={focused} adjustable label="Warmth"
+                            value={(Colors.colourOf(device) ? 'Colour now · ' : '') + warmthWord(kelvin, range) + ' · ' + Math.round(kelvin) + ' K'}>
                             <div class="light-slider warmth"><span class="light-marker" style={{ left: position + '%' }} /></div>
                         </SettingRow>
                     );

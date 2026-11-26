@@ -12,9 +12,12 @@ const SAMPLE_PIN = new Array(65).join('A');
 const SAMPLE_ADDRESS = '192.0.2.10'; // TEST-NET-1, never a real hub
 const SAMPLE_TOKEN = 'sample-token';
 // kelvin: the light's colour temperature (2202–4000 K, as IKEA white-spectrum bulbs), or null when it has none.
-const sampleLight = (id, name, roomId, roomName, isOn, lightLevel, canDim, kelvin) => ({
+// colour: { hue, saturation, mode } for a colour bulb, or nothing.
+const sampleLight = (id, name, roomId, roomName, isOn, lightLevel, canDim, kelvin, colour) => ({
     id, name, type: 'light', roomId, roomName, reachable: true, isOn, lightLevel, canToggle: true, canDim,
-    colorTemperature: kelvin || null, warmthRange: kelvin ? { warm: 2202, cool: 4000 } : null, canWarmth: !!kelvin
+    colorTemperature: kelvin || null, warmthRange: kelvin ? { warm: 2202, cool: 4000 } : null, canWarmth: !!kelvin,
+    colorHue: colour ? colour.hue : null, colorSaturation: colour ? colour.saturation : null, colorMode: colour ? colour.mode : null,
+    canColor: !!colour
 });
 // The three IKEA climate sensors, with raw attributes as the service passes them along.
 const sampleSensor = (id, name, roomId, roomName, raw, relationId) => ({
@@ -30,7 +33,7 @@ const sampleSensor = (id, name, roomId, roomName, raw, relationId) => ({
 const SAMPLE_INVENTORY = {
     rooms: [{ id: 'room-1', name: 'Living room' }, { id: 'room-2', name: 'Kitchen' }, { id: 'room-3', name: 'Bedroom' }],
     devices: [
-        sampleLight('light-1', 'Floor lamp', 'room-1', 'Living room', true, 70, true, 2700),
+        sampleLight('light-1', 'Floor lamp', 'room-1', 'Living room', true, 70, true, 2700, { hue: 30, saturation: 0.8, mode: 'temperature' }),
         sampleLight('light-2', 'Ceiling light', 'room-1', 'Living room', false, 100, true, 4000),
         sampleLight('light-3', 'Worktop light', 'room-2', 'Kitchen', true, 40, true),
         { id: 'outlet-1', name: 'Coffee machine', type: 'outlet', roomId: 'room-2', roomName: 'Kitchen', reachable: true,

@@ -25,7 +25,8 @@ const RELEASE_GRACE_MS = 250;
 
 // The rows of a light's settings, in order.
 const lightRows = device => (device
-    ? ['power'].concat(device.canDim ? ['brightness'] : [], device.canWarmth ? ['warmth'] : []) : []);
+    ? ['power'].concat(device.canDim ? ['brightness'] : [], device.canWarmth ? ['warmth'] : [],
+        device.canColor ? ['colour', 'hue', 'saturation'] : []) : []);
 
 // The connection state as a chip in the top bar: text plus a coloured dot ('ok', 'busy', 'off').
 function modeText(platform, state) {
@@ -243,6 +244,9 @@ export function App({ store, platform }) {
             const direction = result.effect === 'lightUp' ? 1 : -1;
             if (row === 'brightness') store.dimDevice(current.lightId, direction);
             if (row === 'warmth') store.shiftWarmth(current.lightId, direction);
+            if (row === 'colour') store.colourPreset(current.lightId, direction);
+            if (row === 'hue') store.shiftHue(current.lightId, direction);
+            if (row === 'saturation') store.shiftSaturation(current.lightId, direction);
         }
         else if (result.effect === 'adjustUp' || result.effect === 'adjustDown') {
             const tile = rows[result.view.rowIndex];

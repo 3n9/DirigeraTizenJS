@@ -7,6 +7,7 @@ const Model = require('./model.js');
 const Themes = require('./themes.js');
 const Weather = require('./weather.js');
 const Climate = require('./climate.js');
+const Colors = require('./colors.js');
 
 const CMD = Protocol.COMMANDS;
 const MAX_LOGS = 60;
@@ -410,7 +411,10 @@ function create(platform, options) {
     // confirmed state.
     function changeDevice(device, attributes) {
         const control = controls[device.id] || (controls[device.id] = { inFlight: false, queued: null, confirmed: null });
-        if (!control.confirmed) control.confirmed = { isOn: device.isOn, lightLevel: device.lightLevel, colorTemperature: device.colorTemperature };
+        if (!control.confirmed) {
+            control.confirmed = { isOn: device.isOn, lightLevel: device.lightLevel, colorTemperature: device.colorTemperature,
+                colorHue: device.colorHue, colorSaturation: device.colorSaturation, colorMode: device.colorMode };
+        }
         Object.assign(device, attributes);
         controlVersion++;
         changed();
@@ -469,8 +473,22 @@ function create(platform, options) {
         const step = Math.max(10, Math.round((range.cool - range.warm) / 10 / 10) * 10);
         const current = typeof device.colorTemperature === 'number' ? device.colorTemperature : range.warm;
         const kelvin = Math.max(range.warm, Math.min(range.cool, current + direction * step));
-        if (kelvin !== device.colorTemperature) changeDevice(device, { colorTemperature: kelvin });
+        if (kelvin === device.colorTemperature && device.colorMode !== 'color') return;
+        device.colorMode = 'temperature'; // shown at once; the hub switches the bulb to white
+        changeDevice(device, { colorTemperature: kelvin });
     }
+
+    // Colour bulbs: a preset (direction steps through them), or a hue or saturation step.
+    function setColour(id, pick) {
+        const device = findDevice(id);
+        if (!device || !device.canColor || !device.reachable || !canControl()) return;
+        const colour = pick(device);
+        device.colorMode = 'color';
+        changeDevice(device, { colorHue: colour.hue, colorSaturation: colour.saturation });
+    }
+    const colourPreset = (id, direction) => setColour(id, device => Colors.stepPreset(device, direction));
+    const shiftHue = (id, direction) => setColour(id, device => Colors.stepHue(device, direction));
+    const shiftSaturation = (id, direction) => setColour(id, device => Colors.stepSaturation(device, direction));
 
     function triggerScene(id) {
         const scene = state.inventory ? state.inventory.scenes.filter(item => item.id === id)[0] : null;
@@ -574,6 +592,9 @@ function create(platform, options) {
         toggleDevice,
         dimDevice,
         shiftWarmth,
+        colourPreset,
+        shiftHue,
+        shiftSaturation,
         logKey,
         triggerScene,
         syncDevices,
