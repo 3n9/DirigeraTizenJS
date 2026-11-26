@@ -83,7 +83,7 @@ function WeatherCard({ weather, location, focused, onClick }) {
                     );
                 })}
             </div>
-            <div class="weather-hint">OK for 14-day forecast</div>
+            {focused ? <div class="weather-hint">OK for 14-day forecast</div> : null}
         </div>
     );
 }

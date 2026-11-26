@@ -339,6 +339,7 @@ async function run() {
   assert.strictEqual(document.querySelectorAll('.forecast-day').length, 6);
   assert(!/Today/.test(text('.forecast')), 'the six forecast days start tomorrow');
   assert(/Sample city/.test(text('.weather')));
+  assert.strictEqual($('.weather-hint'), null, 'the forecast hint is hidden until weather is focused');
   await press(K.DOWN);
   assert($('.weather.focused'), 'Down from Home menu focuses weather even without paired devices');
   assert(/14-day forecast/.test(text('.weather-hint')));
