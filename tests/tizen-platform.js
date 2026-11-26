@@ -79,11 +79,55 @@ platform.call(Protocol.COMMANDS.PING, null, 1000, (error, result) => {
       assert.strictEqual(platform.loadSettings().wallpaper, 'ocean');
       assert.strictEqual(platform.loadSettings().token, null);
 
+      platform.cache.save('weather', { location: 'X' });
+      assert.deepStrictEqual(platform.cache.load('weather'), { location: 'X' });
+      platform.cache.save('weather', null);
+      assert.strictEqual(memory[TizenPlatform.CACHE_PREFIX + 'weather'], undefined);
+      assert.strictEqual(platform.cache.load('missing'), null);
+
+      assert(/unavailable/.test(platform.keepScreenOn()), 'missing webapis is reported, not thrown');
+      const screenSaver = [];
+      const webapis = { appcommon: {
+        AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
+        setScreenSaver: state => screenSaver.push(state)
+      } };
+      assert.strictEqual(TizenPlatform.create({ tizen, webapis, localStorage }).keepScreenOn(), null);
+      assert.deepStrictEqual(screenSaver, [0]);
+
       assert.strictEqual(platform.quit(), true);
       setTimeout(() => {
         assert(tizen.log.indexOf('request quit') >= 0 && tizen.log.indexOf('exit') >= 0, 'quit stops the service, then exits');
-        console.log('Tizen platform tests passed');
+        testGetJson(() => console.log('Tizen platform tests passed'));
       }, 50);
     });
   });
 });
+
+// getJson against a scripted XMLHttpRequest.
+function testGetJson(done) {
+  const answers = [{ status: 200, body: '{"ok":1}' }, { status: 500, body: '' }, { status: 200, body: 'not json' }, { error: true }];
+  function FakeXhr() {}
+  FakeXhr.prototype.open = function (method, url) { this.url = url; };
+  FakeXhr.prototype.send = function () {
+    const answer = answers.shift();
+    setImmediate(() => {
+      if (answer.error) return this.onerror();
+      this.status = answer.status;
+      this.responseText = answer.body;
+      this.onload();
+    });
+  };
+  const web = TizenPlatform.create({ tizen: fakeTizen(), localStorage, XMLHttpRequest: FakeXhr });
+  const results = [];
+  const next = () => {
+    if (results.length === 4) {
+      assert.deepStrictEqual(results, [[null, { ok: 1 }], ['HTTP_500'], ['BAD_JSON'], ['NETWORK']]);
+      return done();
+    }
+    web.getJson('https://example.test/', 1000, (error, json) => {
+      results.push(error ? [error.code] : [null, json]);
+      next();
+    });
+  };
+  next();
+}

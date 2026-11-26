@@ -11,7 +11,7 @@ const groupedFingerprint = pin => (pin ? pin.match(/.{1,4}/g).join(' ') : 'Not t
 function settingsRows(state) {
     const settings = state.settings;
     return [
-        { key: 'location', id: 'location', title: 'Location', detail: settings.location || 'Not set · for a future weather widget' },
+        { key: 'location', id: 'location', title: 'Location', detail: settings.location || 'Not set · used for the weather on Home' },
         ...Model.WALLPAPERS.map(name => ({
             key: 'wallpaper-' + name, id: 'wallpaper', wallpaper: name, title: capitalize(name) + ' wallpaper',
             detail: settings.wallpaper === name ? 'Selected' : WALLPAPER_DETAILS[name]

@@ -40,13 +40,24 @@ function browserEngine() {
     ].filter(Boolean).join(' · ');
 }
 
-function SettingsPanel({ settings }) {
+function weatherStatus(state) {
+    const weather = state.weather;
+    if (!state.settings.location) return 'Weather: set a location (e.g. "Vilnius, Lithuania")';
+    if (!weather || weather.loading) return 'Weather: loading…';
+    if (weather.error && !weather.forecast) return 'Weather: ' + weather.error;
+    const place = weather.place ? weather.place.name + (weather.place.country ? ', ' + weather.place.country : '') : '';
+    return 'Weather: ' + place + (weather.error ? ' (last update failed)' : '');
+}
+
+function SettingsPanel({ state }) {
+    const settings = state.settings;
     return (
         <>
             <h2>Home preview</h2>
             <p>Wallpaper: {capitalize(settings.wallpaper)}</p>
             <p class="muted">Location: {settings.location || 'Not set'}</p>
-            <p class="muted">Weather and widgets will be added later.</p>
+            <p class="muted">{weatherStatus(state)}</p>
+            <p class="muted">Weather data by Open-Meteo.com</p>
         </>
     );
 }
@@ -104,7 +115,7 @@ function DiagnosticsPanel({ state }) {
 }
 
 function PanelContent({ page, state }) {
-    if (page === 'settings') return <SettingsPanel settings={state.settings} />;
+    if (page === 'settings') return <SettingsPanel state={state} />;
     if (page === 'dirigera') return <DirigeraPanel state={state} />;
     return <DiagnosticsPanel state={state} />;
 }

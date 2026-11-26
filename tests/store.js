@@ -37,6 +37,20 @@ function fakePlatform(options) {
     loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, location: '', wallpaper: 'midnight' }, opts.settings),
     saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
     directHttpsTest: (address, callback) => callback(null, { status: 200 }),
+    cached: Object.assign({}, opts.cached),
+    cache: {
+      load: name => (name in platform.cached ? JSON.parse(JSON.stringify(platform.cached[name])) : null),
+      save: (name, value) => { platform.cached[name] = value; }
+    },
+    requests: [],
+    getJson(url, timeoutMs, callback) { platform.requests.push({ url, callback }); },
+    // Answer the oldest pending JSON request.
+    respond(error, json) {
+      assert(platform.requests.length, 'no pending JSON request');
+      const request = platform.requests.shift();
+      request.callback(error, json);
+      return request;
+    },
     quit: () => true,
     // Answer the oldest pending call for `cmd`.
     reply(cmd, error, result) {
@@ -231,6 +245,76 @@ test('subscribers are notified and can unsubscribe', () => {
   unsubscribe();
   store.setWallpaper('forest');
   assert.strictEqual(calls, 1);
+});
+
+const FORECAST = {
+  current: { temperature_2m: 3.4, apparent_temperature: -0.6, weather_code: 3, is_day: 1, wind_speed_10m: 14 },
+  daily: { time: ['2026-11-26'], weather_code: [3], temperature_2m_max: [4], temperature_2m_min: [-1] }
+};
+const PLACES = { results: [
+  { name: 'Vilnius', country: 'Lithuania', country_code: 'LT', latitude: 54.7, longitude: 25.3 },
+  { name: 'Vilnius', country: 'United States', country_code: 'US', latitude: 1, longitude: 2 }
+] };
+
+test('no location means no weather requests', () => {
+  const { platform, store, state } = setup({});
+  store.refreshWeather(true);
+  assert.strictEqual(platform.requests.length, 0);
+  assert.strictEqual(state.weather, null);
+});
+
+test('location finds the place, loads the forecast and caches it', () => {
+  const { platform, store, state } = setup({});
+  store.setLocation('Vilnius, US');
+  assert(/geocoding-api.*name=Vilnius&/.test(platform.requests[0].url), 'only the city is searched');
+  assert.strictEqual(state.weather.loading, true);
+  platform.respond(null, PLACES);
+  assert(/latitude=1&longitude=2/.test(platform.requests[0].url), 'the country after the comma picks the result');
+  platform.respond(null, FORECAST);
+  assert.strictEqual(state.weather.loading, false);
+  assert.strictEqual(state.weather.forecast.current.temperature, 3.4);
+  assert.strictEqual(platform.cached.weather.location, 'Vilnius, US');
+  store.refreshWeather();
+  assert.strictEqual(platform.requests.length, 0, 'a fresh forecast is not fetched again');
+  store.refreshWeather(true);
+  assert(/api.open-meteo.com\/v1\/forecast/.test(platform.requests[0].url), 'the known place skips geocoding');
+});
+
+test('cached forecast shows immediately for the same location only', () => {
+  const cached = { weather: { location: 'Vilnius', place: { latitude: 1, longitude: 2 }, forecast: { current: {}, daily: [] }, fetchedAt: Date.now() } };
+  assert.strictEqual(setup({ settings: { location: 'Vilnius' }, cached }).state.weather.location, 'Vilnius');
+  const other = setup({ settings: { location: 'Kaunas' }, cached });
+  assert.strictEqual(other.state.weather.forecast, null, 'a forecast for another location is not shown');
+  assert(/name=Kaunas/.test(other.platform.requests[0].url), 'init loads the forecast for the saved location');
+});
+
+test('weather failures are logged once and keep the last forecast', () => {
+  const { platform, store, state } = setup({});
+  store.setLocation('Vilnius');
+  platform.respond(null, PLACES);
+  platform.respond(null, FORECAST);
+  store.refreshWeather(true);
+  platform.respond({ code: 'NETWORK', message: 'No internet connection.' });
+  assert.strictEqual(state.weather.forecast.current.temperature, 3.4);
+  assert.strictEqual(state.weather.error, 'No internet connection.');
+  const errors = () => state.logs.filter(entry => /Weather update failed/.test(entry.text)).length;
+  store.refreshWeather(true);
+  platform.respond({ code: 'NETWORK', message: 'No internet connection.' });
+  assert.strictEqual(errors(), 1);
+});
+
+test('unknown places and cleared locations', () => {
+  const { platform, store, state } = setup({});
+  store.setLocation('Nowhere');
+  platform.respond(null, { results: [] });
+  assert(/No place called "Nowhere"/.test(state.weather.error));
+  store.setLocation('Vilnius');
+  store.setLocation('');
+  assert.strictEqual(state.weather, null);
+  assert.strictEqual(platform.cached.weather, null);
+  platform.respond(null, PLACES); // answer to the abandoned request is ignored
+  assert.strictEqual(state.weather, null);
+  assert.strictEqual(platform.requests.length, 0);
 });
 
 let failures = 0;

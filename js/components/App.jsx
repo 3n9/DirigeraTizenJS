@@ -5,6 +5,7 @@ import { useStore } from './useStore.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
+import { Home } from './Home.jsx';
 
 const HEADINGS = {
     settings: ['Home settings', 'Preferences for the future home screen'],
@@ -26,6 +27,7 @@ function hintText(view) {
         const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
         return 'Up/Down: move · CH▲/▼: page · OK: select · ' + details + ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
     }
+    if (view.page === 'home') return 'Left/Right: menu · Back: exit';
     return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
 }
 
@@ -131,7 +133,7 @@ export function App({ store, platform }) {
                 {heading ? [<h1 key="title">{heading[0]}</h1>, <p key="subtitle">{heading[1]}</p>] : null}
             </div>
             <div id="content">
-                {view.page === 'home' ? <div class="home-blank" /> : (
+                {view.page === 'home' ? <Home state={state} /> : (
                     <div class="layout">
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
                             settings={settings} onFinishEdit={finishEdit}

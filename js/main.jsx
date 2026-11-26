@@ -9,12 +9,15 @@ import { App } from './components/App.jsx';
 
 const platform = typeof tizen === 'undefined'
     ? PreviewPlatform.create({ localStorage, setTimeout })
-    : TizenPlatform.create({ tizen, localStorage, XMLHttpRequest });
+    : TizenPlatform.create({ tizen, webapis: typeof webapis === 'undefined' ? null : webapis, localStorage, XMLHttpRequest });
 const store = Store.create(platform, { log: text => { if (window.console) console.log(text); } });
 
 render(<App store={store} platform={platform} />, document.getElementById('app'));
 store.notice(platform.preview ? 'Browser preview: sample data only.' : 'App started.');
 store.init();
+
+const WEATHER_CHECK_MS = 5 * 60 * 1000; // the store refreshes only when the forecast is older than 20 minutes
+setInterval(() => store.refreshWeather(), WEATHER_CHECK_MS);
 
 if (!platform.preview) {
     TV_KEYS.forEach(name => {
@@ -22,7 +25,12 @@ if (!platform.preview) {
         catch (error) { store.notice('Remote key ' + name + ' unavailable: ' + error.message, 'error'); }
     });
     setInterval(store.heartbeat, Protocol.HEARTBEAT_MS);
+    const screenSaverError = platform.keepScreenOn();
+    if (screenSaverError) store.notice(screenSaverError, 'error');
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) store.heartbeat(); // resumed from background: restart the service promptly
+        if (document.hidden) return;
+        store.heartbeat(); // resumed from background: restart the service promptly
+        store.refreshWeather();
+        platform.keepScreenOn(); // the TV may restore its screen saver while the app is hidden
     });
 }

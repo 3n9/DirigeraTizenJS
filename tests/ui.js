@@ -25,6 +25,16 @@ assert.strictEqual(JSON.stringify(Model.publicState(oldState)).indexOf('old-toke
 assert.strictEqual(Model.normalize({ wallpaper: 'invalid' }).wallpaper, 'midnight');
 assert.strictEqual(Model.normalize({ location: '  Test city  ' }).location, 'Test city');
 
+// ---------- weather ----------
+const Weather = require('../js/weather.js');
+assert.deepStrictEqual(Weather.splitLocation(' Paris , France '), { name: 'Paris', hint: 'france' });
+assert.strictEqual(Weather.describe(0, false).symbol, '☾');
+assert.strictEqual(Weather.describe(63, true).text, 'Rain');
+assert.strictEqual(Weather.describe(1234).text, 'Unknown');
+assert.strictEqual(Weather.degrees(-0.4), '0°');
+assert.strictEqual(Weather.pickPlace('X', { results: [{ name: 'X' }] }), null, 'places without coordinates are rejected');
+assert.throws(() => Weather.parseForecast({}), /no current conditions/);
+
 // ---------- navigation ----------
 let view = Nav.initialView();
 assert.strictEqual(Nav.handleKey(view, K.LEFT, 0).view.page, 'dirigera', 'Left wraps to the last tab');
@@ -106,6 +116,9 @@ async function run() {
   assert.strictEqual(document.body.className, 'wallpaper-midnight');
   assert(/SAMPLE DATA/.test(text('#mode')));
   assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
+
+  assert(/\d{1,2}:\d\d/.test(text('.clock-time')), 'Home shows the clock');
+  assert(/Set a location/.test(text('.weather')));
 
   await press(K.RIGHT);
   assert.strictEqual(text('.tab.selected'), 'Settings');
@@ -194,6 +207,13 @@ async function run() {
   row('Press OK again to forget pairing').click();
   await settle();
   assert(/Pairing forgotten/.test(text('#toast')));
+
+  // Home shows the (sample) weather for the saved location.
+  document.querySelectorAll('.tab')[0].click();
+  await settle();
+  assert(/3°/.test(text('.weather-temp')), 'current temperature');
+  assert.strictEqual(document.querySelectorAll('.forecast-day').length, 4);
+  assert(/Sample city/.test(text('.weather')));
 
   window.close();
   console.log('UI tests passed');

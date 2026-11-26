@@ -7,10 +7,11 @@ const Model = require('../model.js');
 const createCredentialStore = require('../credential-store.js');
 
 const STORAGE_KEY = 'dirigerajs.state';
+const CACHE_PREFIX = 'dirigerajs.cache.';
 const CMD = Protocol.COMMANDS;
 const LAUNCH_WAIT_MS = 8000;
 
-// env: { tizen, localStorage, XMLHttpRequest }
+// env: { tizen, webapis (optional), localStorage, XMLHttpRequest }
 function create(env) {
     const tizen = env.tizen;
     const storage = env.localStorage;
@@ -114,6 +115,49 @@ function create(env) {
         }
     }
 
+    // Disposable data (e.g. the last forecast), so Home is not empty after a restart.
+    const cache = {
+        load(name) {
+            try { return JSON.parse(storage.getItem(CACHE_PREFIX + name) || 'null'); } catch (error) { return null; }
+        },
+        save(name, value) {
+            try {
+                if (value === null) storage.removeItem(CACHE_PREFIX + name);
+                else storage.setItem(CACHE_PREFIX + name, JSON.stringify(value));
+            } catch (error) { /* a cache may be lost */ }
+        }
+    };
+
+    // GET a public JSON API (CORS) from the browser. callback(error, json); error is {code, message}.
+    function getJson(url, timeoutMs, callback) {
+        const xhr = new env.XMLHttpRequest();
+        let done = false;
+        const finish = (error, json) => { if (!done) { done = true; callback(error, json); } };
+        xhr.open('GET', url);
+        xhr.timeout = timeoutMs;
+        xhr.onload = () => {
+            if (xhr.status !== 200) return finish({ code: 'HTTP_' + xhr.status, message: 'Server answered HTTP ' + xhr.status + '.' });
+            try { finish(null, JSON.parse(xhr.responseText)); }
+            catch (error) { finish({ code: 'BAD_JSON', message: 'Server sent an unreadable answer.' }); }
+        };
+        xhr.onerror = () => finish({ code: 'NETWORK', message: 'No internet connection.' });
+        xhr.ontimeout = () => finish({ code: 'TIMEOUT', message: 'Server did not answer in time.' });
+        xhr.send();
+    }
+
+    // Turns the TV's screen saver off while the app is open, so the dashboard stays visible.
+    // Returns null, or a message when the Samsung API is unavailable.
+    function keepScreenOn() {
+        const appcommon = env.webapis && env.webapis.appcommon;
+        if (!appcommon) return 'Screen saver stays on: Samsung webapis unavailable.';
+        try {
+            appcommon.setScreenSaver(appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF, () => {}, () => {});
+            return null;
+        } catch (error) {
+            return 'Screen saver could not be turned off: ' + (error && error.message);
+        }
+    }
+
     // A plain browser request, expected to fail on the hub's self-signed certificate.
     function directHttpsTest(address, callback) {
         const xhr = new env.XMLHttpRequest();
@@ -150,9 +194,12 @@ function create(env) {
         credentials: createCredentialStore(tizen),
         loadSettings,
         saveSettings,
+        cache,
+        getJson,
+        keepScreenOn,
         directHttpsTest,
         quit
     };
 }
 
-module.exports = { create, STORAGE_KEY };
+module.exports = { create, STORAGE_KEY, CACHE_PREFIX };

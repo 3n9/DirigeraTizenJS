@@ -16,6 +16,17 @@ const SAMPLE_INVENTORY = {
     scenes: ['Evening', 'Bright']
 };
 const REPLY_DELAY_MS = 150;
+const CACHE_PREFIX = 'dirigerajs.preview.cache.';
+const SAMPLE_PLACE = { results: [{ name: 'Sample city', country: 'Sample country', country_code: 'XX', latitude: 54.69, longitude: 25.28 }] };
+const SAMPLE_FORECAST = {
+    current: { temperature_2m: 3.4, apparent_temperature: -0.6, weather_code: 3, is_day: 1, wind_speed_10m: 14.2 },
+    daily: {
+        time: ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'],
+        weather_code: [3, 61, 71, 0],
+        temperature_2m_max: [4.1, 5.0, 1.2, -0.4],
+        temperature_2m_min: [-0.8, 1.3, -2.6, -5.1]
+    }
+};
 
 function sampleReply(cmd) {
     switch (cmd) {
@@ -61,6 +72,17 @@ function create(env) {
         saveSettings(settings) {
             storage.setItem(PREVIEW_KEY, JSON.stringify({ location: settings.location, wallpaper: settings.wallpaper }));
         },
+        cache: {
+            load(name) {
+                try { return JSON.parse(storage.getItem(CACHE_PREFIX + name) || 'null'); } catch (error) { return null; }
+            },
+            save(name, value) { storage.setItem(CACHE_PREFIX + name, JSON.stringify(value)); }
+        },
+        // Sample weather for any location; no network request.
+        getJson(url, timeoutMs, callback) {
+            later(() => callback(null, url.indexOf('geocoding') >= 0 ? SAMPLE_PLACE : SAMPLE_FORECAST), REPLY_DELAY_MS);
+        },
+        keepScreenOn: () => null,
         directHttpsTest(address, callback) {
             callback(null, { skipped: 'Browser preview uses sample data; no hub request was sent.' });
         },

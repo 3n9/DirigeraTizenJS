@@ -18,7 +18,18 @@ button { cursor: pointer; }
 main { flex: 1; min-height: 0; padding: 4vh 4vw; }
 #page-heading h1 { margin: 0 0 .3rem; font-size: 2.25rem; font-weight: 600; }
 #page-heading p { margin: 0 0 1.2rem; color: #b4becc; font-size: .95rem; }
-.home-blank { min-height: 65vh; }
+.home { min-height: 65vh; display: flex; flex-direction: column; justify-content: space-between; padding: 2vh 1vw; }
+.clock-time { font-size: 7.5rem; font-weight: 300; line-height: 1; letter-spacing: .02em; }
+.clock-date { margin-top: .6rem; font-size: 1.7rem; color: #c6d0dc; }
+.weather { align-self: flex-start; padding: 1.2rem 1.6rem; background: rgba(12, 20, 30, .7); border-radius: .8rem; }
+.weather.muted, .weather .muted { color: #9eaab9; }
+.weather-now { display: flex; align-items: center; gap: 1.2rem; }
+.weather-symbol { font-size: 3.6rem; color: #f1c988; }
+.weather-temp { font-size: 3.6rem; font-weight: 300; }
+.weather-text { font-size: 1rem; line-height: 1.5; }
+.forecast { display: flex; gap: 2.2rem; margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .12); }
+.forecast-day { text-align: center; font-size: .95rem; }
+.forecast-symbol { height: 2.6rem; line-height: 2.6rem; font-size: 1.8rem; margin: .2rem 0; color: #f1c988; }
 .layout { display: flex; gap: 2.3vw; align-items: flex-start; }
 .rows { width: 52%; max-width: 950px; }
 .row { display: block; width: 100%; margin: 0 0 .55rem; padding: .75rem 1rem; text-align: left; color: #eff3f7; background: rgba(13, 20, 30, .88); border: 3px solid transparent; border-radius: .6rem; }
@@ -57,4 +68,5 @@ footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1.3v
     .tab { padding: .4rem .55rem; }
     .mode { margin-left: auto; }
     #page-heading h1 { font-size: 1.7rem; }
+    .clock-time { font-size: 4.5rem; }
 }
