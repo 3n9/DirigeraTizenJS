@@ -732,6 +732,17 @@ async function run() {
   await press(K.BACK);
   assert($('.weather.focused'));
 
+  document.querySelectorAll('.tab')[1].click();
+  await settle();
+  row('Temperature unit').click();
+  await settle();
+  assert(/Fahrenheit selected/.test(text('#toast')));
+  await settle(6100);
+  assert.strictEqual(text('#toast'), '', 'the toast clears after six seconds');
+  row('Temperature unit').click();
+  await settle();
+  assert(/Celsius selected/.test(text('#toast')), 'a later message appears normally');
+
   window.close();
   console.log('UI tests passed');
 }

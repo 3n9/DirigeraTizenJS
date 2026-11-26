@@ -23,6 +23,7 @@ const LONG_PRESS_MS = 600;
 // A release only counts when no new OK press follows within this time: some TVs report a held
 // key as repeated press/release pairs, which must not read as many short presses.
 const RELEASE_GRACE_MS = 250;
+const TOAST_DURATION_MS = 6000;
 
 // The rows of a light's settings, in order.
 const lightRows = device => (device
@@ -84,6 +85,8 @@ export function App({ store, platform }) {
     const state = useStore(store);
     const settings = state.settings;
     const [view, setView] = useState(Nav.initialView);
+    const [hiddenToastId, setHiddenToastId] = useState(0);
+    const latestNoticeId = state.logs.length ? state.logs[0].id : 0;
     const navigationSound = useRef(null);
     if (!navigationSound.current) navigationSound.current = NavigationSound.create(window);
     const [, setTick] = useState(0); // redraw for timed text (forget confirmation, pairing countdown)
@@ -119,6 +122,12 @@ export function App({ store, platform }) {
         const timer = setInterval(() => setTick(tick => tick + 1), 1000);
         return () => clearInterval(timer);
     }, [pairingWaiting]);
+
+    useEffect(() => {
+        if (!latestNoticeId) return undefined;
+        const timer = setTimeout(() => setHiddenToastId(latestNoticeId), TOAST_DURATION_MS);
+        return () => clearTimeout(timer);
+    }, [latestNoticeId]);
 
     useLayoutEffect(() => { Themes.apply(document.body, settings.theme); }, [settings.theme]);
 
@@ -339,7 +348,7 @@ export function App({ store, platform }) {
         </main>,
         <footer key="footer">
             <span id="hint">{hintText(view, tree.length > 0, section)}</span>
-            <span id="toast" role="status">{state.lastNotice}</span>
+            <span id="toast" role="status">{latestNoticeId !== hiddenToastId ? state.lastNotice : ''}</span>
         </footer>
     ];
 }
