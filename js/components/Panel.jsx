@@ -3,10 +3,40 @@ import { capitalize, groupedFingerprint } from '../rows.js';
 const pad = value => (value < 10 ? '0' : '') + value;
 const clock = time => pad(time.getHours()) + ':' + pad(time.getMinutes()) + ':' + pad(time.getSeconds());
 
+// Tizen TVs report "AppleWebKit/537.36 ... TV Safari/537.36" without a Chrome version, so the
+// Chromium release is estimated from the newest JavaScript features the engine has.
+// Looked up by name: these are probes, not uses (the lint bans calling post-ES2017 APIs).
+const has = (owner, name, type) => typeof owner[name] === (type || 'function');
+const CHROMIUM_FEATURES = [
+    [92, () => has(Array.prototype, 'at')],
+    [85, () => has(String.prototype, 'replaceAll')],
+    [76, () => has(Promise, 'allSettled')],
+    [73, () => has(Object, 'fromEntries')],
+    [71, () => has(window, 'globalThis', 'object')],
+    [69, () => has(Array.prototype, 'flat')],
+    [66, () => has(String.prototype, 'trimStart')],
+    [63, () => has(Promise.prototype, 'finally')]
+];
+
+function chromiumEstimate() {
+    for (let i = 0; i < CHROMIUM_FEATURES.length; i++) {
+        if (CHROMIUM_FEATURES[i][1]()) {
+            const next = i > 0 ? CHROMIUM_FEATURES[i - 1][0] - 1 : 0;
+            const low = CHROMIUM_FEATURES[i][0];
+            return 'Chromium ' + (next ? low + '–' + next : low + '+') + ' (feature check)';
+        }
+    }
+    return 'Chromium older than 63 (feature check)';
+}
+
 function browserEngine() {
     const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent || '';
-    const match = /Chrome\/([\d.]+)/.exec(userAgent);
-    return match ? 'Chrome ' + match[1] : (userAgent || 'unknown');
+    const chrome = /Chrome\/([\d.]+)/.exec(userAgent);
+    const tizen = /Tizen ([\d.]+)/.exec(userAgent);
+    return [
+        chrome ? 'Chrome ' + chrome[1] : chromiumEstimate(),
+        tizen ? 'Tizen ' + tizen[1] : null
+    ].filter(Boolean).join(' · ');
 }
 
 function SettingsPanel({ settings }) {
@@ -49,6 +79,7 @@ function DiagnosticsPanel({ state }) {
             <p>{info ? 'Node ' + info.node + ' · OpenSSL ' + info.openssl : 'Not contacted yet'}</p>
             <p class="muted">{info ? 'TV IPv4: ' + (info.interfaces.join(', ') || 'none') : 'Run service check to view details.'}</p>
             <p class="muted">Browser engine: {browserEngine()}</p>
+            <p class="muted">User agent: {typeof navigator === 'undefined' ? 'unknown' : navigator.userAgent}</p>
             <h2>Log</h2>
             <ol id="log" class="log">
                 {state.logs.map(entry => (
