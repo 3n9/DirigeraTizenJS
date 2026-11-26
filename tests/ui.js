@@ -268,6 +268,7 @@ async function run() {
 
   await press(K.DOWN); await press(K.ENTER); // Theme tree
   assert($('.panel.focused'), 'OK on Theme enters the tree');
+  assert(!/Home preview|Weather data by Open-Meteo/.test(text('.panel')), 'Settings only shows active controls');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node.group .tree-title')).map(node => node.textContent),
     ['Default', 'Fox', 'Kanagawa', 'Rosé Pine', 'Catppuccin']);
   await press(K.ENTER); // Open Default
@@ -401,6 +402,7 @@ async function run() {
   await press(K.ENTER);
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
   assert.strictEqual(text('.forecast-expanded-head h1'), 'Sample city');
+  assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com');
   assert.strictEqual($('.forecast-expanded-head button'), null);
   assert(document.querySelectorAll('.forecast-expanded-symbol.snow').length > 0, 'snow symbols use the larger icon sizing');
   assert(/Precipitation 0\.2 mm/.test(text('.forecast-expanded-grid')));

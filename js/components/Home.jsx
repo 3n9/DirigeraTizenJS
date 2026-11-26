@@ -126,6 +126,7 @@ function ForecastDetails({ weather, location, forecastRef }) {
                 </div>
             ) : <p class="muted">{!location ? 'Set a location in Settings to see the forecast.'
                 : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading forecast…'}</p>}
+            <p class="forecast-credit">Weather data by Open-Meteo.com</p>
         </div>
     );
 }

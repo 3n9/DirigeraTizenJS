@@ -41,15 +41,6 @@ function browserEngine() {
     ].filter(Boolean).join(' · ');
 }
 
-function weatherStatus(state) {
-    const weather = state.weather;
-    if (!state.settings.location) return 'Weather: set a location (e.g. "Vilnius, Lithuania")';
-    if (!weather || weather.loading) return 'Weather: loading…';
-    if (weather.error && !weather.forecast) return 'Weather: ' + weather.error;
-    const place = weather.place ? weather.place.name + (weather.place.country ? ', ' + weather.place.country : '') : '';
-    return 'Weather: ' + place + (weather.error ? ' (last update failed)' : '');
-}
-
 function SettingsPanel({ state, section, tree, focusedNode, onClickNode }) {
     const settings = state.settings;
     return (
@@ -60,10 +51,6 @@ function SettingsPanel({ state, section, tree, focusedNode, onClickNode }) {
                 <p key="hint" class="muted">OK/Right: open a group · OK on a theme: apply it</p>
             ]}
             <InventoryTree nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
-            <h2>Home preview</h2>
-            <p class="muted">Location: {settings.location || 'Not set'}</p>
-            <p class="muted">{weatherStatus(state)}</p>
-            <p class="muted">Weather data by Open-Meteo.com</p>
         </>
     );
 }
