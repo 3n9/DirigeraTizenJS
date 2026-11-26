@@ -1,360 +1,355 @@
 /* App state and actions, independent of the DOM. The UI renders `state` and calls actions;
    every change notifies subscribers. Works with platform/tizen.js or platform/preview.js. */
-(function (root, factory) {
-    'use strict';
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('../shared/protocol.js'), require('./model.js'));
-    } else {
-        root.DirigeraStore = factory(root.DirigeraProtocol, root.DirigeraModel);
-    }
-}(this, (Protocol, Model) => {
-    'use strict';
+'use strict';
 
-    const CMD = Protocol.COMMANDS;
-    const MAX_LOGS = 60;
-    const HUB_PORT = 8443;
-    const idlePairing = () => ({ phase: 'idle', expiresAt: 0 }); // idle | starting | waiting | saving
-    const noop = () => {};
+const Protocol = require('../shared/protocol.js');
+const Model = require('./model.js');
 
-    // options: { log(text) } for console output
-    function create(platform, options) {
-        const log = options && options.log || noop;
-        const listeners = [];
-        const state = {
-            settings: platform.loadSettings(), // address, fingerprint, token (memory only), location, wallpaper
-            credentialReady: false,
-            hubs: [],
-            proposed: null,                     // { address, fingerprint } awaiting the user's trust
-            pairing: idlePairing(),
-            inventory: platform.sampleInventory || null,
-            serviceInfo: null,
-            serviceReachable: null,             // last heartbeat result
-            operation: null,                    // label of the running one-shot request
-            logs: [],                           // newest first: { text, kind, at }
-            lastNotice: ''
+const CMD = Protocol.COMMANDS;
+const MAX_LOGS = 60;
+const HUB_PORT = 8443;
+const idlePairing = () => ({ phase: 'idle', expiresAt: 0 }); // idle | starting | waiting | saving
+const noop = () => {};
+
+// options: { log(text) } for console output
+function create(platform, options) {
+    const log = options && options.log || noop;
+    const listeners = [];
+    const state = {
+        settings: platform.loadSettings(), // address, fingerprint, token (memory only), location, wallpaper
+        credentialReady: false,
+        hubs: [],
+        proposed: null,                     // { address, fingerprint } awaiting the user's trust
+        pairing: idlePairing(),
+        inventory: platform.sampleInventory || null,
+        serviceInfo: null,
+        serviceReachable: null,             // last heartbeat result
+        operation: null,                    // label of the running one-shot request
+        logs: [],                           // newest first: { id, text, kind, at }
+        lastNotice: ''
+    };
+    let pairGeneration = 0;
+    let nextLogId = 1;
+
+    // ---------- plumbing ----------
+
+    function changed() { listeners.forEach(listener => listener(state)); }
+
+    function subscribe(listener) {
+        listeners.push(listener);
+        return () => {
+            const index = listeners.indexOf(listener);
+            if (index >= 0) listeners.splice(index, 1);
         };
-        let pairGeneration = 0;
+    }
 
-        // ---------- plumbing ----------
+    function notice(text, kind) {
+        state.logs.unshift({ id: nextLogId++, text, kind: kind || '', at: new Date() });
+        if (state.logs.length > MAX_LOGS) state.logs.pop();
+        state.lastNotice = text;
+        log('[DirigeraJS] ' + text);
+        changed();
+    }
 
-        function changed() { listeners.forEach(listener => listener(state)); }
+    // Only public fields are handed to the platform; the token lives in secure storage only.
+    function persist() {
+        try { platform.saveSettings(Model.publicState(state.settings)); }
+        catch (error) { notice('Settings could not be saved on this device.', 'error'); }
+    }
 
-        function subscribe(listener) {
-            listeners.push(listener);
-            return () => {
-                const index = listeners.indexOf(listener);
-                if (index >= 0) listeners.splice(index, 1);
-            };
-        }
+    const isBusy = () => state.operation !== null || state.pairing.phase !== 'idle';
 
-        function notice(text, kind) {
-            state.logs.unshift({ text, kind: kind || '', at: new Date() });
-            if (state.logs.length > MAX_LOGS) state.logs.pop();
-            state.lastNotice = text;
-            log('[DirigeraJS] ' + text);
-            changed();
-        }
-
-        // Only public fields are handed to the platform; the token lives in secure storage only.
-        function persist() {
-            try { platform.saveSettings(Model.publicState(state.settings)); }
-            catch (error) { notice('Settings could not be saved on this device.', 'error'); }
-        }
-
-        const isBusy = () => state.operation !== null || state.pairing.phase !== 'idle';
-
-        function canAct(needCredentials) {
-            if (needCredentials !== false && !state.credentialReady) {
-                notice('Loading secure pairing data. Please wait.');
-                return false;
-            }
-            if (isBusy()) {
-                notice('Please wait for the current operation.');
-                return false;
-            }
-            return true;
-        }
-
-        function requireAddress() {
-            if (Model.validAddress(state.settings.address)) return true;
-            notice('Enter a valid hub IPv4 address first.', 'error');
+    function canAct(needCredentials) {
+        if (needCredentials !== false && !state.credentialReady) {
+            notice('Loading secure pairing data. Please wait.');
             return false;
         }
-
-        function hubArgs(extra) {
-            return Object.assign({ address: state.settings.address, fingerprint: state.settings.fingerprint }, extra);
+        if (isBusy()) {
+            notice('Please wait for the current operation.');
+            return false;
         }
-
-        // ---------- pairing data ----------
-
-        // Removes the token from secure storage and memory. False if secure storage refused.
-        function dropToken() {
-            const error = platform.credentials.clear();
-            if (error) {
-                notice('Could not remove saved token: ' + error.message, 'error');
-                return false;
-            }
-            state.settings.token = null;
-            state.inventory = null;
-            return true;
-        }
-
-        function stopPairing() {
-            if (state.pairing.phase === 'idle') return;
-            pairGeneration++;
-            state.pairing = idlePairing();
-            platform.call(CMD.PAIR_CANCEL, null, 5000, noop);
-        }
-
-        // Forget everything tied to the current hub identity (token, pin, pending trust, pairing).
-        function resetPairing() {
-            if (!dropToken()) return false;
-            stopPairing();
-            state.settings.fingerprint = null;
-            state.proposed = null;
-            return true;
-        }
-
-        function handleError(label, error) {
-            notice(label + ' failed [' + error.code + ']: ' + error.message, 'error');
-            if (error.code === 'CERT_CHANGED' && error.fingerprint) {
-                state.proposed = { address: state.settings.address, fingerprint: error.fingerprint };
-            }
-            if (error.code === 'UNAUTHORIZED' && dropToken()) persist();
-        }
-
-        // One-shot service request with busy tracking and shared error handling.
-        function run(label, cmd, args, timeoutMs, onSuccess) {
-            state.operation = label;
-            notice(label + '…');
-            platform.call(cmd, args, timeoutMs, (error, result) => {
-                state.operation = null;
-                if (error) handleError(label, error);
-                else onSuccess(result);
-                changed();
-            });
-        }
-
-        // ---------- lifecycle ----------
-
-        function init() {
-            persist(); // rewrites saved settings without any legacy plaintext token
-            platform.credentials.load((error, token) => {
-                state.credentialReady = true;
-                if (error) {
-                    notice('Secure token storage unavailable; pair again: ' + error.message, 'error');
-                } else if (token && state.settings.fingerprint && Model.validAddress(state.settings.address)) {
-                    state.settings.token = token;
-                } else if (token) {
-                    const orphanError = platform.credentials.clear();
-                    if (orphanError) notice('Could not remove an orphaned token: ' + orphanError.message, 'error');
-                }
-                changed();
-            });
-            if (platform.preview) return;
-            platform.call(CMD.INFO, null, 12000, (error, info) => {
-                state.serviceReachable = !error;
-                if (error) notice('Service check failed: ' + error.message, 'error');
-                else { state.serviceInfo = info; notice('Hub service available.', 'ok'); }
-            });
-        }
-
-        // Keeps the service alive while the UI runs and relaunches it after a suspend.
-        function heartbeat() {
-            platform.call(CMD.PING, null, 5000, error => {
-                const reachable = !error;
-                if (reachable === state.serviceReachable) return;
-                const wasDown = state.serviceReachable === false;
-                state.serviceReachable = reachable;
-                if (!reachable) notice('Hub service unreachable: ' + error.message, 'error');
-                else if (wasDown) notice('Hub service available again.', 'ok');
-                else changed();
-            });
-        }
-
-        function quit() {
-            if (!platform.quit()) notice('Browser preview stays open; use the browser tab to close it.');
-        }
-
-        // ---------- settings ----------
-
-        function setLocation(value) {
-            state.settings.location = String(value || '').trim().slice(0, 80);
-            persist();
-            notice(state.settings.location ? 'Location saved.' : 'Location cleared.', 'ok');
-        }
-
-        function setWallpaper(name) {
-            if (Model.WALLPAPERS.indexOf(name) < 0) return;
-            state.settings.wallpaper = name;
-            persist();
-            notice('Wallpaper saved.');
-        }
-
-        // ---------- hub ----------
-
-        function setAddress(address) {
-            if (!Model.validAddress(address)) {
-                notice('Enter a valid IPv4 address.', 'error');
-                return false;
-            }
-            if (address === state.settings.address) return true;
-            if (!canAct() || !resetPairing()) return false;
-            state.settings.address = address;
-            persist();
-            notice('Hub address updated; previous pairing cleared.');
-            return true;
-        }
-
-        function pickHub(hub) {
-            if (setAddress(hub.address) && hub.port !== HUB_PORT) {
-                notice('Hub advertises port ' + hub.port + '; this app uses ' + HUB_PORT + '.');
-            }
-        }
-
-        function scan() {
-            if (!canAct()) return;
-            run('Hub discovery', CMD.SCAN, { timeoutMs: 4000 }, 15000, result => {
-                state.hubs = result.hubs;
-                notice('Found ' + state.hubs.length + ' hub(s).' + (state.hubs.length ? '' : ' Enter the IP manually.'),
-                    state.hubs.length ? 'ok' : 'error');
-                result.notes.forEach(note => notice('Scan: ' + note));
-            });
-        }
-
-        function checkStatus() {
-            if (!canAct() || !requireAddress()) return;
-            run('Hub status', CMD.STATUS, hubArgs(), 15000, status => {
-                notice('Hub API ' + status.apiVersion + (status.model ? ' · ' + status.model : ''), 'ok');
-                if (!state.settings.fingerprint) {
-                    state.proposed = { address: state.settings.address, fingerprint: status.fingerprint };
-                    notice('Compare the shown SHA-256 fingerprint with a trusted reading before accepting it.');
-                }
-            });
-        }
-
-        function trustProposed() {
-            if (!canAct()) return;
-            const proposed = state.proposed;
-            if (!proposed || proposed.address !== state.settings.address) {
-                notice('Check this hub again before trusting its certificate.', 'error');
-                return;
-            }
-            if (!dropToken()) return;
-            state.settings.fingerprint = proposed.fingerprint;
-            state.proposed = null;
-            persist();
-            notice('Certificate trusted.', 'ok');
-        }
-
-        function startPairing() {
-            if (!canAct()) return;
-            if (!state.settings.fingerprint) {
-                notice('Trust the hub certificate before pairing.', 'error');
-                return;
-            }
-            const generation = ++pairGeneration;
-            const current = () => generation === pairGeneration;
-            state.pairing = { phase: 'starting', expiresAt: 0 };
-            notice('Pairing start…');
-            platform.call(CMD.PAIR_BEGIN, hubArgs(), 15000, (error, begun) => {
-                if (!current()) return;
-                if (error) {
-                    state.pairing = idlePairing();
-                    return handleError('Pairing start', error);
-                }
-                state.pairing = { phase: 'waiting', expiresAt: Date.now() + begun.expiresInSeconds * 1000 };
-                notice('Press the action button on your DIRIGERA hub. Waiting up to ' + begun.expiresInSeconds + ' seconds…', 'ok');
-                platform.call(CMD.PAIR_WAIT, hubArgs(), 75000, (waitError, result) => {
-                    if (!current()) return;
-                    if (waitError) {
-                        state.pairing = idlePairing();
-                        return handleError('Pairing', waitError);
-                    }
-                    state.pairing = { phase: 'saving', expiresAt: 0 };
-                    changed();
-                    platform.credentials.save(result.token, saveError => {
-                        if (!current()) return;
-                        state.pairing = idlePairing();
-                        if (saveError) {
-                            notice('Pairing succeeded, but secure token storage failed. Pair again: ' + saveError.message, 'error');
-                            return;
-                        }
-                        state.settings.token = result.token;
-                        notice(platform.preview ? 'Sample pairing completed.' : 'Paired. Token saved in ' + platform.tokenStoreName + '.', 'ok');
-                    });
-                });
-            });
-        }
-
-        function cancelPairing() {
-            if (state.pairing.phase === 'idle') return;
-            stopPairing();
-            notice('Pairing cancelled.');
-        }
-
-        function refreshInventory() {
-            if (!canAct()) return;
-            if (!state.settings.token) {
-                notice('Pair with the hub first.', 'error');
-                return;
-            }
-            run('Inventory', CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, inventory => {
-                state.inventory = inventory;
-                notice('Loaded ' + inventory.rooms.length + ' rooms, ' + inventory.devices.length + ' devices and ' +
-                    inventory.scenes.length + ' scenes.', 'ok');
-            });
-        }
-
-        function forgetPairing() {
-            if (!canAct() || !resetPairing()) return;
-            persist();
-            notice('Pairing forgotten.', 'ok');
-        }
-
-        // ---------- diagnostics ----------
-
-        function loadServiceInfo() {
-            if (!canAct(false)) return;
-            run('Service info', CMD.INFO, null, 12000, info => {
-                state.serviceInfo = info;
-                state.serviceReachable = true;
-                notice('Service: Node ' + info.node + ', OpenSSL ' + info.openssl, 'ok');
-            });
-        }
-
-        function directHttpsTest() {
-            if (!requireAddress()) return;
-            platform.directHttpsTest(state.settings.address, (error, result) => {
-                if (error) notice(error.message, 'error');
-                else if (result.skipped) notice(result.skipped);
-                else notice('Browser HTTPS returned HTTP ' + result.status + '.', 'ok');
-            });
-        }
-
-        return {
-            state,
-            subscribe,
-            notice,
-            isBusy,
-            init,
-            heartbeat,
-            quit,
-            setLocation,
-            setWallpaper,
-            setAddress,
-            pickHub,
-            scan,
-            checkStatus,
-            trustProposed,
-            startPairing,
-            cancelPairing,
-            refreshInventory,
-            forgetPairing,
-            loadServiceInfo,
-            directHttpsTest
-        };
+        return true;
     }
 
-    return { create };
-}));
+    function requireAddress() {
+        if (Model.validAddress(state.settings.address)) return true;
+        notice('Enter a valid hub IPv4 address first.', 'error');
+        return false;
+    }
+
+    function hubArgs(extra) {
+        return Object.assign({ address: state.settings.address, fingerprint: state.settings.fingerprint }, extra);
+    }
+
+    // ---------- pairing data ----------
+
+    // Removes the token from secure storage and memory. False if secure storage refused.
+    function dropToken() {
+        const error = platform.credentials.clear();
+        if (error) {
+            notice('Could not remove saved token: ' + error.message, 'error');
+            return false;
+        }
+        state.settings.token = null;
+        state.inventory = null;
+        return true;
+    }
+
+    function stopPairing() {
+        if (state.pairing.phase === 'idle') return;
+        pairGeneration++;
+        state.pairing = idlePairing();
+        platform.call(CMD.PAIR_CANCEL, null, 5000, noop);
+    }
+
+    // Forget everything tied to the current hub identity (token, pin, pending trust, pairing).
+    function resetPairing() {
+        if (!dropToken()) return false;
+        stopPairing();
+        state.settings.fingerprint = null;
+        state.proposed = null;
+        return true;
+    }
+
+    function handleError(label, error) {
+        notice(label + ' failed [' + error.code + ']: ' + error.message, 'error');
+        if (error.code === 'CERT_CHANGED' && error.fingerprint) {
+            state.proposed = { address: state.settings.address, fingerprint: error.fingerprint };
+        }
+        if (error.code === 'UNAUTHORIZED' && dropToken()) persist();
+    }
+
+    // One-shot service request with busy tracking and shared error handling.
+    function run(label, cmd, args, timeoutMs, onSuccess) {
+        state.operation = label;
+        notice(label + '…');
+        platform.call(cmd, args, timeoutMs, (error, result) => {
+            state.operation = null;
+            if (error) handleError(label, error);
+            else onSuccess(result);
+            changed();
+        });
+    }
+
+    // ---------- lifecycle ----------
+
+    function init() {
+        persist(); // rewrites saved settings without any legacy plaintext token
+        platform.credentials.load((error, token) => {
+            state.credentialReady = true;
+            if (error) {
+                notice('Secure token storage unavailable; pair again: ' + error.message, 'error');
+            } else if (token && state.settings.fingerprint && Model.validAddress(state.settings.address)) {
+                state.settings.token = token;
+            } else if (token) {
+                const orphanError = platform.credentials.clear();
+                if (orphanError) notice('Could not remove an orphaned token: ' + orphanError.message, 'error');
+            }
+            changed();
+        });
+        if (platform.preview) return;
+        platform.call(CMD.INFO, null, 12000, (error, info) => {
+            state.serviceReachable = !error;
+            if (error) notice('Service check failed: ' + error.message, 'error');
+            else { state.serviceInfo = info; notice('Hub service available.', 'ok'); }
+        });
+    }
+
+    // Keeps the service alive while the UI runs and relaunches it after a suspend.
+    function heartbeat() {
+        platform.call(CMD.PING, null, 5000, error => {
+            const reachable = !error;
+            if (reachable === state.serviceReachable) return;
+            const wasDown = state.serviceReachable === false;
+            state.serviceReachable = reachable;
+            if (!reachable) notice('Hub service unreachable: ' + error.message, 'error');
+            else if (wasDown) notice('Hub service available again.', 'ok');
+            else changed();
+        });
+    }
+
+    function quit() {
+        if (!platform.quit()) notice('Browser preview stays open; use the browser tab to close it.');
+    }
+
+    // ---------- settings ----------
+
+    function setLocation(value) {
+        state.settings.location = String(value || '').trim().slice(0, 80);
+        persist();
+        notice(state.settings.location ? 'Location saved.' : 'Location cleared.', 'ok');
+    }
+
+    function setWallpaper(name) {
+        if (Model.WALLPAPERS.indexOf(name) < 0) return;
+        state.settings.wallpaper = name;
+        persist();
+        notice('Wallpaper saved.');
+    }
+
+    // ---------- hub ----------
+
+    function setAddress(address) {
+        if (!Model.validAddress(address)) {
+            notice('Enter a valid IPv4 address.', 'error');
+            return false;
+        }
+        if (address === state.settings.address) return true;
+        if (!canAct() || !resetPairing()) return false;
+        state.settings.address = address;
+        persist();
+        notice('Hub address updated; previous pairing cleared.');
+        return true;
+    }
+
+    function pickHub(hub) {
+        if (setAddress(hub.address) && hub.port !== HUB_PORT) {
+            notice('Hub advertises port ' + hub.port + '; this app uses ' + HUB_PORT + '.');
+        }
+    }
+
+    function scan() {
+        if (!canAct()) return;
+        run('Hub discovery', CMD.SCAN, { timeoutMs: 4000 }, 15000, result => {
+            state.hubs = result.hubs;
+            notice('Found ' + state.hubs.length + ' hub(s).' + (state.hubs.length ? '' : ' Enter the IP manually.'),
+                state.hubs.length ? 'ok' : 'error');
+            result.notes.forEach(note => notice('Scan: ' + note));
+        });
+    }
+
+    function checkStatus() {
+        if (!canAct() || !requireAddress()) return;
+        run('Hub status', CMD.STATUS, hubArgs(), 15000, status => {
+            notice('Hub API ' + status.apiVersion + (status.model ? ' · ' + status.model : ''), 'ok');
+            if (!state.settings.fingerprint) {
+                state.proposed = { address: state.settings.address, fingerprint: status.fingerprint };
+                notice('Compare the shown SHA-256 fingerprint with a trusted reading before accepting it.');
+            }
+        });
+    }
+
+    function trustProposed() {
+        if (!canAct()) return;
+        const proposed = state.proposed;
+        if (!proposed || proposed.address !== state.settings.address) {
+            notice('Check this hub again before trusting its certificate.', 'error');
+            return;
+        }
+        if (!dropToken()) return;
+        state.settings.fingerprint = proposed.fingerprint;
+        state.proposed = null;
+        persist();
+        notice('Certificate trusted.', 'ok');
+    }
+
+    function startPairing() {
+        if (!canAct()) return;
+        if (!state.settings.fingerprint) {
+            notice('Trust the hub certificate before pairing.', 'error');
+            return;
+        }
+        const generation = ++pairGeneration;
+        const current = () => generation === pairGeneration;
+        state.pairing = { phase: 'starting', expiresAt: 0 };
+        notice('Pairing start…');
+        platform.call(CMD.PAIR_BEGIN, hubArgs(), 15000, (error, begun) => {
+            if (!current()) return;
+            if (error) {
+                state.pairing = idlePairing();
+                return handleError('Pairing start', error);
+            }
+            state.pairing = { phase: 'waiting', expiresAt: Date.now() + begun.expiresInSeconds * 1000 };
+            notice('Press the action button on your DIRIGERA hub. Waiting up to ' + begun.expiresInSeconds + ' seconds…', 'ok');
+            platform.call(CMD.PAIR_WAIT, hubArgs(), 75000, (waitError, result) => {
+                if (!current()) return;
+                if (waitError) {
+                    state.pairing = idlePairing();
+                    return handleError('Pairing', waitError);
+                }
+                state.pairing = { phase: 'saving', expiresAt: 0 };
+                changed();
+                platform.credentials.save(result.token, saveError => {
+                    if (!current()) return;
+                    state.pairing = idlePairing();
+                    if (saveError) {
+                        notice('Pairing succeeded, but secure token storage failed. Pair again: ' + saveError.message, 'error');
+                        return;
+                    }
+                    state.settings.token = result.token;
+                    notice(platform.preview ? 'Sample pairing completed.' : 'Paired. Token saved in ' + platform.tokenStoreName + '.', 'ok');
+                });
+            });
+        });
+    }
+
+    function cancelPairing() {
+        if (state.pairing.phase === 'idle') return;
+        stopPairing();
+        notice('Pairing cancelled.');
+    }
+
+    function refreshInventory() {
+        if (!canAct()) return;
+        if (!state.settings.token) {
+            notice('Pair with the hub first.', 'error');
+            return;
+        }
+        run('Inventory', CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, inventory => {
+            state.inventory = inventory;
+            notice('Loaded ' + inventory.rooms.length + ' rooms, ' + inventory.devices.length + ' devices and ' +
+                inventory.scenes.length + ' scenes.', 'ok');
+        });
+    }
+
+    function forgetPairing() {
+        if (!canAct() || !resetPairing()) return;
+        persist();
+        notice('Pairing forgotten.', 'ok');
+    }
+
+    // ---------- diagnostics ----------
+
+    function loadServiceInfo() {
+        if (!canAct(false)) return;
+        run('Service info', CMD.INFO, null, 12000, info => {
+            state.serviceInfo = info;
+            state.serviceReachable = true;
+            notice('Service: Node ' + info.node + ', OpenSSL ' + info.openssl, 'ok');
+        });
+    }
+
+    function directHttpsTest() {
+        if (!requireAddress()) return;
+        platform.directHttpsTest(state.settings.address, (error, result) => {
+            if (error) notice(error.message, 'error');
+            else if (result.skipped) notice(result.skipped);
+            else notice('Browser HTTPS returned HTTP ' + result.status + '.', 'ok');
+        });
+    }
+
+    return {
+        state,
+        subscribe,
+        notice,
+        isBusy,
+        init,
+        heartbeat,
+        quit,
+        setLocation,
+        setWallpaper,
+        setAddress,
+        pickHub,
+        scan,
+        checkStatus,
+        trustProposed,
+        startPairing,
+        cancelPairing,
+        refreshInventory,
+        forgetPairing,
+        loadServiceInfo,
+        directHttpsTest
+    };
+}
+
+module.exports = { create };

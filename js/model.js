@@ -1,46 +1,26 @@
-/* Shared, dependency-free state and remote navigation rules (ES5). */
-(function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('../shared/validate.js'));
-    else root.DirigeraModel = factory(root.DirigeraValidate);
-}(this, function (Validate) {
-    'use strict';
+/* Saved-settings shape and normalization. */
+'use strict';
 
-    var WALLPAPERS = ['midnight', 'ocean', 'forest'];
+const Validate = require('../shared/validate.js');
 
-    var validAddress = Validate.validAddress;
+const WALLPAPERS = ['midnight', 'ocean', 'forest'];
 
-    function normalize(saved) {
-        saved = saved && typeof saved === 'object' ? saved : {};
-        var wallpaper = WALLPAPERS.indexOf(saved.wallpaper) >= 0 ? saved.wallpaper : 'midnight';
-        var location = typeof saved.location === 'string' ? saved.location.replace(/^\s+|\s+$/g, '').slice(0, 80) : '';
-        var fingerprint = Validate.validFingerprint(saved.fingerprint)
-            ? saved.fingerprint.toUpperCase() : null;
-        return {
-            address: validAddress(saved.address) ? saved.address : '',
-            fingerprint: fingerprint,
-            token: null,
-            location: location,
-            wallpaper: wallpaper
-        };
-    }
+// Accepts anything read from storage; returns a complete, valid settings object.
+// The token is never read from storage: it lives in the platform's secure store.
+function normalize(saved) {
+    saved = saved && typeof saved === 'object' ? saved : {};
+    return {
+        address: Validate.validAddress(saved.address) ? saved.address : '',
+        fingerprint: Validate.validFingerprint(saved.fingerprint) ? saved.fingerprint.toUpperCase() : null,
+        token: null,
+        location: typeof saved.location === 'string' ? saved.location.trim().slice(0, 80) : '',
+        wallpaper: WALLPAPERS.indexOf(saved.wallpaper) >= 0 ? saved.wallpaper : 'midnight'
+    };
+}
 
-    function move(index, direction, count) {
-        if (!count) return 0;
-        return (index + direction + count) % count;
-    }
+// The fields that may be written to plain storage.
+function publicState(settings) {
+    return { address: settings.address, fingerprint: settings.fingerprint, location: settings.location, wallpaper: settings.wallpaper };
+}
 
-    function publicState(state) {
-        return { address: state.address, fingerprint: state.fingerprint,
-            location: state.location, wallpaper: state.wallpaper };
-    }
-
-    function backTarget(page, region) {
-        if (page === 'diagnostics') return 'dirigera';
-        if (region === 'content') return 'tabs';
-        return 'exit';
-    }
-
-    return { WALLPAPERS: WALLPAPERS, validAddress: validAddress, normalize: normalize,
-        publicState: publicState,
-        move: move, backTarget: backTarget };
-}));
+module.exports = { WALLPAPERS, validAddress: Validate.validAddress, normalize, publicState };

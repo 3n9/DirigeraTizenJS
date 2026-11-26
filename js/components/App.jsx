@@ -1,0 +1,125 @@
+import { useState, useLayoutEffect, useRef } from 'preact/hooks';
+import * as Nav from '../nav.js';
+import { buildRows } from '../rows.js';
+import { useStore } from './useStore.js';
+import { TabBar } from './TabBar.jsx';
+import { RowList } from './RowList.jsx';
+import { Panel } from './Panel.jsx';
+
+const HEADINGS = {
+    settings: ['Home settings', 'Preferences for the future home screen'],
+    dirigera: ['DIRIGERA hub', 'Connect, pair, and browse hub inventory'],
+    diagnostics: ['Diagnostics', 'Connectivity details and test results']
+};
+const FORGET_CONFIRM_MS = 5000;
+
+function modeText(platform, state) {
+    if (platform.preview) return 'SAMPLE DATA · BROWSER PREVIEW';
+    if (state.pairing.phase !== 'idle') return 'PAIRING';
+    return state.settings.token ? 'PAIRED' : 'NOT PAIRED';
+}
+
+function hintText(view) {
+    if (view.editing) return 'OK: save · Back: cancel';
+    if (view.page === 'diagnostics') return 'Up/Down: move · OK: select · Back: Dirigera';
+    return 'Left/Right: menu · Down: choices · OK: select · Back: menu / exit';
+}
+
+export function App({ store, platform }) {
+    const state = useStore(store);
+    const settings = state.settings;
+    const [view, setView] = useState(Nav.initialView);
+    const [, setTick] = useState(0); // redraw when the forget confirmation expires
+
+    const rows = buildRows(view.page, state, view, Date.now());
+    const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
+
+    useLayoutEffect(() => { document.body.className = 'wallpaper-' + settings.wallpaper; }, [settings.wallpaper]);
+
+    function confirmForget() {
+        if (Date.now() >= view.forgetArmedUntil) {
+            setView(current => ({ ...current, forgetArmedUntil: Date.now() + FORGET_CONFIRM_MS }));
+            setTimeout(() => setTick(tick => tick + 1), FORGET_CONFIRM_MS + 100);
+            return;
+        }
+        setView(current => ({ ...current, forgetArmedUntil: 0 }));
+        store.forgetPairing();
+    }
+
+    const startEdit = field => setView(current => ({ ...current, editing: field }));
+
+    function finishEdit(field, commit, value) {
+        setView(current => ({ ...current, editing: null }));
+        if (!commit) return;
+        if (field === 'address') store.setAddress(value);
+        else store.setLocation(value);
+    }
+
+    const actions = {
+        location: () => startEdit('location'),
+        address: () => startEdit('address'),
+        wallpaper: row => store.setWallpaper(row.wallpaper),
+        scan: store.scan,
+        pick: row => store.pickHub(row.hub),
+        status: store.checkStatus,
+        trust: store.trustProposed,
+        pairBegin: store.startPairing,
+        pairCancel: store.cancelPairing,
+        inventory: store.refreshInventory,
+        forget: confirmForget,
+        diagnostics: () => setView(current => Nav.showPage(current, 'diagnostics')),
+        return: () => setView(current => Nav.showPage(current, 'dirigera')),
+        service: store.loadServiceInfo,
+        direct: store.directHttpsTest
+    };
+
+    function activate(row) {
+        const action = row && !row.disabled && actions[row.id];
+        if (action) action(row);
+    }
+
+    // The document listener is registered once, right after the first render, and always calls the latest handler.
+    const onKey = useRef(null);
+    onKey.current = event => {
+        const result = Nav.handleKey({ ...view, rowIndex }, event.keyCode, rows.length);
+        if (!result) return;
+        event.preventDefault();
+        if (result.effect === 'activate') activate(rows[rowIndex]);
+        else if (result.effect === 'quit') store.quit();
+        else setView(result.view);
+    };
+    useLayoutEffect(() => {
+        const listener = event => onKey.current(event);
+        document.addEventListener('keydown', listener);
+        return () => document.removeEventListener('keydown', listener);
+    }, []);
+
+    const heading = HEADINGS[view.page];
+    return [
+        <header key="top" class="topbar">
+            <div class="brand">DIRIGERA</div>
+            <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={view.region === 'tabs'}
+                onSelect={index => setView(current => Nav.selectTab(current, index))} />
+            <div id="mode" class="mode">{modeText(platform, state)}</div>
+        </header>,
+        <main key="main" id="main" aria-live="polite">
+            <div id="page-heading">
+                {heading ? [<h1 key="title">{heading[0]}</h1>, <p key="subtitle">{heading[1]}</p>] : null}
+            </div>
+            <div id="content">
+                {view.page === 'home' ? <div class="home-blank" /> : (
+                    <div class="layout">
+                        <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
+                            settings={settings} onFinishEdit={finishEdit}
+                            onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
+                        <Panel page={view.page} state={state} />
+                    </div>
+                )}
+            </div>
+        </main>,
+        <footer key="footer">
+            <span id="hint">{hintText(view)}</span>
+            <span id="toast" role="status">{state.lastNotice}</span>
+        </footer>
+    ];
+}

@@ -1,151 +1,154 @@
-/* Dependency-free state and browser-preview smoke tests. */
 'use strict';
-var assert = require('assert');
-var fs = require('fs');
-var path = require('path');
-var vm = require('vm');
-var root = path.join(__dirname, '..');
-var Model = require('../js/model.js');
+// UI tests: pure model/navigation/rows checks, then the real esbuild bundle (Preact)
+// running in jsdom in browser-preview mode, driven with remote-control key codes.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const esbuild = require('esbuild');
+const espree = require('espree');
+const { JSDOM } = require('jsdom');
+const { bundleOptions } = require('../scripts/build.js');
+const Model = require('../js/model.js');
+const Nav = require('../js/nav.js');
+const { buildRows } = require('../js/rows.js');
 
-assert.deepStrictEqual(Model.normalize({}), {
-  address: '', fingerprint: null, token: null, location: '', wallpaper: 'midnight'
-});
-var pin = new Array(65).join('a');
-var oldState = Model.normalize({ address: '192.168.1.20', fingerprint: pin, token: 'old-token' });
-assert.strictEqual(oldState.address, '192.168.1.20');
+const root = path.join(__dirname, '..');
+const K = Nav.KEY;
+
+// ---------- model ----------
+assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, location: '', wallpaper: 'midnight' });
+const pin = 'a'.repeat(64);
+const oldState = Model.normalize({ address: '192.168.1.20', fingerprint: pin, token: 'old-token' });
 assert.strictEqual(oldState.fingerprint, pin.toUpperCase());
-assert.strictEqual(oldState.token, null);
+assert.strictEqual(oldState.token, null, 'plaintext tokens from older versions are never loaded');
 assert.strictEqual(JSON.stringify(Model.publicState(oldState)).indexOf('old-token'), -1);
-assert.strictEqual(Model.normalize({ token: 'orphan', wallpaper: 'invalid' }).token, null);
-assert.strictEqual(Model.normalize({ location: '  Test city  ', wallpaper: 'ocean' }).location, 'Test city');
-assert.strictEqual(Model.move(0, -1, 3), 2);
-assert.strictEqual(Model.backTarget('diagnostics', 'content'), 'dirigera');
-assert.strictEqual(Model.backTarget('settings', 'content'), 'tabs');
-assert.strictEqual(Model.backTarget('home', 'tabs'), 'exit');
+assert.strictEqual(Model.normalize({ wallpaper: 'invalid' }).wallpaper, 'midnight');
+assert.strictEqual(Model.normalize({ location: '  Test city  ' }).location, 'Test city');
 
-function Element(tag) {
-  this.tagName = tag.toUpperCase();
-  this.children = [];
-  this.listeners = {};
-  this.className = '';
-  this.textContent = '';
-  this.value = '';
-  this.id = '';
-}
-Element.prototype.appendChild = function (child) { this.children.push(child); return child; };
-Element.prototype.setAttribute = function () {};
-Element.prototype.addEventListener = function (name, fn) { this.listeners[name] = fn; };
-Element.prototype.focus = function () {};
-Element.prototype.blur = function () { if (this.listeners.blur) this.listeners.blur(); };
-Element.prototype.scrollIntoView = function () {};
-Object.defineProperty(Element.prototype, 'innerHTML', {
-  set: function () { this.children = []; }, get: function () { return ''; }
-});
+// ---------- navigation ----------
+let view = Nav.initialView();
+assert.strictEqual(Nav.handleKey(view, K.LEFT, 0).view.page, 'dirigera', 'Left wraps to the last tab');
+assert.strictEqual(Nav.handleKey(view, K.DOWN, 0).view.region, 'tabs', 'Home has no rows to enter');
+assert.strictEqual(Nav.handleKey(view, K.BACK, 0).effect, 'quit');
+assert.strictEqual(Nav.handleKey(view, 49, 0), null, 'unhandled keys keep browser defaults');
+view = Nav.handleKey(Nav.selectTab(view, 1), K.DOWN, 3).view;
+assert.deepStrictEqual([view.region, view.rowIndex], ['content', 0]);
+view = Nav.handleKey(Nav.handleKey(Nav.handleKey(view, K.DOWN, 3).view, K.DOWN, 3).view, K.DOWN, 3).view;
+assert.strictEqual(view.rowIndex, 2, 'Down stops at the last row');
+assert.strictEqual(Nav.handleKey(view, K.ENTER, 3).effect, 'activate');
+assert.strictEqual(Nav.handleKey(view, K.BACK, 3).view.region, 'tabs');
+assert.strictEqual(Nav.handleKey(Nav.showPage(view, 'diagnostics'), K.BACK, 3).view.page, 'dirigera');
+assert.strictEqual(Nav.handleKey({ ...view, editing: 'location' }, K.DOWN, 3), null, 'text entry owns the keys');
 
-var nodes = {};
-['tabs', 'mode', 'page-heading', 'content', 'hint', 'toast'].forEach(function (id) {
-  nodes[id] = new Element('div');
-  nodes[id].id = id;
-});
-var document = {
-  body: new Element('body'),
-  listeners: {},
-  createElement: function (tag) { return new Element(tag); },
-  getElementById: function (id) {
-    if (nodes[id]) return nodes[id];
-    return find(function (node) { return node.id === id; });
-  },
-  querySelector: function (selector) {
-    if (selector === '.row.focused') return find(function (node) {
-      return node.className.indexOf('row') >= 0 && node.className.indexOf('focused') >= 0;
-    });
-    return null;
-  },
-  addEventListener: function (name, fn) { this.listeners[name] = fn; }
+// ---------- rows ----------
+const baseState = {
+  settings: Model.normalize({ address: '192.168.1.20', fingerprint: pin }), credentialReady: true, hubs: [],
+  proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: ['A'], devices: [], scenes: [] }
 };
-function walk(node, predicate) {
-  if (predicate(node)) return node;
-  for (var i = 0; i < node.children.length; i++) {
-    var match = walk(node.children[i], predicate);
-    if (match) return match;
-  }
-  return null;
-}
-function find(predicate) {
-  for (var key in nodes) if (Object.prototype.hasOwnProperty.call(nodes, key)) {
-    var match = walk(nodes[key], predicate);
-    if (match) return match;
-  }
-  return null;
-}
-var saved = {};
-var localStorage = {
-  getItem: function (key) { return saved[key] || null; },
-  setItem: function (key, value) { saved[key] = value; }
-};
-var window = { DirigeraModel: Model, DirigeraProtocol: require('../shared/protocol.js'),
-  DirigeraStore: require('../js/store.js'), DirigeraTizenPlatform: require('../js/platform/tizen.js'),
-  DirigeraPreviewPlatform: require('../js/platform/preview.js'), listeners: {}, console: { log: function () {} },
-  addEventListener: function (name, fn) { this.listeners[name] = fn; } };
-var context = { window: window, document: document, localStorage: localStorage,
-  navigator: { userAgent: 'Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) Chrome/63.0.3239.84 TV Safari/537.36' },
-  console: window.console, setTimeout: setTimeout, clearTimeout: clearTimeout, XMLHttpRequest: function () {
-    throw new Error('Preview must not open a hub request');
-  } };
-vm.runInNewContext(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), context);
-window.listeners.load();
-assert.strictEqual(document.body.className, 'wallpaper-midnight');
-assert(/SAMPLE DATA/.test(nodes.mode.textContent));
+const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
+assert(rowIds(baseState).indexOf('pairCancel') < 0);
+assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
+const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);
+assert.strictEqual(new Set(keys).size, keys.length, 'row keys are unique');
+assert(buildRows('dirigera', baseState, Nav.initialView(), 0).some(row => row.title === 'None found'));
 
-function key(code, target) {
-  var event = { keyCode: code, target: target || null, preventDefault: function () {}, stopPropagation: function () {} };
-  if (target) target.listeners.keydown(event);
-  else document.listeners.keydown(event);
-}
-function tab(name) {
-  return find(function (node) { return node.className.indexOf('tab') >= 0 && node.textContent === name; });
-}
-function row(name) {
-  return find(function (node) { return node.className.indexOf('row') >= 0 &&
-    node.children[0] && node.children[0].textContent === name; });
-}
+// ---------- bundle ----------
+const bundle = esbuild.buildSync(bundleOptions({ write: false })).outputFiles[0].text;
+espree.parse(bundle, { ecmaVersion: 2018, sourceType: 'script' }); // Chrome 63 parses ES2018 syntax
 
-key(39); // Settings
-assert.strictEqual(tab('Settings').className.indexOf('selected') >= 0, true);
-key(40); // Location
-key(13); // Edit
-var input = document.getElementById('entry');
-assert(input);
-input.value = '  Test city  ';
-key(13, input);
-assert.strictEqual(JSON.parse(saved['dirigerajs.preview.settings']).location, 'Test city');
-assert.strictEqual(saved['dirigerajs.state'], undefined);
-key(13); // Edit location again
-input = document.getElementById('entry');
-input.value = 'Discard me';
-key(27, input);
-assert.strictEqual(JSON.parse(saved['dirigerajs.preview.settings']).location, 'Test city');
-key(40); key(40); key(13); // Ocean wallpaper
-assert.strictEqual(document.body.className, 'wallpaper-ocean');
-assert.strictEqual(JSON.parse(saved['dirigerajs.preview.settings']).wallpaper, 'ocean');
-tab('Dirigera').listeners.click();
-assert(row('Refresh rooms, devices and scenes'));
-row('Diagnostics').listeners.click({ target: row('Diagnostics') });
-assert(/Diagnostics/.test(nodes['page-heading'].children[0].textContent));
-assert(document.getElementById('log').children.length > 0);
-row('Browser-only HTTPS test').listeners.click({ target: row('Browser-only HTTPS test') });
-assert(/no hub request/.test(nodes.toast.textContent));
-key(10009); // Back to Dirigera
-assert(/DIRIGERA hub/.test(nodes['page-heading'].children[0].textContent));
-assert.strictEqual(row('Complete pairing'), null);
-row('Start pairing').listeners.click({ target: row('Start pairing') });
-setTimeout(function () {
-  assert(/Press the action button/.test(nodes.toast.textContent));
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<script src="app.js"></script>', '');
+const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
+const { window } = dom;
+const { document } = window;
+window.console.log = () => {};
+window.XMLHttpRequest = function () { throw new Error('Preview must not open a hub request'); };
+window.eval(bundle);
+
+const settle = (ms) => new Promise(resolve => setTimeout(resolve, ms || 0));
+const $ = selector => document.querySelector(selector);
+const text = selector => ($(selector) ? $(selector).textContent : null);
+function press(code, target) {
+  const event = new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'keyCode', { value: code });
+  (target || document).dispatchEvent(event);
+  return settle();
+}
+const row = title => Array.from(document.querySelectorAll('.row')).find(node => node.querySelector('.title').textContent === title) || null;
+const focusedTitle = () => text('.row.focused .title');
+const saved = key => JSON.parse(window.localStorage.getItem(key) || 'null');
+
+async function run() {
+  await settle();
+  assert.strictEqual(document.body.className, 'wallpaper-midnight');
+  assert(/SAMPLE DATA/.test(text('#mode')));
+  assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
+
+  await press(K.RIGHT);
+  assert.strictEqual(text('.tab.selected'), 'Settings');
+  await press(K.DOWN);
+  assert.strictEqual(focusedTitle(), 'Location');
+
+  // Edit location: OK saves trimmed text, Back discards.
+  await press(K.ENTER);
+  let input = $('#entry');
+  assert(input && document.activeElement === input, 'TV keyboard input is focused');
+  input.value = '  Test city  ';
+  await press(K.ENTER, input);
+  assert.strictEqual($('#entry'), null);
+  assert.strictEqual(saved('dirigerajs.preview.settings').location, 'Test city');
+  assert.strictEqual(window.localStorage.getItem('dirigerajs.state'), null, 'preview never writes real hub settings');
+  await press(K.ENTER);
+  input = $('#entry');
+  input.value = 'Discard me';
+  await press(K.ESC, input);
+  assert.strictEqual(saved('dirigerajs.preview.settings').location, 'Test city');
+  assert.strictEqual(focusedTitle(), 'Location', 'focus stays on the row after cancelling');
+
+  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Ocean wallpaper
+  assert.strictEqual(document.body.className, 'wallpaper-ocean');
+  assert.strictEqual(saved('dirigerajs.preview.settings').wallpaper, 'ocean');
+
+  // Mouse works in the preview too.
+  document.querySelectorAll('.tab')[2].click();
+  await settle();
+  assert(row('Refresh rooms, devices and scenes'));
+  row('Diagnostics').click();
+  await settle();
+  assert.strictEqual(text('#page-heading h1'), 'Diagnostics');
+  assert(document.querySelectorAll('#log li').length > 0);
+  assert(/Browser engine:/.test(document.querySelector('.panel').textContent));
+  row('Browser-only HTTPS test').click();
+  await settle();
+  assert(/no hub request/.test(text('#toast')));
+
+  await press(K.BACK);
+  assert.strictEqual(text('#page-heading h1'), 'DIRIGERA hub');
+
+  // Pairing in the preview completes on its own after the sample delays.
+  assert.strictEqual(row('Complete pairing'), null);
+  row('Start pairing').click();
+  await settle(200);
+  assert(/Press the action button/.test(text('#toast')));
   assert(row('Cancel pairing'));
-}, 190);
-setTimeout(function () {
-  assert(/Sample pairing completed/.test(nodes.toast.textContent));
+  assert.strictEqual(text('#mode'), 'SAMPLE DATA · BROWSER PREVIEW');
+  await settle(250);
+  assert(/Sample pairing completed/.test(text('#toast')));
   assert.strictEqual(row('Cancel pairing'), null);
-  assert.strictEqual(saved['dirigerajs.state'], undefined);
-  console.log('UI state and browser preview tests passed');
-}, 450);
+  assert.strictEqual(window.localStorage.getItem('dirigerajs.state'), null);
+
+  // Forget needs two presses.
+  row('Forget pairing').click();
+  await settle();
+  assert(row('Press OK again to forget pairing'));
+  row('Press OK again to forget pairing').click();
+  await settle();
+  assert(/Pairing forgotten/.test(text('#toast')));
+
+  window.close();
+  console.log('UI tests passed');
+}
+
+run().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

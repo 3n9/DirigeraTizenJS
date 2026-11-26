@@ -1,6 +1,6 @@
 # DirigeraTizenJS
 
-A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is HTML, CSS, and ES5 JavaScript. A bundled Node web service performs local hub HTTPS with certificate pinning and mDNS discovery; the UI and service communicate through Tizen message ports. The service, discovery, status, manual pairing, and inventory flows passed on the TV in the earlier version. Automatic pairing and secure token storage in version 0.3.0 still need a TV check. The browser-only HTTPS diagnostic fails as expected because the browser cannot accept the hub's local certificate or cross-origin response.
+A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Preact 10](https://preactjs.com/) and bundled by esbuild for the TV's Chrome 63 web engine. A packaged Node web service performs local hub HTTPS with certificate pinning and mDNS discovery; the UI and service communicate through Tizen message ports. The service, discovery, status, manual pairing, and inventory flows passed on the TV in the earlier version. Automatic pairing and secure token storage in version 0.3.0 still need a TV check. The browser-only HTTPS diagnostic fails as expected because the browser cannot accept the hub's local certificate or cross-origin response.
 
 ## Screens
 
@@ -15,16 +15,24 @@ To pair, choose **Start pairing** and press the action button under DIRIGERA whe
 
 ## Desktop browser preview
 
-Open `index.html` in a desktop browser. Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVIEW** and uses reserved sample hub data. It sends no hub network requests. Location and wallpaper choices are saved under a separate preview settings key; the sample token and hub identity are never saved. This supports local layout and navigation work, while hub behavior still requires the TV.
+```sh
+npm install
+npm run preview   # http://127.0.0.1:8000/, rebuilt on every reload
+```
+
+Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVIEW** and uses reserved sample hub data. It sends no hub network requests. Location and wallpaper choices are saved under a separate preview settings key; the sample token and hub identity are never saved. This supports local layout and navigation work, while hub behavior still requires the TV.
 
 The layout fills the viewport and adapts to narrower browser windows. Home remains deliberately empty apart from its wallpaper.
 
 ## Build and install
 
 ```sh
-./build.sh                         # build/DirigeraJS-unsigned.wgt
+npm install                        # once
+./build.sh                         # build/DirigeraJS-unsigned.wgt (same as npm run build)
 TIZEN_PROFILE=myprofile ./build.sh # signed WGT when the Tizen CLI is available
 ```
+
+`scripts/build.js` assembles `build/app`: the UI bundle `app.js` (with `app.js.map` for the TV Web Inspector) plus `index.html`, `css/`, `icon.png`, `config.xml`, and the service with `shared/` as plain source. UI sources in `js/` and `node_modules` are not packaged.
 
 The package ID remains `DrgTzJS001`, so installing an updated signed WGT preserves the app's saved state. Sign the WGT with a Samsung TV certificate for your TV before installing it with your usual tool, including apps2Samsung-cli. The unsigned archive is for inspection only.
 
@@ -35,20 +43,23 @@ The app stores the hub address, SHA-256 certificate pin, location label, and wal
 | Code | Runs on | Allowed syntax (enforced by `npm run lint`) |
 |---|---|---|
 | `service/`, `shared/` | TV web service, **Node 4.4.3** | ES2015 in strict mode, minus destructuring, default/rest parameters, spread, `new.target`, `Proxy`/`Reflect`, regex `u`/`y`. Use the `bufferFrom`/`allocBuffer` helpers instead of `Buffer.from`/`Buffer.alloc`. Callbacks or Promises, no `async/await`. |
-| `js/` | TV web engine, **Chrome 63** | ES2017, plus object rest/spread, async iteration and `Promise#finally` |
-| `tests/` | Desktop Node | Anything |
+| `js/` | TV web engine, **Chrome 63** | ES2017, plus object rest/spread, async iteration and `Promise#finally`. esbuild (`target: chrome63`) lowers newer syntax, but cannot add missing built-ins, so lint keeps both limits. |
+| `tests/`, `scripts/` | Desktop Node | Anything |
 
-`shared/protocol.js` (message-port names, command names, app IDs, heartbeat timing) and `shared/validate.js` are loaded by both the UI (`<script>`) and the service (`require('../shared/…')`).
+`shared/protocol.js` (message-port names, command names, app IDs, heartbeat timing) and `shared/validate.js` are CommonJS: bundled into the UI and `require`d by the service.
 
 ## Code layout
 
 | File | Role |
 |---|---|
-| `js/app.js` | Rendering, focus and remote keys only. Holds view state (page, focused row, text entry). |
+| `js/main.jsx` | Entry point: picks the platform, creates the store, renders `<App>`, starts the heartbeat. |
+| `js/components/` | Preact components: `App` (view state, actions, keys), `TabBar`, `RowList` (rows + TV text entry), `Panel`, `useStore` hook. |
+| `js/nav.js` | Remote-key navigation as a pure function: `handleKey(view, key, rowCount)` → new view and effect. |
+| `js/rows.js` | Row lists for each page as pure functions of store and view state. |
 | `js/store.js` | App state and actions (address, certificate trust, pairing phases `idle → starting → waiting → saving`, inventory, log). No DOM; notifies subscribers on change. |
 | `js/platform/tizen.js` | Service calls over trusted message ports, KeyManager token, `localStorage` settings, exit. |
 | `js/platform/preview.js` | Same interface with sample data for the desktop browser preview. |
-| `js/model.js`, `js/credential-store.js` | Settings normalization and navigation rules; KeyManager wrapper. |
+| `js/model.js`, `js/credential-store.js` | Settings normalization; KeyManager wrapper. |
 | `shared/` | Protocol constants and validation used by both UI and service. |
 | `service/` | Node 4.4.3 web service: hub HTTPS with pinning (`hub.js`), mDNS (`mdns.js`), message dispatch (`service.js`). |
 
@@ -59,10 +70,10 @@ Both sides use **trusted** message ports, so only apps signed with the same cert
 ## Tests
 
 ```sh
-npm install   # once: ESLint and the es-x plugin (dev only, not packaged)
+npm install   # once
 npm test      # lint + all test files below
 ```
 
-`tests/store.js` drives the store against a scripted fake platform: token restore and orphan removal, address changes and reset, certificate trust and change, rejected tokens, one-operation-at-a-time, every pairing phase including cancellation and storage failure, and heartbeat reporting. `tests/tizen-platform.js` checks the Tizen wiring with a fake `tizen` object: trusted ports only, service launch on first call, reply matching, timeouts, quit, and that the token never reaches `localStorage`. `tests/ui.js` runs the UI against a minimal fake DOM in browser-preview mode. `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks pairing retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, PKCE pairing, inventory, HTTP parsing, and mDNS packet parsing; it needs `openssl` and permission to listen on `127.0.0.1`.
+`tests/store.js` drives the store against a scripted fake platform: token restore and orphan removal, address changes and reset, certificate trust and change, rejected tokens, one-operation-at-a-time, every pairing phase including cancellation and storage failure, and heartbeat reporting. `tests/tizen-platform.js` checks the Tizen wiring with a fake `tizen` object: trusted ports only, service launch on first call, reply matching, timeouts, quit, and that the token never reaches `localStorage`. `tests/ui.js` checks navigation and row building directly, then runs the real esbuild bundle in jsdom (browser-preview mode) with remote key codes: tabs, text entry save/cancel, wallpaper, mouse clicks, Diagnostics, sample pairing, and two-step Forget. It also checks that the bundle parses as ES2018. `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks pairing retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, PKCE pairing, inventory, HTTP parsing, and mDNS packet parsing; it needs `openssl` and permission to listen on `127.0.0.1`.
 
 After installing a signed WGT, check that Diagnostics shows the service and the browser engine (trusted ports need both parts signed by the same certificate). Pair once, restart the TV app, and check that the KeyManager pairing survives while `dirigerajs.state` contains no token. Then check automatic pairing after a hub button press, cancellation, inventory, and Forget pairing on the TV. mDNS depends on UDP multicast; manual IP remains available.

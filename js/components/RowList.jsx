@@ -1,0 +1,67 @@
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { KEY } from '../nav.js';
+
+const ENTRY = {
+    location: { maxLength: 80, placeholder: 'City, country (optional)' },
+    address: { maxLength: 15, placeholder: '192.0.2.10' }
+};
+
+// Text input for the TV keyboard. OK/Done saves, Back/Cancel or losing focus discards.
+function TextEntry({ field, initial, onFinish }) {
+    const input = useRef(null);
+    const finished = useRef(false);
+
+    const finish = commit => {
+        if (finished.current) return;
+        finished.current = true;
+        onFinish(field, commit, input.current ? input.current.value.trim() : '');
+    };
+
+    useLayoutEffect(() => { // focus immediately so the TV keyboard opens without a frame's delay
+        input.current.value = initial;
+        input.current.focus();
+    }, []);
+
+    const onKeyDown = event => {
+        const code = event.keyCode;
+        const save = code === KEY.ENTER || code === KEY.IME_DONE;
+        const cancel = code === KEY.BACK || code === KEY.ESC || code === KEY.IME_CANCEL;
+        if (!save && !cancel) return;
+        event.preventDefault();
+        event.stopPropagation();
+        finish(save);
+    };
+
+    return (
+        <input id="entry" type="text" ref={input} maxLength={ENTRY[field].maxLength} placeholder={ENTRY[field].placeholder}
+            onKeyDown={onKeyDown} onBlur={() => finish(false)} />
+    );
+}
+
+function Row({ row, focused, editing, initialValue, onClick, onFinishEdit }) {
+    const element = useRef(null);
+    useEffect(() => {
+        if (focused && !editing && element.current && element.current.scrollIntoView) element.current.scrollIntoView(false);
+    }, [focused, editing]);
+
+    const className = 'row' + (focused ? ' focused' : '') + (row.disabled ? ' disabled' : '');
+    return (
+        <div ref={element} class={className} role="button" onClick={event => { if (event.target.tagName !== 'INPUT') onClick(); }}>
+            <span class="title">{row.title}</span>
+            {row.detail ? <span class="detail">{row.detail}</span> : null}
+            {editing ? <TextEntry field={row.id} initial={initialValue} onFinish={onFinishEdit} /> : null}
+        </div>
+    );
+}
+
+export function RowList({ rows, focusedIndex, editing, settings, onClickRow, onFinishEdit }) {
+    return (
+        <div class="rows">
+            {rows.map((row, index) => (
+                <Row key={row.key} row={row} focused={index === focusedIndex} editing={editing === row.id}
+                    initialValue={row.id === 'location' ? settings.location : settings.address}
+                    onClick={() => onClickRow(row, index)} onFinishEdit={onFinishEdit} />
+            ))}
+        </div>
+    );
+}

@@ -1,11 +1,12 @@
 'use strict';
 // Syntax/API limits per runtime:
 //   service/ + shared/  -> Node 4.4.3 on the TV (shared/ also loads in the UI)
-//   js/                 -> Tizen 5 web engine, Chrome 63
-//   tests/, this file   -> desktop Node (any modern version)
+//   js/                 -> Tizen 5 web engine, Chrome 63 (bundled with esbuild + Preact)
+//   tests/, scripts/    -> desktop Node (any modern version)
 const js = require('@eslint/js');
 const esx = require('eslint-plugin-es-x');
 const globals = require('globals');
+const react = require('eslint-plugin-react');
 
 const tizenGlobals = { tizen: 'readonly', webapis: 'readonly' };
 
@@ -30,7 +31,7 @@ const node4Gaps = {
 };
 
 module.exports = [
-  { ignores: ['build/**', 'node_modules/**'] },
+  { ignores: ['build/**', 'node_modules/**', 'app.js'] },
   js.configs.recommended,
   // Optional catch binding needs Chrome 66 / Node 10, so unused catch parameters are expected.
   { rules: { 'no-unused-vars': ['error', { caughtErrors: 'none' }] } },
@@ -43,26 +44,39 @@ module.exports = [
   {
     files: ['shared/**/*.js'],
     plugins: { 'es-x': esx },
-    languageOptions: { ecmaVersion: 2015, sourceType: 'script', globals: { module: 'readonly', require: 'readonly' } },
+    languageOptions: { ecmaVersion: 2015, sourceType: 'commonjs' },
     rules: Object.assign({}, esx.configs['flat/restrict-to-es2015'].rules, node4Gaps)
   },
+  // UI: bundled by esbuild for Chrome 63. Syntax is also limited to what Chrome 63 runs natively,
+  // so built-ins we cannot polyfill (Array#flat, Object.fromEntries, ...) are caught too.
   {
-    files: ['js/**/*.js'],
+    files: ['js/**/*.js', 'js/**/*.jsx'],
     plugins: { 'es-x': esx },
-    languageOptions: {
-      ecmaVersion: 2018,
-      sourceType: 'script',
-      globals: Object.assign({}, globals.browser, tizenGlobals, { module: 'readonly', require: 'readonly' })
-    },
     rules: Object.assign({}, esx.configs['flat/restrict-to-es2017'].rules, {
-      // Chrome 60-63 already support these ES2018 features.
-      'es-x/no-rest-spread-properties': 'off',
-      'es-x/no-async-iteration': 'off',
-      'es-x/no-promise-prototype-finally': 'off'
+      'es-x/no-rest-spread-properties': 'off', // Chrome 60+
+      'es-x/no-async-iteration': 'off',        // Chrome 63
+      'es-x/no-promise-prototype-finally': 'off' // Chrome 63
     })
   },
+  // Plain modules shared with the Node tests are CommonJS; components are ES modules with JSX.
   {
-    files: ['tests/**/*.js', 'eslint.config.js'],
+    files: ['js/**/*.js'],
+    ignores: ['js/components/**'],
+    languageOptions: { ecmaVersion: 2018, sourceType: 'commonjs', globals: Object.assign({}, globals.browser, tizenGlobals) }
+  },
+  {
+    files: ['js/**/*.jsx', 'js/components/**/*.js'],
+    plugins: { react },
+    rules: { 'react/jsx-uses-vars': 'error' },
+    languageOptions: {
+      ecmaVersion: 2018,
+      sourceType: 'module',
+      parserOptions: { ecmaFeatures: { jsx: true } },
+      globals: Object.assign({}, globals.browser, tizenGlobals)
+    }
+  },
+  {
+    files: ['tests/**/*.js', 'scripts/**/*.js', 'eslint.config.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: globals.node }
   }
 ];
