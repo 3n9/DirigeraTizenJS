@@ -65,10 +65,19 @@ function buildTree(selected, expanded) {
     return nodes;
 }
 
+// Opens the group that holds the selected theme and finds its row, so the Theme panel
+// starts on the current choice. Returns { expanded, index }.
+function reveal(selected, expanded) {
+    const group = groups.filter(item => item.ids.indexOf(selected) >= 0)[0];
+    const open = group ? { ...expanded, ['theme-' + group.id]: true } : { ...expanded };
+    const index = buildTree(selected, open).map(node => node.themeId).indexOf(selected);
+    return { expanded: open, index: Math.max(index, 0) };
+}
+
 function apply(element, id) {
     const theme = get(id);
     element.className = 'theme-' + theme.id;
     Object.keys(theme.colors).forEach(name => element.style.setProperty('--theme-' + name, theme.colors[name]));
 }
 
-module.exports = { groups, ids, get, has, buildTree, apply };
+module.exports = { groups, ids, get, has, buildTree, reveal, apply };

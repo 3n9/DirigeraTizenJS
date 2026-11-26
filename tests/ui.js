@@ -92,6 +92,8 @@ assert.deepStrictEqual(Themes.buildTree('midnight', {}).map(node => node.title),
 assert.deepStrictEqual(Themes.buildTree('fox-dayfox', { 'theme-fox': true }).filter(node => node.themeId).map(node => node.title),
   ['Nightfox', 'Dayfox', 'Dawnfox', 'Duskfox', 'Nordfox', 'Terafox', 'Carbonfox']);
 assert.strictEqual(Themes.buildTree('fox-dayfox', { 'theme-fox': true }).find(node => node.themeId === 'fox-dayfox').selected, true);
+assert.deepStrictEqual(Themes.reveal('fox-dayfox', { 'theme-default': true }),
+  { expanded: { 'theme-default': true, 'theme-fox': true }, index: 6 }, 'reveal opens the group of the current theme');
 const baseState = {
   settings: Model.normalize({ address: '192.168.1.20', fingerprint: pin }), credentialReady: true, hubs: [],
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
@@ -279,8 +281,8 @@ async function run() {
   assert(!/Home preview|Weather data by Open-Meteo/.test(text('.panel')), 'Settings only shows active controls');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node.group .tree-title')).map(node => node.textContent),
     ['Default', 'Fox', 'Kanagawa', 'Rosé Pine', 'Catppuccin']);
-  await press(K.ENTER); // Open Default
-  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Deep blue
+  assert.strictEqual(text('.tree-node.focused .tree-title'), 'Midnight', 'the tree opens on the current theme');
+  await press(K.DOWN); await press(K.ENTER); // Deep blue
   assert.strictEqual(document.body.className, 'theme-ocean');
   assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'ocean');
   assert.strictEqual(saved('dirigerajs.preview.settings').wallpaper, undefined);
@@ -290,6 +292,9 @@ async function run() {
   assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'fox-dayfox');
   assert.strictEqual(document.body.style.getPropertyValue('--theme-base'), '#f6f2ee');
   assert(/Selected/.test(text('.tree-node.selected .tree-detail')));
+  await press(K.BACK);
+  await press(K.RIGHT); // re-enter: the Fox group is open and Dayfox focused
+  assert.strictEqual(text('.tree-node.focused .tree-title'), 'Dayfox');
 
   // Clock options live together in one section and persist independently.
   await press(K.BACK);

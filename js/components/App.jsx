@@ -76,6 +76,13 @@ export function App({ store, platform }) {
                 detail: (settings.showSeconds ? 'On' : 'Off') + ' · OK: switch' }
         ];
     };
+    // Entering a Settings section starts on its first option, or on the current theme.
+    const openSection = current => {
+        const next = { ...Nav.focusPanel(current), panelIndex: 0 };
+        if (settingsSection(current) !== 'theme') return next;
+        const shown = Themes.reveal(settings.theme, current.expanded);
+        return { ...next, expanded: shown.expanded, panelIndex: shown.index };
+    };
     const tree = treeFor(view);
     const panelIndex = Math.min(view.panelIndex, Math.max(tree.length - 1, 0));
 
@@ -111,8 +118,8 @@ export function App({ store, platform }) {
     const actions = {
         location: () => startEdit('location'),
         address: () => startEdit('address'),
-        theme: () => setView(current => ({ ...Nav.focusPanel(current), panelIndex: 0 })),
-        clock: () => setView(current => ({ ...Nav.focusPanel(current), panelIndex: 0 })),
+        theme: () => setView(openSection),
+        clock: () => setView(openSection),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),
         status: store.checkStatus,
@@ -168,7 +175,7 @@ export function App({ store, platform }) {
         else if (SCROLL_FRACTION[result.effect]) scrollPanel(panel.current, result.effect);
         else {
             const next = current.page === 'settings' && current.region === 'content' && result.view.region === 'panel'
-                ? { ...result.view, panelIndex: 0 } : result.view;
+                ? openSection(current) : result.view;
             latestView.current = next;
             setView(next);
         }
