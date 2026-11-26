@@ -93,11 +93,11 @@ function WeatherCard({ weather, location, focused, onClick }) {
     );
 }
 
-function ForecastDetails({ weather, location, forecastRef }) {
+function ForecastDetails({ weather, location, forecastRef, style }) {
     const days = weather && weather.forecast ? weather.forecast.daily.slice(0, Weather.FORECAST_DAYS) : [];
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
     return (
-        <div class="forecast-expanded">
+        <div class="forecast-expanded" style={style}>
             <div class="forecast-expanded-head">
                 <h1>{place || 'Weather forecast'}</h1>
             </div>
@@ -168,10 +168,12 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
 export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, onClickWeather, onClickTile }) {
     const shiftTime = useNow(SHIFT_EVERY_MS);
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
+    const style = { transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' };
+    // The expanded forecast can stay open for hours too, so it shifts the same way.
     if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}
-        forecastRef={forecastRef} />;
+        forecastRef={forecastRef} style={style} />;
     return (
-        <div class="home" style={{ transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' }}>
+        <div class="home" style={style}>
             <div class="home-info">
                 <Clock timeFormat={state.settings.timeFormat} showSeconds={state.settings.showSeconds} />
                 <WeatherCard weather={state.weather} location={state.settings.location} focused={weatherFocused}
