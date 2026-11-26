@@ -114,6 +114,8 @@ function WeatherCard({ weather, location, indoor, focused, onClick }) {
 // "Indoors now" in the expanded forecast: every reading of every sensor, one card each.
 function IndoorDetails({ sensors, trends }) {
     if (!sensors.length) return null;
+    // Cards are named by room; the sensor's own name only tells two sensors in one room apart.
+    const shared = sensor => sensors.filter(other => other.roomName === sensor.roomName).length > 1;
     return (
         <section class="indoor-details">
             <h2 class="section-title">Indoors now</h2>
@@ -123,8 +125,9 @@ function IndoorDetails({ sensors, trends }) {
                         <div class="indoor-card-head">
                             <span class="tile-icon"><Icon name="sensor" /></span>
                             <div>
-                                <div class="indoor-card-room">{sensor.roomName || 'No room'}</div>
-                                <div class="indoor-card-name">{sensor.name + (sensor.reachable ? '' : ' · unreachable')}</div>
+                                <div class="indoor-card-name">{sensor.roomName || sensor.name}</div>
+                                {sensor.roomName && shared(sensor) ? <div class="indoor-card-room">{sensor.name}</div> : null}
+                                {sensor.reachable ? null : <div class="indoor-card-room">Unreachable</div>}
                             </div>
                         </div>
                         <dl class="indoor-rows">
@@ -160,7 +163,7 @@ function ForecastDetails({ weather, location, sensors, trends, forecastRef, styl
                         const chance = day.precipitationProbability === null || day.precipitationProbability === undefined
                             ? '–' : Math.round(day.precipitationProbability) + '%';
                         return (
-                            <div class={'forecast-expanded-day' + (index === 0 ? ' today' : '')} key={day.date}>
+                            <div class="forecast-expanded-day" key={day.date}>
                                 <div class="forecast-expanded-date">{index === 0 ? 'Today'
                                     : format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
                                 <div class={'forecast-expanded-symbol' + (condition.text.indexOf('Snow') === 0 ? ' snow' : '')}

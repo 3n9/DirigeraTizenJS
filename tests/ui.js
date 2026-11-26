@@ -286,6 +286,9 @@ async function run() {
     ['Kitchen CO₂ 1180 ppm · ventilate', 'TIMMERFLOTTE battery 12% · replace soon']);
   await press(K.DOWN); await press(K.ENTER); // expanded forecast
   assert.strictEqual(document.querySelectorAll('.indoor-card').length, 3, 'Indoors now: one card per sensor');
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.indoor-card-name')).map(node => node.textContent),
+    ['Living room', 'Kitchen', 'Bedroom'], 'cards are named by room');
+  assert(!/VINDSTYRKA|ALPSTUGA|TIMMERFLOTTE/.test(text('.indoor-cards')), 'sensor names are left out');
   assert(/CO₂1180 ppmFair/.test(text('.indoor-cards')));
   assert(/VOC index102100 = usual/.test(text('.indoor-cards')));
   await press(K.BACK); await press(K.UP); // weather card, then the menu
@@ -561,6 +564,8 @@ async function run() {
   assert(/14-day forecast/.test(text('.weather-hint')));
   await press(K.ENTER);
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
+  assert.strictEqual(text('.forecast-expanded-date'), 'Today', 'the first day is labelled Today');
+  assert.strictEqual($('.forecast-expanded-day.today'), null, 'but not highlighted: no day looks selected');
   assert.strictEqual(text('.forecast-expanded-head h1'), 'Sample city');
   assert(/translate\(/.test($('.forecast-expanded').style.transform), 'expanded forecast shifts against burn-in');
   assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com');
