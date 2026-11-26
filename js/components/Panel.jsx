@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { groupedFingerprint } from '../rows.js';
 import Themes from '../themes.js';
 import { Icon } from './Icon.jsx';
+import { deviceCounts } from '../tree.js';
 
 const pad = value => (value < 10 ? '0' : '') + value;
 const clock = time => pad(time.getHours()) + ':' + pad(time.getMinutes()) + ':' + pad(time.getSeconds());
@@ -168,6 +169,11 @@ function TreeNode({ node, focused, first, onClick }) {
             {node.icon ? <span class="tree-icon"><Icon name={node.icon} /></span> : null}
             <span class="tree-title">{node.title}</span>
             <span class="tree-detail">{node.detail}</span>
+            {typeof node.battery === 'number' ? (
+                <span class={'tree-battery' + (node.lowBattery ? ' low' : '')} title={node.lowBattery ? 'Battery low' : 'Battery'}>
+                    <Icon name={node.lowBattery ? 'batteryLow' : 'battery'} />{node.battery + '%'}
+                </span>
+            ) : null}
         </div>
     );
 }
@@ -205,7 +211,8 @@ function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
             </div>
             {inventory ? [
                 <h2 key="heading">Rooms and devices<span class="section-detail">
-                    {inventory.rooms.length} rooms · {inventory.devices.length} devices · {inventory.scenes.length} scenes</span></h2>,
+                    {inventory.rooms.length + ' rooms · ' + deviceCounts(inventory).devices + ' devices · ' + inventory.scenes.length + ' scenes' +
+                        (deviceCounts(inventory).lowBattery ? ' · ' + deviceCounts(inventory).lowBattery + ' low battery' : '')}</span></h2>,
                 <InventoryTree key="tree" nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
             ] : null}
         </>

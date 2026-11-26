@@ -364,6 +364,7 @@ function deviceSummary(device) {
     roomId: room.id ? String(room.id) : null,
     roomName: typeof room.name === 'string' ? room.name : null,
     reachable: device.isReachable !== false,
+    battery: isNumber(attributes.batteryPercentage) ? Math.max(0, Math.min(100, Math.round(attributes.batteryPercentage))) : null,
     isOn: typeof attributes.isOn === 'boolean' ? attributes.isOn : null,
     lightLevel: typeof attributes.lightLevel === 'number' ? attributes.lightLevel : null,
     canToggle: canReceive(device, 'isOn'),

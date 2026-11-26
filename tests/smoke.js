@@ -222,19 +222,19 @@ test('inventory with token', function (done) {
     assert.ifError(error);
     assert.deepStrictEqual(inventory.rooms, [{ id: 'r1', name: 'Living room' }, { id: '', name: '(unnamed)' }]);
     assert.deepStrictEqual(inventory.devices, [{
-      id: 'd1_1', relationId: null, name: 'Lamp', type: 'light', roomId: 'r1', roomName: 'Living room', reachable: true,
+      id: 'd1_1', relationId: null, name: 'Lamp', type: 'light', roomId: 'r1', roomName: 'Living room', reachable: true, battery: null,
       isOn: true, lightLevel: 40, canToggle: true, canDim: true, colorTemperature: 2700,
       warmthRange: { warm: 2202, cool: 4000 }, canWarmth: true, sensor: null, raw: null
     }, {
-      id: 'd2', relationId: null, name: 'Motion', type: 'sensor', roomId: null, roomName: null, reachable: false,
+      id: 'd2', relationId: null, name: 'Motion', type: 'sensor', roomId: null, roomName: null, reachable: false, battery: null,
       isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, sensor: null, raw: {}
     }, {
-      id: 'd3', relationId: 'rel-air', name: 'Air', type: 'environmentSensor', roomId: 'r1', roomName: 'Living room', reachable: true,
+      id: 'd3', relationId: 'rel-air', name: 'Air', type: 'environmentSensor', roomId: 'r1', roomName: 'Living room', reachable: true, battery: 80,
       isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false,
       sensor: { temperature: 21.4, humidity: 45, pm25: 4, voc: 102, battery: 80 },
       raw: { batteryPercentage: 80, currentPM25: 4, currentRH: 45, currentTemperature: 21.4, vocIndex: 102 }
     }, {
-      id: 'd4', relationId: null, name: 'Remote', type: 'lightController', roomId: null, roomName: null, reachable: true,
+      id: 'd4', relationId: null, name: 'Remote', type: 'lightController', roomId: null, roomName: null, reachable: true, battery: 50,
       isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, sensor: null, raw: null
     }]);
     assert.deepStrictEqual(inventory.scenes, [{ id: 's1', name: 'Evening' }]);

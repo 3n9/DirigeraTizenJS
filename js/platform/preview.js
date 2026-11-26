@@ -19,6 +19,7 @@ const sampleLight = (id, name, roomId, roomName, isOn, lightLevel, canDim, kelvi
 // The three IKEA climate sensors, with raw attributes as the service passes them along.
 const sampleSensor = (id, name, roomId, roomName, raw, relationId) => ({
     id, relationId: relationId || null, name, type: 'environmentSensor', roomId, roomName, reachable: true, isOn: null, lightLevel: null,
+    battery: typeof raw.batteryPercentage === 'number' ? raw.batteryPercentage : null,
     canToggle: false, canDim: false, raw,
     sensor: [['temperature', 'currentTemperature'], ['humidity', 'currentRH'], ['pm25', 'currentPM25'], ['voc', 'vocIndex'],
         ['co2', 'currentCO2'], ['battery', 'batteryPercentage']].reduce((readings, pair) => {
@@ -38,6 +39,8 @@ const SAMPLE_INVENTORY = {
             { currentPM25: 4, currentRH: 45, currentTemperature: 21.4, vocIndex: 102 }),
         sampleSensor('sensor-2', 'ALPSTUGA', 'room-2', 'Kitchen',
             { currentCO2: 1180, currentPM25: 6, currentRH: 41, currentTemperature: 22.3 }),
+        { id: 'remote-1', relationId: null, name: 'STYRBAR remote', type: 'lightController', roomId: 'room-2', roomName: 'Kitchen',
+            reachable: true, battery: 64, isOn: null, lightLevel: null, canToggle: false, canDim: false, sensor: null, raw: null },
         // TIMMERFLOTTE arrives as two hub devices (temperature, humidity), as Matter sensors do.
         sampleSensor('sensor-3_1', 'TIMMERFLOTTE', 'room-3', 'Bedroom', { batteryPercentage: 12, currentTemperature: 19.6 }, 'relation-3'),
         sampleSensor('sensor-3_2', 'TIMMERFLOTTE', 'room-3', 'Bedroom', { currentRH: 52 }, 'relation-3')

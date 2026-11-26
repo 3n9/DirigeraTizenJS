@@ -66,6 +66,8 @@ function combineDevices(devices) {
         const ordered = group.parts.filter(part => !part.reachable).concat(group.parts.filter(part => part.reachable));
         group.sensor = ordered.reduce((readings, part) => Object.assign(readings, part.sensor), {});
         group.reachable = group.parts.some(part => part.reachable);
+        group.battery = group.parts.map(item => item.battery).filter(isNumber)[0];
+        if (group.battery === undefined) group.battery = null;
         group.name = sharedName(group.parts.map(part => part.name));
     });
     return list;

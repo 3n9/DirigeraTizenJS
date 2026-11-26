@@ -127,6 +127,9 @@ main { flex: 1; min-height: 0; padding: 3.5vh 4vw 2vh; }
 .tree-detail { color: var(--theme-muted); font-size: .88rem; white-space: nowrap; }
 .tree-icon { flex: 0 0 auto; font-size: 1.3rem; line-height: 1; color: var(--theme-muted); }
 .tree-node.on .tree-icon { color: var(--theme-accent); }
+.tree-battery { display: inline-flex; align-items: center; flex: 0 0 auto; min-width: 4.2rem; justify-content: flex-end; font-size: .88rem; color: var(--theme-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tree-battery .icon { margin-right: .2rem; font-size: 1.1rem; }
+.tree-battery.low { color: var(--theme-danger); font-weight: 600; }
 .list-heading { color: var(--theme-accent); font-size: .8rem; letter-spacing: .08em; margin: 1.1rem 0 .45rem; text-transform: uppercase; }
 .inventory-row { font-size: .85rem; margin: .25rem 0; overflow-wrap: break-word; }
 .fingerprint { font-family: monospace; font-size: .78rem; word-break: normal; overflow-wrap: break-word; }

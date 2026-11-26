@@ -10,11 +10,26 @@ const SCENES = 'scenes';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
+// Readable names for the hub's device types; unknown types are shown as they are.
+const TYPE_NAMES = {
+    light: 'light', outlet: 'outlet', blinds: 'blind', airPurifier: 'air purifier', speaker: 'speaker',
+    lightController: 'remote', blindsController: 'remote', soundController: 'remote', shortcutController: 'shortcut button',
+    environmentSensor: 'sensor', motionSensor: 'motion sensor', occupancySensor: 'motion sensor', lightSensor: 'light sensor',
+    openCloseSensor: 'door sensor', waterSensor: 'leak sensor', sensor: 'sensor'
+};
+const typeName = type => TYPE_NAMES[type] || type;
+
+// Battery level of a device that reports one (remotes, sensors, blinds), or null.
+const batteryOf = device => (typeof device.battery === 'number' ? device.battery
+    : device.sensor && typeof device.sensor.battery === 'number' ? device.sensor.battery : null);
+const lowBattery = device => batteryOf(device) !== null && batteryOf(device) <= Climate.LIMITS.batteryLow;
+
 function groupDetail(devices) {
     const on = devices.filter(device => device.reachable && device.isOn === true).length;
     const offline = devices.filter(device => !device.reachable).length;
     const climate = Climate.climateText(Climate.summary(devices.filter(device => device.sensor)));
-    return [climate, devices.length + (devices.length === 1 ? ' device' : ' devices'),
+    const low = devices.filter(lowBattery).length;
+    return [climate, devices.length + (devices.length === 1 ? ' device' : ' devices'), low ? low + ' low battery' : '',
         on ? on + ' on' : '', offline ? offline + ' unreachable' : ''].filter(Boolean).join(' · ');
 }
 
@@ -22,8 +37,8 @@ function deviceNode(device, groupId) {
     const state = deviceDetail(device);
     return {
         key: 'device-' + device.id, kind: 'item', groupId, depth: 1, title: device.name, icon: deviceIcon(device.type),
-        detail: device.sensor ? Climate.shortText(device) || 'Sensor' : [device.type, state].filter(Boolean).join(' · '),
-        dim: !device.reachable,
+        detail: device.sensor ? Climate.shortText(device) || 'Sensor' : [typeName(device.type), state].filter(Boolean).join(' · '),
+        dim: !device.reachable, battery: batteryOf(device), lowBattery: lowBattery(device),
         on: device.reachable && device.isOn === true
     };
 }
@@ -65,4 +80,10 @@ function buildTree(inventory, expanded) {
     return nodes;
 }
 
-module.exports = { buildTree, NO_ROOM, SCENES };
+// Physical devices (a sensor's parts count once) and how many of them have a low battery.
+function deviceCounts(inventory) {
+    const devices = inventory ? Climate.combineDevices(inventory.devices) : [];
+    return { devices: devices.length, lowBattery: devices.filter(lowBattery).length };
+}
+
+module.exports = { buildTree, deviceCounts, typeName, NO_ROOM, SCENES };

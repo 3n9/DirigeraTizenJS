@@ -501,7 +501,8 @@ async function run() {
   assert.deepStrictEqual(nodeTitles(), ['Bedroom', 'Kitchen', 'Living room', 'Scenes'], 'rooms start closed');
   await press(K.RIGHT);
   assert.strictEqual(focusedNode(), 'Bedroom');
-  assert.strictEqual(text('.tree-node.focused .tree-detail'), '19.6° · 52% · 1 device', 'a room shows its climate');
+  assert.strictEqual(text('.tree-node.focused .tree-detail'), '19.6° · 52% · 1 device · 1 low battery',
+    'a room shows its climate and low batteries');
   assert(/OK\/Right: open/.test(text('#hint')));
   await press(K.DOWN); await press(K.DOWN);
   assert(/21\.4° · 45% · 3 devices · 1 on/.test(text('.tree-node.focused .tree-detail')));
@@ -519,6 +520,21 @@ async function run() {
   $('.tree-node.group').click(); // mouse opens a room too
   await settle();
   assert(nodeTitles().indexOf('TIMMERFLOTTE') > 0);
+  const sensorNode = Array.from(document.querySelectorAll('.tree-node.item')).find(node => /TIMMERFLOTTE/.test(node.textContent));
+  assert.strictEqual(sensorNode.querySelector('.tree-battery').textContent, '12%', 'a battery device shows its level');
+  assert(sensorNode.querySelector('.tree-battery.low'), 'a low battery is marked');
+  Array.from(document.querySelectorAll('.tree-node.group'))[1].click(); // Kitchen: a remote at 64%, lights without a battery
+  await settle();
+  const kitchenItems = Array.from(document.querySelectorAll('.tree-node.item'));
+  const remote = kitchenItems.find(node => /STYRBAR/.test(node.textContent));
+  assert.strictEqual(remote.querySelector('.tree-battery:not(.low)').textContent, '64%');
+  assert(/remote/.test(remote.querySelector('.tree-detail').textContent), 'hub types get readable names');
+  assert(/3 rooms · 8 devices · 2 scenes · 1 low battery/.test(text('.panel h2')), 'a sensor\'s parts count as one device');
+  assert.strictEqual(kitchenItems.find(node => /Worktop light/.test(node.textContent)).querySelector('.tree-battery'), null,
+    'devices without a battery show none');
+  Array.from(document.querySelectorAll('.tree-node.group'))[1].click(); // close Kitchen again
+  await settle();
+  await press(K.UP); await press(K.UP); await press(K.UP); await press(K.UP); // back to Bedroom, the first node
   await press(K.UP); await press(K.LEFT); await press(K.LEFT);
   assert(!$('#panel').classList.contains('focused'), 'Left on a closed room returns to the choices');
 
