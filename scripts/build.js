@@ -1,12 +1,16 @@
 'use strict';
-// Builds the TV package tree in build/app (bundle + static files), or serves a live
-// browser preview from the project root with `--serve`.
+// npm run build    -> build/app (bundle + static files) zipped into build/DirigeraJS.wgt (unsigned;
+//                     sign and install it with apps2Samsung-cli)
+// npm run preview  -> live browser preview from the project root (sample data)
 const esbuild = require('esbuild');
 const fs = require('fs');
 const path = require('path');
+const { zipSync } = require('fflate');
 
 const root = path.join(__dirname, '..');
-const outDir = path.join(root, 'build', 'app');
+const buildDir = path.join(root, 'build');
+const outDir = path.join(buildDir, 'app');
+const WGT = path.join(buildDir, 'DirigeraJS.wgt');
 // Everything the WGT needs besides the bundle. The service and shared code ship as source.
 const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'shared'];
 
@@ -25,26 +29,43 @@ function bundleOptions(overrides) {
 }
 
 function copyStatic() {
-  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.rmSync(buildDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
   STATIC.forEach(name => fs.cpSync(path.join(root, name), path.join(outDir, name), { recursive: true }));
 }
 
-async function main() {
-  if (process.argv.includes('--serve')) {
-    // index.html and css come straight from the project; app.js is rebuilt in memory per request.
-    const context = await esbuild.context(bundleOptions({ outfile: path.join(root, 'app.js'), sourcemap: 'inline', write: false }));
-    const server = await context.serve({ servedir: root, host: '127.0.0.1', port: 8000 });
-    console.log('Browser preview (sample data): http://' + server.hosts[0] + ':' + server.port + '/');
-    return;
-  }
+// { 'css/style.css': bytes, ... } with forward-slash paths, as a WGT (zip) expects.
+function collectFiles(dir, prefix, files) {
+  fs.readdirSync(dir, { withFileTypes: true }).forEach(entry => {
+    const relative = prefix ? prefix + '/' + entry.name : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectFiles(full, relative, files);
+    else files[relative] = fs.readFileSync(full);
+  });
+  return files;
+}
+
+function packageWgt() {
+  fs.writeFileSync(WGT, zipSync(collectFiles(outDir, '', {}), { level: 9 }));
+  console.log('Package: ' + path.relative(root, WGT) + ' (unsigned; sign and install it with apps2Samsung-cli)');
+}
+
+async function serve() {
+  // index.html and css come straight from the project; app.js is rebuilt in memory per request.
+  const context = await esbuild.context(bundleOptions({ outfile: path.join(root, 'app.js'), sourcemap: 'inline', write: false }));
+  const server = await context.serve({ servedir: root, host: '127.0.0.1', port: 8000 });
+  console.log('Browser preview (sample data): http://' + server.hosts[0] + ':' + server.port + '/');
+}
+
+async function build() {
   copyStatic();
   await esbuild.build(bundleOptions({ sourcemap: 'linked' }));
   console.log('Built ' + path.relative(root, outDir));
+  packageWgt();
 }
 
 if (require.main === module) {
-  main().catch(error => {
+  (process.argv.includes('--serve') ? serve() : build()).catch(error => {
     console.error(error.message || error);
     process.exit(1);
   });

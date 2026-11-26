@@ -27,14 +27,15 @@ The layout fills the viewport and adapts to narrower browser windows. Home remai
 ## Build and install
 
 ```sh
-npm install                        # once
-./build.sh                         # build/DirigeraJS-unsigned.wgt (same as npm run build)
-TIZEN_PROFILE=myprofile ./build.sh # signed WGT when the Tizen CLI is available
+npm install     # once
+npm run build   # build/DirigeraJS.wgt (unsigned)
 ```
+
+Sign and install `build/DirigeraJS.wgt` with apps2Samsung-cli, using the same certificate as before so updates keep the app's saved state.
 
 `scripts/build.js` assembles `build/app`: the UI bundle `app.js` (with `app.js.map` for the TV Web Inspector) plus `index.html`, `css/`, `icon.png`, `config.xml`, and the service with `shared/` as plain source. UI sources in `js/` and `node_modules` are not packaged.
 
-The package ID remains `DrgTzJS001`, so installing an updated signed WGT preserves the app's saved state. Sign the WGT with a Samsung TV certificate for your TV before installing it with your usual tool, including apps2Samsung-cli. The unsigned archive is for inspection only.
+The package ID remains `DrgTzJS001`, so an update signed with the same certificate keeps the app's saved state. The TV will not install the unsigned WGT.
 
 The app stores the hub address, SHA-256 certificate pin, location label, and wallpaper in its private `localStorage` under `dirigerajs.state`. The bearer token is stored in the TV's [KeyManager secure repository](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/security/secure-key.md), not in `localStorage`. KeyManager provides platform protection; this app does not add a separate password prompt. Any old plaintext token is discarded on launch and is **not migrated**; pair once again after updating from version 0.2.0. If KeyManager is unavailable or saving fails, the app reports the error and does not fall back to plaintext storage. No personal location or hub address is included in source defaults.
 

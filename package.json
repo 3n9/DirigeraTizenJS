@@ -6,7 +6,7 @@
   "scripts": {
     "lint": "eslint .",
     "test": "npm run lint && node tests/store.js && node tests/tizen-platform.js && node tests/ui.js && node tests/credentials.js && node tests/pairing.js && node tests/smoke.js",
-    "build": "./build.sh",
+    "build": "node scripts/build.js",
     "preview": "node scripts/build.js --serve"
   },
   "devDependencies": {
@@ -14,6 +14,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-es-x": "^9.7.0",
     "eslint-plugin-react": "^7.37.5",
+    "fflate": "^0.8.3",
     "globals": "^17.14.0",
     "jsdom": "^29.1.1"
   },
