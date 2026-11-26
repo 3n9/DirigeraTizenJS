@@ -72,6 +72,7 @@ main { flex: 1; min-height: 0; padding: 4vh 4vw; }
 .forecast-credit { margin: .75rem 0 0; color: var(--theme-muted); font-size: .7rem; text-align: right; }
 .layout { display: flex; align-items: flex-start; }
 .rows { width: 52%; max-width: 950px; margin-right: 2.3vw; }
+.settings-idle .rows { width: 100%; }
 .row { display: block; width: 100%; margin: 0 0 .55rem; padding: .75rem 1rem; text-align: left; color: var(--theme-text); background: var(--theme-surface); border: 3px solid transparent; border-radius: .6rem; }
 .row.disabled { color: var(--theme-muted); }
 .row.busy .detail { color: var(--theme-accent); }

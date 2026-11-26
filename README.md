@@ -34,7 +34,7 @@ Focus is in the **top menu**, a **weather card** or **device tile** on Home, the
 | Left | Top menu |
 | Back | Top menu; on Diagnostics, back to Dirigera |
 
-On Settings, focus **Theme** and press OK or Right to enter its tree. Up/Down moves through groups and themes, OK or Right opens a group, and OK on a theme applies it immediately. Left closes a group or returns to the choices; Back returns to the choices.
+Settings starts with no subsection open. Focus **Theme** or **Clock** and press OK or Right to open its options; leaving the pane or choosing another row hides them. In the Theme tree, Up/Down moves through groups and themes, OK or Right opens a group, and OK on a theme applies it immediately. Left closes a group or returns to the choices; Back returns to the choices.
 
 **Home tiles** (3 per row)
 

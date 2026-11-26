@@ -247,8 +247,11 @@ async function run() {
 
   await press(K.RIGHT);
   assert.strictEqual(text('.tab.selected'), 'Settings');
+  assert.strictEqual($('.panel'), null, 'Settings starts with no subsection open');
   await press(K.DOWN);
   assert.strictEqual(focusedTitle(), 'Location');
+  await press(K.RIGHT);
+  assert.strictEqual($('.panel'), null, 'Location does not open a subsection');
 
   // Edit location: OK saves trimmed text, Back discards.
   await press(K.ENTER);
@@ -266,7 +269,9 @@ async function run() {
   assert.strictEqual(saved('dirigerajs.preview.settings').location, 'Test city');
   assert.strictEqual(focusedTitle(), 'Location', 'focus stays on the row after cancelling');
 
-  await press(K.DOWN); await press(K.ENTER); // Theme tree
+  await press(K.DOWN);
+  assert.strictEqual($('.panel'), null, 'focusing Theme does not open it');
+  await press(K.ENTER); // Theme tree
   assert($('.panel.focused'), 'OK on Theme enters the tree');
   assert(!/Home preview|Weather data by Open-Meteo/.test(text('.panel')), 'Settings only shows active controls');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node.group .tree-title')).map(node => node.textContent),
@@ -284,7 +289,11 @@ async function run() {
   assert(/Selected/.test(text('.tree-node.selected .tree-detail')));
 
   // Clock options live together in one section and persist independently.
-  await press(K.BACK); await press(K.DOWN); await press(K.RIGHT); // Clock section
+  await press(K.BACK);
+  assert.strictEqual($('.panel'), null, 'Back hides the Theme section');
+  await press(K.DOWN);
+  assert.strictEqual($('.panel'), null, 'focusing Clock does not open it');
+  await press(K.RIGHT); // Clock section
   assert.strictEqual(text('.panel h2'), 'Clock');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node .tree-title')).map(node => node.textContent),
     ['Time format', 'Show seconds']);
@@ -292,6 +301,12 @@ async function run() {
   assert.strictEqual(saved('dirigerajs.preview.settings').timeFormat, '24');
   await press(K.DOWN); await press(K.ENTER); // seconds on
   assert.strictEqual(saved('dirigerajs.preview.settings').showSeconds, true);
+  row('Room preferences').click();
+  await settle();
+  assert.strictEqual($('.panel'), null, 'selecting another row hides the Clock section');
+  row('Clock').click();
+  await settle();
+  assert.strictEqual(text('.panel h2'), 'Clock');
   await press(K.BACK); await press(K.BACK); await press(K.LEFT); // Home
   assert(/^\d\d:\d\d:\d\d$/.test(text('.clock-digits')));
   assert.strictEqual($('.clock-meridiem'), null);

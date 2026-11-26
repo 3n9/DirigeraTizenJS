@@ -34,8 +34,10 @@ function hintText(view, hasTree, settingsSection) {
         : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
-        const details = view.page === 'diagnostics' ? 'Right: log' : 'Right: details';
-        return 'Up/Down: move · CH▲/▼: page · OK: select · ' + details + ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
+        const details = view.page === 'diagnostics' ? 'Right: log' : view.page === 'settings'
+            ? settingsSection ? 'Right: options' : '' : 'Right: details';
+        return 'Up/Down: move · CH▲/▼: page · OK: select' + (details ? ' · ' + details : '') +
+            ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
     }
     if (view.page === 'home') return 'Left/Right: menu · Down: weather · Back: exit';
     return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
@@ -61,11 +63,11 @@ export function App({ store, platform }) {
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
     const settingsSection = current => {
         const item = buildRows('settings', state, current, Date.now())[current.rowIndex];
-        return item && item.id === 'clock' ? 'clock' : 'theme';
+        return item && (item.id === 'clock' || item.id === 'theme') ? item.id : null;
     };
     const treeFor = current => {
         if (current.page === 'dirigera') return buildTree(state.inventory, current.expanded);
-        if (current.page !== 'settings') return [];
+        if (current.page !== 'settings' || current.region !== 'panel' || !settingsSection(current)) return [];
         if (settingsSection(current) !== 'clock') return Themes.buildTree(settings.theme, current.expanded);
         return [
             { key: 'clock-timeFormat', kind: 'option', clockOption: 'timeFormat', title: 'Time format',
@@ -141,6 +143,11 @@ export function App({ store, platform }) {
     const onKey = useRef(null);
     onKey.current = event => {
         const current = latestView.current;
+        if (current.page === 'settings' && current.region === 'content' && event.keyCode === Nav.KEY.RIGHT &&
+            !settingsSection(current)) {
+            event.preventDefault();
+            return;
+        }
         const columns = current.page === 'home' ? TILE_COLUMNS : 1;
         const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
             event.keyCode, rows.length, columns, treeFor(current));
@@ -189,11 +196,12 @@ export function App({ store, platform }) {
                     weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}
                     onClickWeather={() => setView(current => ({ ...current, region: 'forecast' }))}
                     onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
-                    <div class="layout">
+                    <div class={'layout' + (view.page === 'settings' && view.region !== 'panel' ? ' settings-idle' : '')}>
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
                             settings={settings} onFinishEdit={finishEdit}
                             onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
-                        <Panel page={view.page} state={state} settingsSection={settingsSection(view)} panelRef={panel} focused={view.region === 'panel'}
+                        {view.page !== 'settings' || view.region === 'panel' ? <Panel page={view.page} state={state}
+                            settingsSection={settingsSection(view)} panelRef={panel} focused={view.region === 'panel'}
                             onClick={() => setView(current => Nav.focusPanel(current))}
                             tree={tree} focusedNode={panelIndex}
                             onClickNode={(node, index) => {
@@ -202,7 +210,7 @@ export function App({ store, platform }) {
                                 if (node.themeId) store.setTheme(node.themeId);
                                 if (node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
                                 if (node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
-                            }} />
+                            }} /> : null}
                     </div>
                 )}
             </div>
