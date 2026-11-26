@@ -66,8 +66,9 @@ function combineDevices(devices) {
         const ordered = group.parts.filter(part => !part.reachable).concat(group.parts.filter(part => part.reachable));
         group.sensor = ordered.reduce((readings, part) => Object.assign(readings, part.sensor), {});
         group.reachable = group.parts.some(part => part.reachable);
-        group.battery = group.parts.map(item => item.battery).filter(isNumber)[0];
-        if (group.battery === undefined) group.battery = null;
+        // The battery level follows the same rule as the readings: a reachable part's wins.
+        const batteries = ordered.map(item => item.battery).filter(isNumber);
+        group.battery = batteries.length ? batteries[batteries.length - 1] : null;
         group.name = sharedName(group.parts.map(part => part.name));
     });
     return list;

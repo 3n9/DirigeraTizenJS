@@ -19,6 +19,9 @@ const FORGET_CONFIRM_MS = 5000;
 // Holding OK this long on a device tile opens its settings (like YouTube's long press);
 // a shorter press switches the device when OK is released.
 const LONG_PRESS_MS = 600;
+// A release only counts when no new OK press follows within this time: some TVs report a held
+// key as repeated press/release pairs, which must not read as many short presses.
+const RELEASE_GRACE_MS = 250;
 
 // The rows of a light's settings, in order.
 const lightRows = device => (device
@@ -48,7 +51,7 @@ function hintText(view, hasTree, settingsSection) {
     if (view.page === 'home' && view.region === 'forecast') return 'Up/Down: scroll · CH▲/▼: page · Back/OK: weather card';
     if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
     if (view.page === 'home' && view.region === 'light') return 'Up/Down: choose · Left/Right: adjust · OK: on/off · Back: close';
-    if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · hold OK: light settings · CH▲/▼: brightness · Back: menu';
+    if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · hold OK or ▶❚❚: light settings · CH▲/▼: brightness · Back: menu';
     if (view.region === 'panel' && hasTree) return view.page === 'settings'
         ? settingsSection === 'clock' ? 'Up/Down: move · OK: change · Left/Back: choices'
             : 'Arrows: move · OK: use this theme · CH▲/▼: jump · Left/Back: choices'
@@ -163,10 +166,15 @@ export function App({ store, platform }) {
 
     // Long press on a device tile: a light with brightness or warmth opens its settings; any other
     // device just switches, as with a short press.
-    function openLightSettings(tile) {
+    // fromHold: a long press, which switches a device that has no settings instead.
+    function openLightSettings(tile, fromHold) {
         const device = findDevice(tile.deviceId);
         const rowsOfLight = lightRows(device);
-        if (rowsOfLight.length < 2) return activate(tile);
+        if (rowsOfLight.length < 2) {
+            if (fromHold) activate(tile);
+            else if (device) store.notice(device.name + ' has no brightness or warmth to set.');
+            return;
+        }
         const next = Nav.openLight(latestView.current, device.id, rowsOfLight);
         latestView.current = next;
         setView(next);
@@ -181,14 +189,22 @@ export function App({ store, platform }) {
     latestView.current = view;
     const onKey = useRef(null);
     onKey.current = event => {
+        store.logKey('down', event.keyCode, event.repeat);
         const current = latestView.current;
+        // OK held on a device tile. While a hold is under way every OK press belongs to it (key
+        // repeats, or press/release pairs), including after the settings have opened.
+        if (event.keyCode === Nav.KEY.ENTER && hold.current) {
+            event.preventDefault();
+            clearTimeout(hold.current.releaseTimer);
+            hold.current.releaseTimer = null;
+            return;
+        }
         if (current.page === 'home' && current.region === 'content' && event.keyCode === Nav.KEY.ENTER) {
             const tile = rows[Math.min(current.rowIndex, rows.length - 1)];
             if (tile && tile.id === 'device') {
                 event.preventDefault();
-                if (hold.current) return; // the key repeats while it is held
-                const pressed = { tile, fired: false, timer: null };
-                pressed.timer = setTimeout(() => { pressed.fired = true; openLightSettings(tile); }, LONG_PRESS_MS);
+                const pressed = { tile, fired: false, releaseTimer: null, longTimer: null };
+                pressed.longTimer = setTimeout(() => { pressed.fired = true; openLightSettings(tile, true); }, LONG_PRESS_MS);
                 hold.current = pressed;
                 return;
             }
@@ -217,6 +233,10 @@ export function App({ store, platform }) {
             if (node && node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
         }
         else if (result.effect === 'quit') store.quit();
+        else if (result.effect === 'settings') {
+            const tile = rows[result.view.rowIndex];
+            if (tile && tile.id === 'device') openLightSettings(tile, false);
+        }
         else if (result.effect === 'lightToggle') store.toggleDevice(current.lightId);
         else if (result.effect === 'lightUp' || result.effect === 'lightDown') {
             const row = lightRows(findDevice(current.lightId))[current.lightRow];
@@ -240,12 +260,16 @@ export function App({ store, platform }) {
     // the release does nothing.
     const onKeyUp = useRef(null);
     onKeyUp.current = event => {
+        store.logKey('up', event.keyCode, event.repeat);
         const pressed = hold.current;
         if (event.keyCode !== Nav.KEY.ENTER || !pressed) return;
         event.preventDefault();
-        clearTimeout(pressed.timer);
-        hold.current = null;
-        if (!pressed.fired) activate(pressed.tile);
+        clearTimeout(pressed.releaseTimer);
+        pressed.releaseTimer = setTimeout(() => {
+            clearTimeout(pressed.longTimer);
+            if (hold.current === pressed) hold.current = null;
+            if (!pressed.fired) activate(pressed.tile);
+        }, RELEASE_GRACE_MS);
     };
     useLayoutEffect(() => {
         const listener = event => onKey.current(event);

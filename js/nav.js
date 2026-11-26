@@ -3,10 +3,15 @@
 
 const KEY = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385,
-    CHANNEL_UP: 427, CHANNEL_DOWN: 428, PAGE_UP: 33, PAGE_DOWN: 34
+    CHANNEL_UP: 427, CHANNEL_DOWN: 428, PAGE_UP: 33, PAGE_DOWN: 34,
+    PLAY_PAUSE: 10252, PLAY: 415, P: 80 // P stands in for Play/Pause in the browser preview
 };
 // TV keys that must be registered with tizen.tvinputdevice before the app receives them.
 const TV_KEYS = ['ChannelUp', 'ChannelDown'];
+// Registered when the remote has them; a remote without them is fine (no error shown).
+const OPTIONAL_TV_KEYS = ['MediaPlayPause', 'MediaPlay'];
+// Play/Pause on a light opens its settings: a way that does not depend on holding OK.
+const isSettingsKey = code => code === KEY.PLAY_PAUSE || code === KEY.PLAY || code === KEY.P;
 const ROWS_PER_PAGE = 5;
 const isPageUp = code => code === KEY.CHANNEL_UP || code === KEY.PAGE_UP;
 const isPageDown = code => code === KEY.CHANNEL_DOWN || code === KEY.PAGE_DOWN;
@@ -55,7 +60,7 @@ function openLight(view, deviceId, rows) {
 // Returns null when the key is not handled (the browser keeps its default),
 // otherwise { view, effect } where effect is null, 'activate', 'activateNode', 'quit', 'scrollUp',
 // 'scrollDown', 'pageUp', 'pageDown', 'adjustUp', 'adjustDown', 'lightUp', 'lightDown' or
-// 'lightToggle'. Channel Up/Down (Page Up/Down in a browser) move a page at a time.
+// 'lightToggle' or 'settings'. Channel Up/Down (Page Up/Down in a browser) move a page at a time.
 
 // Opens or closes a tree group and focuses it.
 function toggleGroup(view, groupId, index) {
@@ -144,6 +149,7 @@ function handleGridKey(view, code, layout, result) {
     if (isPageUp(code)) return result(null, 'adjustUp');
     if (isPageDown(code)) return result(null, 'adjustDown');
     if (code === KEY.ENTER) return result(null, 'activate');
+    if (isSettingsKey(code)) return result(null, 'settings');
     return null;
 }
 
@@ -243,4 +249,4 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     return null;
 }
 
-module.exports = { KEY, TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };
+module.exports = { KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };

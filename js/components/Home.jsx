@@ -242,8 +242,18 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
         return <div class="devices-empty muted">Pair with your DIRIGERA hub (Dirigera tab) to control lights here.</div>;
     }
     if (!tiles.length) {
-        const text = state.deviceSync.error ? 'Hub unavailable: ' + state.deviceSync.error : 'Loading devices…';
-        return <div class="devices-empty muted">{text}</div>;
+        // Before the inventory arrives: loading (or why it failed). After: a hub with nothing to
+        // switch (only sensors, say) still shows its climate warnings.
+        if (!state.inventory) {
+            const text = state.deviceSync.error ? 'Hub unavailable: ' + state.deviceSync.error : 'Loading devices…';
+            return <div class="devices-empty muted">{text}</div>;
+        }
+        return (
+            <div class="devices">
+                <ClimateWarnings inventory={state.inventory} />
+                <div class="devices-empty muted">No lights, outlets or scenes on the hub yet.</div>
+            </div>
+        );
     }
     return (
         <div class="devices">

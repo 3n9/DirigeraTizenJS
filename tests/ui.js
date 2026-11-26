@@ -168,6 +168,7 @@ assert.strictEqual(grid(4, K.UP).view.rowIndex, 1, 'Up picks the scene chip clos
 assert.strictEqual(grid(0, K.UP).view.region, 'tabs');
 assert.strictEqual(grid(3, K.CHANNEL_UP).effect, 'adjustUp');
 assert.strictEqual(grid(3, K.ENTER).effect, 'activate');
+assert.strictEqual(grid(3, K.PLAY_PAUSE).effect, 'settings', 'Play/Pause asks for the settings of the focused tile');
 assert.strictEqual(Nav.gridMove(layout, 0, K.LEFT), -1);
 // light settings (hold OK on a light)
 const LIGHT_ROWS = ['power', 'brightness', 'warmth'];
@@ -309,7 +310,8 @@ async function run() {
   await press(K.CHANNEL_UP);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 50%', 'Channel Up brightens');
   await press(K.ENTER);
-  assert.strictEqual(text('.tile.focused .tile-detail'), 'Off', 'OK switches off at once');
+  await settle(300); // a short press switches once the release is confirmed
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'Off', 'a short OK press switches the light');
   assert.strictEqual($('.tile.focused .tile-level'), null);
 
   // Holding OK on a light opens its settings; the release after that does not switch it.
@@ -318,8 +320,11 @@ async function run() {
   key('keydown', K.ENTER); key('keydown', K.ENTER); // held: the key repeats
   await settle(700);
   assert($('.light-sheet'), 'a long press opens the light settings');
-  key('keyup', K.ENTER);
+  key('keydown', K.ENTER); // still held after the panel opened: the key repeats (one repeat, so a switch would show)
   await settle();
+  assert.strictEqual(text('.light-row .switch-label'), 'On', 'key repeats after the panel opens do not reach its power switch');
+  key('keyup', K.ENTER);
+  await settle(300);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%', 'releasing after a long press does not switch the light');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.light-label')).map(node => node.textContent), ['Power', 'Brightness', 'Warmth']);
   assert.strictEqual(text('.light-row.focused .light-label'), 'Brightness', 'the settings open on brightness');
@@ -336,6 +341,21 @@ async function run() {
   await press(K.BACK);
   assert.strictEqual($('.light-sheet'), null, 'Back closes the settings');
   assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%');
+  // Some TVs report a held key as press/release pairs: still a long press, never a switch.
+  for (let i = 0; i < 8; i++) {
+    key('keydown', K.ENTER); key('keyup', K.ENTER);
+    await settle(100);
+  }
+  await settle(300);
+  assert($('.light-sheet'), 'press/release pairs while OK is held open the settings');
+  assert.strictEqual(text('.tile.focused .tile-detail'), 'On · 70%', 'and do not switch the light');
+  await press(K.BACK);
+  // Play/Pause (P in the browser) opens the settings without holding OK.
+  await press(K.P);
+  assert($('.light-sheet'), 'Play/Pause opens the light settings');
+  assert(/hold OK or/.test(text('#hint')) === false);
+  await press(K.BACK);
+  assert(/hold OK or ▶❚❚/.test(text('#hint')));
   await press(K.UP);
   assert.strictEqual(text('.tile.focused .tile-title'), 'Worktop light');
   // A device without brightness or warmth just switches on a long press.
@@ -343,10 +363,14 @@ async function run() {
   key('keydown', K.ENTER);
   await settle(700);
   key('keyup', K.ENTER);
-  await settle();
+  await settle(300);
   assert.strictEqual($('.light-sheet'), null);
   assert.strictEqual(text('.tile.focused .tile-detail'), 'On', 'a long press switches the outlet');
+  await press(K.P);
+  assert.strictEqual($('.light-sheet'), null);
+  assert(/has no brightness or warmth/.test(text('#toast')), 'Play/Pause on an outlet explains why nothing opens');
   await press(K.ENTER);
+  await settle(300);
   await press(K.RIGHT);
   await press(K.UP); await press(K.LEFT);
   assert.strictEqual(text('.tile.focused .tile-title'), 'Bright');
@@ -454,6 +478,8 @@ async function run() {
   assert.strictEqual(text('#page-heading h1'), 'Diagnostics');
   assert(document.querySelectorAll('#log li').length > 0);
   assert(/Browser engine:/.test(document.querySelector('.panel').textContent));
+  assert(/Remote keys \(40\)/.test(text('.panel')), 'Diagnostics lists the latest remote keys');
+  assert(/up OK \(13\)/.test(text('.key-log')) && /down OK \(13\)/.test(text('.key-log')), 'presses and releases are both logged');
   row('Browser-only HTTPS test').click();
   await settle();
   assert(/no hub request/.test(text('#toast')));

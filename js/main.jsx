@@ -2,7 +2,7 @@
 import { render } from 'preact';
 import Protocol from '../shared/protocol.js';
 import Store from './store.js';
-import { TV_KEYS } from './nav.js';
+import { TV_KEYS, OPTIONAL_TV_KEYS } from './nav.js';
 import TizenPlatform from './platform/tizen.js';
 import PreviewPlatform from './platform/preview.js';
 import { App } from './components/App.jsx';
@@ -25,6 +25,9 @@ if (!platform.preview) {
     TV_KEYS.forEach(name => {
         try { tizen.tvinputdevice.registerKey(name); }
         catch (error) { store.notice('Remote key ' + name + ' unavailable: ' + error.message, 'error'); }
+    });
+    OPTIONAL_TV_KEYS.forEach(name => {
+        try { tizen.tvinputdevice.registerKey(name); } catch (error) { /* this remote has no such key */ }
     });
     setInterval(store.heartbeat, Protocol.HEARTBEAT_MS);
     const screenSaverError = platform.keepScreenOn();

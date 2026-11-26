@@ -93,6 +93,10 @@ assert.strictEqual(merged([part('p', 'T', { temperature: 20 }, { relationId: 'x'
   'different relations stay apart');
 combined = merged([part('a', 'T', { temperature: 20 }, { relationId: 'x', reachable: false }), part('b', 'T', { temperature: 21, humidity: 50 }, { relationId: 'x' })]);
 assert.deepStrictEqual([combined[0].reachable, combined[0].sensor.temperature], [true, 21], 'a reachable part wins over a stale one');
+combined = merged([part('a', 'T', { temperature: 20, battery: 5 }, { relationId: 'x', reachable: false, battery: 5 }),
+  part('b', 'T', { humidity: 50, battery: 80 }, { relationId: 'x', battery: 80 })]);
+assert.deepStrictEqual([combined[0].battery, combined[0].sensor.battery], [80, 80],
+  'the battery level comes from the reachable part, the same in the tree and the indoor details');
 const split = { devices: [part('a', 'TIMMERFLOTTE', { temperature: 19.6, battery: 12 }, { relationId: 'x' }),
   part('b', 'TIMMERFLOTTE', { humidity: 52 }, { relationId: 'x' })] };
 assert.strictEqual(Climate.sensorsOf(split).length, 1);
