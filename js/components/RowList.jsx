@@ -47,6 +47,7 @@ function Row({ row, focused, editing, initialValue, onClick, onFinishEdit }) {
     const className = 'row' + (focused ? ' focused' : '') + (row.busy ? ' busy' : row.disabled ? ' disabled' : '');
     return (
         <div ref={element} class={className} role="button" onClick={event => { if (event.target.tagName !== 'INPUT') onClick(); }}>
+            {row.opens ? <span class="row-chevron" aria-hidden="true">›</span> : null}
             <span class="title">{row.title}</span>
             {row.detail ? <span class="detail">{row.detail}</span> : null}
             {editing ? <TextEntry field={row.id} initial={initialValue} onFinish={onFinishEdit} /> : null}
@@ -57,11 +58,13 @@ function Row({ row, focused, editing, initialValue, onClick, onFinishEdit }) {
 export function RowList({ rows, focusedIndex, editing, settings, onClickRow, onFinishEdit }) {
     return (
         <div class="rows">
-            {rows.map((row, index) => (
+            {rows.map((row, index) => [
+                row.section && (index === 0 || rows[index - 1].section !== row.section)
+                    ? <h2 key={'section-' + row.section} class="row-section">{row.section}</h2> : null,
                 <Row key={row.key} row={row} focused={index === focusedIndex} editing={editing === row.id}
                     initialValue={row.id === 'location' ? settings.location : settings.address}
                     onClick={() => onClickRow(row, index)} onFinishEdit={onFinishEdit} />
-            ))}
+            ])}
         </div>
     );
 }

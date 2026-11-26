@@ -10,12 +10,13 @@ const groupedFingerprint = pin => (pin ? pin.match(/.{1,4}/g).join(' ') : 'Not t
 function settingsRows(state) {
     const settings = state.settings;
     return [
-        { key: 'location', id: 'location', title: 'Location', detail: settings.location || 'Not set · used for the weather on Home' },
-        { key: 'theme', id: 'theme', title: 'Theme', detail: Themes.fullLabel(settings.theme) + ' · OK/Right: choose' },
-        { key: 'clock', id: 'clock', title: 'Clock', detail: (settings.timeFormat === '24' ? '24-hour' : '12-hour') +
-            ' · Seconds ' + (settings.showSeconds ? 'on' : 'off') + ' · OK/Right: configure' },
-        { key: 'rooms', id: 'placeholder', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
-        { key: 'accessories', id: 'placeholder', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true }
+        { key: 'location', id: 'location', section: 'Home screen', title: 'Location',
+            detail: settings.location || 'Not set · used for the weather on Home' },
+        { key: 'theme', id: 'theme', section: 'Home screen', title: 'Theme', detail: Themes.fullLabel(settings.theme), opens: true },
+        { key: 'clock', id: 'clock', section: 'Home screen', title: 'Clock', opens: true,
+            detail: (settings.timeFormat === '24' ? '24-hour' : '12-hour') + ' · seconds ' + (settings.showSeconds ? 'shown' : 'hidden') },
+        { key: 'rooms', id: 'placeholder', section: 'Coming later', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
+        { key: 'accessories', id: 'placeholder', section: 'Coming later', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true }
     ];
 }
 

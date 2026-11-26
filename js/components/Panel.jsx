@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { groupedFingerprint } from '../rows.js';
 import Themes from '../themes.js';
+import { Icon } from './Icon.jsx';
 
 const pad = value => (value < 10 ? '0' : '') + value;
 const clock = time => pad(time.getHours()) + ':' + pad(time.getMinutes()) + ':' + pad(time.getSeconds());
@@ -41,16 +42,96 @@ function browserEngine() {
     ].filter(Boolean).join(' · ');
 }
 
+// Keeps a focused element of the panel in view.
+function useKeepInView(focused) {
+    const element = useRef(null);
+    useEffect(() => {
+        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
+    }, [focused]);
+    return element;
+}
+
+// A miniature of the theme: page, top bar with accent, a tile that is on and one that is off.
+function ThemeCard({ card, focused, onClick }) {
+    const element = useKeepInView(focused);
+    const c = card.colors;
+    const page = card.style === 'glass'
+        ? 'radial-gradient(ellipse at 15% 15%, ' + c.glowA + ' 0%, transparent 70%), radial-gradient(ellipse at 90% 95%, ' +
+            c.glowB + ' 0%, transparent 65%), ' + c.base
+        : c.base;
+    const className = 'theme-card card-' + card.style + (focused ? ' focused' : '') + (card.selected ? ' selected' : '');
+    return (
+        <div ref={element} class={className} role="button" onClick={onClick}>
+            <div class="theme-preview" style={{ background: page }}>
+                <span class="preview-bar" style={{ background: c.surface }}><span style={{ background: c.accent }} /></span>
+                <span class="preview-tile on" style={{ background: c.tileOn }}><span style={{ background: c.tileOnText }} /></span>
+                <span class="preview-tile off" style={{ background: c.surface, borderColor: c.border }}><span style={{ background: c.muted }} /></span>
+            </div>
+            <div class="theme-name">{card.selected ? <Icon name="check" className="theme-check" /> : null}{card.title}</div>
+        </div>
+    );
+}
+
+function ThemeGallery({ cards, focusedIndex, onClickNode }) {
+    const groups = [];
+    cards.forEach((card, index) => {
+        const last = groups[groups.length - 1];
+        if (last && last.group.id === card.group.id) last.items.push({ card, index });
+        else groups.push({ group: card.group, items: [{ card, index }] });
+    });
+    return (
+        <div class="theme-gallery">
+            {groups.map(entry => (
+                <div key={entry.group.id} class="theme-group">
+                    <div class="theme-group-title">{entry.group.label}<span class="section-detail">{entry.group.note}</span></div>
+                    <div class="theme-cards">
+                        {entry.items.map(item => (
+                            <ThemeCard key={item.card.key} card={item.card} focused={item.index === focusedIndex}
+                                onClick={() => onClickNode(item.card, item.index)} />
+                        ))}
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+// An option with its state drawn as a control: a two-way choice or an on/off switch.
+function OptionRow({ node, focused, onClick }) {
+    const element = useKeepInView(focused);
+    return (
+        <div ref={element} class={'option-row' + (focused ? ' focused' : '')} role="button" onClick={onClick}>
+            <span class="option-title">{node.title}</span>
+            {node.choices ? (
+                <span class="segmented">
+                    {node.choices.map(choice => <span key={choice.label} class={choice.active ? 'active' : ''}>{choice.label}</span>)}
+                </span>
+            ) : (
+                <span class={'switch' + (node.toggle ? ' on' : '')}><span class="switch-label">{node.toggle ? 'On' : 'Off'}</span><span class="knob" /></span>
+            )}
+        </div>
+    );
+}
+
 function SettingsPanel({ state, section, tree, focusedNode, onClickNode }) {
-    const settings = state.settings;
+    if (section === 'clock') {
+        return (
+            <>
+                <h2>Clock</h2>
+                <p class="muted">OK changes the focused option.</p>
+                <div class="options">
+                    {tree.map((node, index) => (
+                        <OptionRow key={node.key} node={node} focused={index === focusedNode} onClick={() => onClickNode(node, index)} />
+                    ))}
+                </div>
+            </>
+        );
+    }
     return (
         <>
-            <h2>{section === 'clock' ? 'Clock' : 'Theme'}</h2>
-            {section === 'clock' ? <p class="muted">Choose a time format and whether to show seconds.</p> : [
-                <p key="current" class="status">Current: {Themes.fullLabel(settings.theme)}</p>,
-                <p key="hint" class="muted">OK/Right: open a group · OK on a theme: apply it</p>
-            ]}
-            <InventoryTree nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
+            <h2>Theme</h2>
+            <p class="status">Current: {Themes.fullLabel(state.settings.theme)}</p>
+            <ThemeGallery cards={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
         </>
     );
 }

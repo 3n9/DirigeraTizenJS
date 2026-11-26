@@ -141,16 +141,17 @@ const themes = [
 ];
 
 const groups = [
-    { id: 'default', label: 'Default', ids: ['midnight', 'ocean', 'forest'] },
-    { id: 'metro', label: 'Metro', ids: ['metro-cobalt', 'metro-teal', 'metro-emerald'] },
-    { id: 'material', label: 'Material', ids: ['material-violet', 'material-green', 'material-blue'] },
-    { id: 'glass', label: 'Glass', ids: ['glass-dusk', 'glass-graphite', 'glass-aurora'] },
-    { id: 'kanagawa', label: 'Kanagawa', ids: ['kanagawa-wave', 'kanagawa-dragon'] },
-    { id: 'fox', label: 'Fox', ids: ['fox-nightfox', 'fox-nordfox', 'fox-carbonfox'] },
-    { id: 'rose-pine', label: 'Rosé Pine', ids: ['rose-pine-main', 'rose-pine-moon'] },
-    { id: 'catppuccin', label: 'Catppuccin', ids: ['catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha'] },
-    { id: 'daylight', label: 'Daylight', ids: ['rose-pine-dawn', 'catppuccin-latte'] }
+    { id: 'default', label: 'Default', note: 'The original colours', ids: ['midnight', 'ocean', 'forest'] },
+    { id: 'metro', label: 'Metro', note: 'Flat and square, solid colour', ids: ['metro-cobalt', 'metro-teal', 'metro-emerald'] },
+    { id: 'material', label: 'Material', note: 'Tonal and rounded', ids: ['material-violet', 'material-green', 'material-blue'] },
+    { id: 'glass', label: 'Glass', note: 'Translucent panes, lifts on focus', ids: ['glass-dusk', 'glass-graphite', 'glass-aurora'] },
+    { id: 'kanagawa', label: 'Kanagawa', note: 'Editor palette', ids: ['kanagawa-wave', 'kanagawa-dragon'] },
+    { id: 'fox', label: 'Fox', note: 'Editor palette', ids: ['fox-nightfox', 'fox-nordfox', 'fox-carbonfox'] },
+    { id: 'rose-pine', label: 'Rosé Pine', note: 'Editor palette', ids: ['rose-pine-main', 'rose-pine-moon'] },
+    { id: 'catppuccin', label: 'Catppuccin', note: 'Editor palette', ids: ['catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha'] },
+    { id: 'daylight', label: 'Daylight', note: 'Light, for bright rooms', ids: ['rose-pine-dawn', 'catppuccin-latte'] }
 ];
+const CARDS_PER_LINE = 3; // the widest group; must match .theme-cards in css/style.css
 
 // Themes removed in this version and the closest remaining choice, so a saved selection
 // survives the update.
@@ -176,34 +177,20 @@ function fullLabel(id) {
     return group.label + ' ' + theme.label;
 }
 
-function buildTree(selected, expanded) {
-    const open = expanded || {};
-    const nodes = [];
-    groups.forEach(group => {
-        const groupId = 'theme-' + group.id;
-        const isOpen = open[groupId] === true;
-        nodes.push({ key: groupId, kind: 'group', groupId, depth: 0, title: group.label,
-            detail: group.ids.length + ' themes', expanded: isOpen, childCount: group.ids.length });
-        if (isOpen) group.ids.forEach(id => {
-            const theme = get(id);
-            nodes.push({ key: 'theme-' + id, kind: 'item', groupId, depth: 1, themeId: id,
-                title: theme.label, detail: id === selected ? 'Selected' : (theme.light ? 'Light' : ''), selected: id === selected,
-                // The swatch shows the theme's own colour (the glow for Glass, whose "on" tile is plain light)
-                // framed in its accent.
-                swatch: theme.style === 'glass' ? theme.colors.glowA : theme.colors.tileOn, swatchAccent: theme.colors.accent });
-        });
-    });
-    return nodes;
+// The theme gallery: one line of preview cards per group, all visible at once, with the
+// spatial position used by remote navigation ({ line, x }).
+function buildCards(selected) {
+    const cards = [];
+    groups.forEach((group, line) => group.ids.forEach((id, index) => {
+        const theme = get(id);
+        cards.push({ key: 'theme-' + id, kind: 'theme', themeId: id, title: theme.label, group, selected: id === selected,
+            style: theme.style, colors: theme.colors, line, x: (index + 0.5) / CARDS_PER_LINE });
+    }));
+    return cards;
 }
 
-// Opens the group that holds the selected theme and finds its row, so the Theme panel
-// starts on the current choice. Returns { expanded, index }.
-function reveal(selected, expanded) {
-    const group = groups.filter(item => item.ids.indexOf(selected) >= 0)[0];
-    const open = group ? { ...expanded, ['theme-' + group.id]: true } : { ...expanded };
-    const index = buildTree(selected, open).map(node => node.themeId).indexOf(selected);
-    return { expanded: open, index: Math.max(index, 0) };
-}
+// Index of the selected theme's card, so the gallery opens on the current choice.
+const cardIndex = selected => Math.max(0, buildCards(selected).map(card => card.themeId).indexOf(selected));
 
 const cssName = name => '--theme-' + name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
 
@@ -213,4 +200,4 @@ function apply(element, id) {
     Object.keys(theme.colors).forEach(name => element.style.setProperty(cssName(name), theme.colors[name]));
 }
 
-module.exports = { STYLES, groups, themes, ids, get, has, migrate, fullLabel, buildTree, reveal, apply, cssName };
+module.exports = { STYLES, CARDS_PER_LINE, groups, themes, ids, get, has, migrate, fullLabel, buildCards, cardIndex, apply, cssName };

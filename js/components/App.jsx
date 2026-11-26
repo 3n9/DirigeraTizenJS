@@ -28,8 +28,8 @@ function hintText(view, hasTree, settingsSection) {
     if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
     if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · CH▲/▼: brightness · Back: menu';
     if (view.region === 'panel' && hasTree) return view.page === 'settings'
-        ? settingsSection === 'clock' ? 'Up/Down: move · OK: switch · Left/Back: choices'
-            : 'Up/Down: move · OK: open/select · Right: open · Left: close · Back: choices'
+        ? settingsSection === 'clock' ? 'Up/Down: move · OK: change · Left/Back: choices'
+            : 'Arrows: move · OK: use this theme · CH▲/▼: jump · Left/Back: choices'
         : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (view.region === 'content') {
@@ -66,20 +66,18 @@ export function App({ store, platform }) {
         if (current.page === 'dirigera') return buildTree(state.inventory, current.expanded);
         const shown = current.region === 'panel' ? settingsSection(current) : null;
         if (!shown) return [];
-        if (shown === 'theme') return Themes.buildTree(settings.theme, current.expanded);
+        if (shown === 'theme') return Themes.buildCards(settings.theme);
         return [
             { key: 'clock-timeFormat', kind: 'option', clockOption: 'timeFormat', title: 'Time format',
-                detail: settings.timeFormat === '24' ? '24-hour · OK: switch' : '12-hour · OK: switch' },
-            { key: 'clock-showSeconds', kind: 'option', clockOption: 'showSeconds', title: 'Show seconds',
-                detail: (settings.showSeconds ? 'On' : 'Off') + ' · OK: switch' }
+                choices: [{ label: '12-hour', active: settings.timeFormat !== '24' }, { label: '24-hour', active: settings.timeFormat === '24' }] },
+            { key: 'clock-showSeconds', kind: 'option', clockOption: 'showSeconds', title: 'Show seconds', toggle: settings.showSeconds }
         ];
     };
     // Entering a Settings section starts on its first option, or on the current theme.
     const openSection = current => {
         const next = { ...Nav.focusPanel(current), panelIndex: 0 };
         if (settingsSection(current) !== 'theme') return next;
-        const shown = Themes.reveal(settings.theme, current.expanded);
-        return { ...next, expanded: shown.expanded, panelIndex: shown.index };
+        return { ...next, panelIndex: Themes.cardIndex(settings.theme) };
     };
     const tree = treeFor(view);
     const panelIndex = Math.min(view.panelIndex, Math.max(tree.length - 1, 0));

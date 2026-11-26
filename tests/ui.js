@@ -89,12 +89,22 @@ assert.strictEqual(Nav.handleKey(Nav.showPage(panelView, 'diagnostics'), K.RIGHT
 assert.strictEqual(Themes.ids.length, 24, 'all theme variants are offered');
 assert.strictEqual(new Set(Themes.ids).size, Themes.ids.length, 'theme IDs are unique');
 const THEME_GROUPS = ['Default', 'Metro', 'Material', 'Glass', 'Kanagawa', 'Fox', 'Rosé Pine', 'Catppuccin', 'Daylight'];
-assert.deepStrictEqual(Themes.buildTree('midnight', {}).map(node => node.title), THEME_GROUPS);
-assert.deepStrictEqual(Themes.buildTree('fox-nordfox', { 'theme-fox': true }).filter(node => node.themeId).map(node => node.title),
-  ['Nightfox', 'Nordfox', 'Carbonfox']);
-assert.strictEqual(Themes.buildTree('fox-nordfox', { 'theme-fox': true }).find(node => node.themeId === 'fox-nordfox').selected, true);
-assert.deepStrictEqual(Themes.reveal('fox-nordfox', { 'theme-default': true }),
-  { expanded: { 'theme-default': true, 'theme-fox': true }, index: 10 }, 'reveal opens the group of the current theme');
+const cards = Themes.buildCards('fox-nordfox');
+assert.strictEqual(cards.length, 24, 'the gallery shows every theme at once');
+assert.deepStrictEqual(Array.from(new Set(cards.map(card => card.group.label))), THEME_GROUPS);
+assert.deepStrictEqual(cards.filter(card => card.group.id === 'fox').map(card => card.title), ['Nightfox', 'Nordfox', 'Carbonfox']);
+assert.strictEqual(cards.find(card => card.themeId === 'fox-nordfox').selected, true);
+assert.strictEqual(Themes.cardIndex('fox-nordfox'), 15, 'the gallery opens on the current theme');
+// gallery navigation: one line per group, spatial Up/Down
+const gallery = (index, code) => Nav.handleKey({ ...Nav.initialView(), page: 'settings', region: 'panel', panelIndex: index }, code, 5, null, cards);
+assert.strictEqual(gallery(0, K.DOWN).view.panelIndex, 3, 'Down from Midnight reaches Metro Cobalt');
+assert.strictEqual(gallery(11, K.DOWN).view.panelIndex, 13, 'Down from the third Glass card goes to the nearest Kanagawa card');
+assert.strictEqual(gallery(0, K.RIGHT).view.panelIndex, 1);
+assert.strictEqual(gallery(2, K.RIGHT).view.panelIndex, 2, 'Right stops at the end of a group');
+assert.strictEqual(gallery(0, K.LEFT).view.region, 'content', 'Left from the first card returns to the choices');
+assert.strictEqual(gallery(0, K.UP).view.region, 'panel');
+assert.strictEqual(gallery(0, K.CHANNEL_DOWN).view.panelIndex, 9, 'Channel Down jumps three groups');
+assert.strictEqual(gallery(1, K.ENTER).effect, 'activateNode');
 assert.strictEqual(Themes.fullLabel('kanagawa-wave'), 'Kanagawa Wave');
 assert.strictEqual(Themes.fullLabel('ocean'), 'Deep blue');
 const baseState = {
@@ -299,27 +309,28 @@ async function run() {
 
   await press(K.DOWN);
   assert.strictEqual($('.panel'), null, 'focusing Theme does not open it');
-  await press(K.ENTER); // Theme tree
-  assert($('.panel.focused'), 'OK on Theme enters the tree');
+  assert(/›/.test(text('.row.focused')), 'rows that open options show a chevron');
+  await press(K.ENTER); // theme gallery
+  assert($('.panel.focused'), 'OK on Theme enters the gallery');
   assert(!/Home preview|Weather data by Open-Meteo/.test(text('.panel')), 'Settings only shows active controls');
-  assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node.group .tree-title')).map(node => node.textContent),
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.theme-group-title')).map(node => node.firstChild.textContent),
     THEME_GROUPS);
-  assert.strictEqual(text('.tree-node.focused .tree-title'), 'Midnight', 'the tree opens on the current theme');
-  await press(K.DOWN); await press(K.ENTER); // Deep blue
+  assert.strictEqual(document.querySelectorAll('.theme-card').length, 24);
+  assert.strictEqual(text('.theme-card.focused .theme-name'), 'Midnight', 'the gallery opens on the current theme');
+  await press(K.RIGHT); await press(K.ENTER); // Deep blue
   assert.strictEqual(document.body.className, 'theme-ocean style-classic');
   assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'ocean');
   assert.strictEqual(saved('dirigerajs.preview.settings').wallpaper, undefined);
-  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Open Metro
-  await press(K.DOWN); await press(K.DOWN); await press(K.ENTER); // Teal
+  await press(K.DOWN); await press(K.ENTER); // Metro Teal, below Deep blue
   assert.strictEqual(document.body.className, 'theme-metro-teal style-metro');
   assert.strictEqual(saved('dirigerajs.preview.settings').theme, 'metro-teal');
   assert.strictEqual(document.body.style.getPropertyValue('--theme-base'), '#121212');
   assert.strictEqual(document.body.style.getPropertyValue('--theme-tile-on'), '#00695f');
   assert(/Metro Teal/.test(text('.panel .status')), 'the panel names the group and variant');
-  assert(/Selected/.test(text('.tree-node.selected .tree-detail')));
+  assert.strictEqual(text('.theme-card.selected .theme-name'), 'Teal');
   await press(K.BACK);
-  await press(K.RIGHT); // re-enter: the Metro group is open and Teal focused
-  assert.strictEqual(text('.tree-node.focused .tree-title'), 'Teal');
+  await press(K.RIGHT); // re-enter: Teal focused
+  assert.strictEqual(text('.theme-card.focused .theme-name'), 'Teal');
 
   // Clock options live together in one section and persist independently.
   await press(K.BACK);
@@ -328,12 +339,16 @@ async function run() {
   assert.strictEqual($('.panel'), null, 'focusing Clock does not open it');
   await press(K.RIGHT); // Clock section
   assert.strictEqual(text('.panel h2'), 'Clock');
-  assert.deepStrictEqual(Array.from(document.querySelectorAll('.tree-node .tree-title')).map(node => node.textContent),
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.option-row .option-title')).map(node => node.textContent),
     ['Time format', 'Show seconds']);
+  assert.strictEqual(text('.option-row.focused .segmented .active'), '12-hour');
   await press(K.ENTER); // 24-hour
   assert.strictEqual(saved('dirigerajs.preview.settings').timeFormat, '24');
+  assert.strictEqual(text('.option-row.focused .segmented .active'), '24-hour', 'the choice is drawn as a two-way control');
+  assert.strictEqual($('.switch.on'), null);
   await press(K.DOWN); await press(K.ENTER); // seconds on
   assert.strictEqual(saved('dirigerajs.preview.settings').showSeconds, true);
+  assert($('.option-row.focused .switch.on'), 'the switch shows On');
   row('Room preferences').click();
   await settle();
   assert.strictEqual($('.panel'), null, 'selecting another row hides the Clock section');
