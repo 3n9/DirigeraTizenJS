@@ -4,16 +4,16 @@ A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Pre
 
 ## Screens
 
-- **Home:** an always-on dashboard: clock and date, current weather plus the next six days for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and tiles for the hub's lights, outlets and scenes (sensors and remotes are left out). The clock shows 12-hour time by default, with a smaller am/pm label on the same line. Focus the weather card and press OK for a 14-day forecast with temperatures and precipitation. The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
-- **Settings:** location for the weather (the part after a comma chooses between places with the same name), Theme and Clock sections, and room/accessory placeholders. Open Clock with OK or Right to choose 12/24-hour time and whether to show seconds; press OK on either option to switch it. There are 24 themes in nine groups, each with its own look as well as colours. **Default** is Midnight, Deep blue and Forest. **Metro** (flat, square, typographic, solid colour for lights that are on) has Cobalt, Teal and Emerald. **Material** (Material 3 dark tonal palettes, pill tabs, rounded cards that grow on focus) has Violet, Green and Blue. **Glass** (translucent panes over soft colour glows, focus lifts the pane, lights that are on turn into light panes) has Dusk, Graphite and Aurora. Kanagawa, Fox (Nightfox, Nordfox, Carbonfox), Rosé Pine and Catppuccin keep their editor colours, adjusted for a TV. **Daylight** holds the two light themes (Rosé Pine Dawn and Catppuccin Latte) for bright rooms. Every theme meets the readability rules in [docs/themes.md](docs/themes.md), and `tests/themes.js` checks them. A previously saved theme that no longer exists switches to the closest remaining one.
-- **Dirigera:** mDNS discovery or manual IPv4 address, hub status and certificate trust, automatic completion after the hub button press, and the inventory in the details panel as a tree: rooms (with device counts and how many are on), devices without a room, and scenes.
+- **Home:** an always-on dashboard: clock and date, current weather plus the next six days for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and the hub's devices laid out like a Home Assistant area dashboard: scenes as a row of chips, then a section per room (with how many lights are on) holding a tile for each light and outlet, with a round icon that fills in when it is on and a brightness bar (sensors and remotes are left out). The clock shows 12-hour time by default, with a smaller am/pm label on the same line. Focus the weather card and press OK for a 14-day forecast with temperatures and precipitation. The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes against burn-in.
+- **Settings:** location for the weather (the part after a comma chooses between places with the same name), Theme and Clock sections, and room/accessory placeholders. Rows marked › open options on the right. Clock shows a 12-hour/24-hour choice and a Show seconds switch; OK changes the focused one. Theme opens a gallery: one line of preview cards per group, each a miniature of the theme (page, top bar, a tile that is on and one that is off). There are 24 themes in nine groups, each with its own look as well as colours. **Default** is Midnight, Deep blue and Forest. **Metro** (flat, square, typographic, solid colour for lights that are on) has Cobalt, Teal and Emerald. **Material** (Material 3 dark tonal palettes, pill tabs, rounded cards that grow on focus) has Violet, Green and Blue. **Glass** (translucent panes over soft colour glows, focus lifts the pane, lights that are on turn into light panes) has Dusk, Graphite and Aurora. Kanagawa, Fox (Nightfox, Nordfox, Carbonfox), Rosé Pine and Catppuccin keep their editor colours, adjusted for a TV. **Daylight** holds the two light themes (Rosé Pine Dawn and Catppuccin Latte) for bright rooms. Every theme meets the readability rules in [docs/themes.md](docs/themes.md), and `tests/themes.js` checks them. A previously saved theme that no longer exists switches to the closest remaining one.
+- **Dirigera:** choices grouped into Connect (mDNS discovery or manual IPv4 address, hub status and certificate trust, pairing with automatic completion after the hub button press) and Manage (refresh, forget, diagnostics). On the right, a status card shows whether the hub is paired, the next setup step, the hub address and the pinned certificate, and below it the rooms and devices as a tree: rooms (with device counts and how many are on), devices without a room, and scenes, each with an icon.
 - **Diagnostics:** service version and interfaces, estimated Chromium version, a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
 
-The bottom line of the screen always shows the keys that work where the focus is. The row whose action is running shows its progress.
+The top bar shows the connection state as a coloured chip (green: hub connected, amber: pairing or preview, red: not paired or hub unavailable) and, away from Home, the time. The bottom line of the screen always shows the keys that work where the focus is. The row whose action is running shows its progress.
 
 ## Remote control
 
-Focus is in the **top menu**, a **weather card** or **device tile** on Home, the **choices** or **details panel** on other screens, or a **text entry**. Each screen remembers its focused row while the app runs.
+Focus is in the **top menu**, the **weather card**, a **scene chip** or **device tile** on Home, the **choices** or **details panel** on other screens, or a **text entry**. Each screen remembers its focused row while the app runs.
 
 **Top menu**
 
@@ -34,13 +34,23 @@ Focus is in the **top menu**, a **weather card** or **device tile** on Home, the
 | Left | Top menu |
 | Back | Top menu; on Diagnostics, back to Dirigera |
 
-Settings starts with no subsection open. Focus **Theme** or **Clock** and press OK or Right to open its options; leaving the pane or choosing another row hides them. The Theme tree opens on the current theme. In it, Up/Down moves through groups and themes, OK or Right opens a group, and OK on a theme applies it immediately. Left closes a group or returns to the choices; Back returns to the choices.
+Settings starts with no subsection open. Focus **Theme** or **Clock** (marked ›) and press OK or Right to open its options; leaving the pane or choosing another row hides them.
 
-**Home tiles** (3 per row)
+**Theme gallery** (Settings › Theme; opens on the current theme)
 
 | Key | Action |
 |---|---|
-| Arrows | Move between tiles; Left from the first column reaches weather; Up on the top row goes to the top menu |
+| Left / Right | Previous / next theme in the group; Left on the first one returns to the choices |
+| Up / Down | The group above / below, to the card in the nearest position |
+| CH▲ / CH▼ | Three groups up / down |
+| OK | Use the focused theme (applies at once) |
+| Back | Back to the choices |
+
+**Home: scenes and device tiles** (a line of scene chips, then each room's devices, 3 per line)
+
+| Key | Action |
+|---|---|
+| Arrows | Move to the next item in that direction: Left/Right along a line, Up/Down to the nearest item in the line above or below (across rooms). Left from the start of a line reaches weather; Up from the scenes goes to the top menu |
 | OK | Switch the light or outlet on/off, or run the scene |
 | CH▲ / CH▼ | Brightness up / down by 10% (from 1% to 100%). CH▲ on a light that is off turns it on at 10%. |
 | Back | Top menu |
@@ -134,9 +144,9 @@ The app stores the hub address, SHA-256 certificate pin, location label, theme, 
 | File | Role |
 |---|---|
 | `js/main.jsx` | Entry point: picks the platform, creates the store, renders `<App>`, starts the heartbeat. |
-| `js/components/` | Preact components: `App` (view state, actions, keys), `Home` (clock, weather, device tiles), `TabBar`, `RowList` (rows + TV text entry), `Panel` (scrollable details), `useStore` hook. |
-| `js/nav.js` | Remote-key navigation as a pure function: `handleKey(view, key, rowCount, columns)` → new view and effect; lists, the details panel and the Home tile grid. |
-| `js/rows.js`, `js/tiles.js`, `js/tree.js` | Row lists for each page, Home tiles and the inventory tree, as pure functions of store and view state. |
+| `js/components/` | Preact components: `App` (view state, actions, keys), `Home` (clock, weather, scene chips and room sections), `TabBar`, `RowList` (sectioned rows + TV text entry), `Panel` (scrollable details: theme gallery, clock options, hub status and inventory tree), `Icon` (inline SVG icons), `useStore` hook. |
+| `js/nav.js` | Remote-key navigation as a pure function: `handleKey(view, key, rowCount, layout, panelNodes)` → new view and effect; lists, trees, and spatial movement (`gridMove`) through items laid out on lines: the Home tiles and the theme gallery. |
+| `js/rows.js`, `js/tiles.js`, `js/tree.js`, `js/themes.js` | Row lists for each page, Home tiles with their room sections and positions, the inventory tree, and the theme palettes and gallery cards, as pure functions of store and view state. |
 | `js/weather.js` | Open-Meteo URLs, place choice and forecast parsing (pure). |
 | `js/store.js` | App state and actions (address, certificate trust, pairing phases `idle → starting → waiting → saving`, inventory, device control, weather, log). No DOM; notifies subscribers on change. |
 | `js/platform/tizen.js` | Service calls over trusted message ports, KeyManager token, `localStorage` settings and cache, public JSON requests, screen saver, exit. |
