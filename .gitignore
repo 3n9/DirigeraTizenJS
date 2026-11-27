@@ -4,3 +4,4 @@ build/
 *.pem
 node_modules/
 /app.js
+refactoring-plan.md
