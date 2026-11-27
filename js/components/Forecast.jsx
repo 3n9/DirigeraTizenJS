@@ -102,7 +102,7 @@ function DayRow({ day, index, range, current, unit, alerts, focused, onSelect })
     );
 }
 
-// One column of days. Neighbouring weekend days share a shaded band labelled "Weekend".
+// One column of days. Neighbouring weekend days share a shaded band.
 function DayColumn({ title, days, first, range, current, unit, alertsOf, focusedDay, onSelect }) {
     const groups = [];
     days.forEach((day, offset) => {
@@ -118,7 +118,7 @@ function DayColumn({ title, days, first, range, current, unit, alertsOf, focused
                 const rows = group.days.map(item => <DayRow key={item.day.date} day={item.day} index={item.index}
                     range={range} current={current} unit={unit} alerts={alertsOf(item.index)} focused={item.index === focusedDay} onSelect={onSelect} />);
                 return group.weekend
-                    ? <div key={group.days[0].day.date} class="weekend-band"><span class="weekend-label">Weekend</span>{rows}</div>
+                    ? <div key={group.days[0].day.date} class="weekend-band">{rows}</div>
                     : rows;
             })}
         </section>
