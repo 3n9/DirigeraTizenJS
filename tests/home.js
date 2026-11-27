@@ -10,7 +10,8 @@ const { bundleOptions } = require('../scripts/build.js');
 const root = path.join(__dirname, '..');
 const entry = `
 import { h, render } from 'preact';
-import { Home } from './components/Home.jsx';
+import { Home, SHIFTS } from './components/Home.jsx';
+window.homeShifts = SHIFTS;
 window.renderHome = (state, container, props) => render(h(Home, Object.assign({
     state, tiles: [], focusedIndex: -1, weatherFocused: false, expanded: false, forecastRef: { current: null },
     onClickWeather() {}, onClickTile() {}
@@ -37,6 +38,18 @@ const text = (container, selector) => {
     const node = container.querySelector(selector);
     return node ? node.textContent : null;
 };
+
+// The burn-in shift moves Home and the expanded forecast inside a clipping container, so both
+// must be padded by more than the largest shift (or first letters and the last column get cut).
+{
+    const css = require('fs').readFileSync(path.join(root, 'css/style.css'), 'utf8');
+    const largest = Math.max.apply(null, [].concat.apply([], window.homeShifts).map(Math.abs));
+    ['.home', '.forecast-expanded'].forEach(selector => {
+        const rule = css.match(new RegExp('^' + selector.replace('.', '\\.') + ' \\{[^}]*padding: (\\d+)px (\\d+)px;', 'm'));
+        assert(rule, selector + ' has padding in px');
+        assert(Number(rule[1]) >= largest && Number(rule[2]) >= largest, selector + ' padding covers the ' + largest + 'px shift');
+    });
+}
 
 // Inventory not read yet: loading, or why it failed.
 assert.strictEqual(text(show({}), '.devices-empty'), 'Loading devices…');

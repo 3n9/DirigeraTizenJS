@@ -7,7 +7,8 @@ import Temperature from '../temperature.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
 // OLED panels or leave retention on LCDs.
-const SHIFTS = [[0, 0], [14, 8], [-10, 16], [10, -12], [-16, -6], [6, 12]];
+// css/style.css pads .home and .forecast-expanded by more than the largest shift, or the edges clip.
+export const SHIFTS = [[0, 0], [14, 8], [-10, 16], [10, -12], [-16, -6], [6, 12]];
 const SHIFT_EVERY_MS = 3 * 60 * 1000;
 
 const locale = () => (typeof navigator !== 'undefined' && navigator.language) || 'en';
