@@ -247,7 +247,18 @@ const weatherView = Nav.handleKey(Nav.initialView(), K.DOWN, layout.length, layo
 assert.strictEqual(Nav.handleKey(weatherView, K.RIGHT, layout.length, layout).view.region, 'content');
 assert.strictEqual(Nav.handleKey(weatherView, K.ENTER, layout.length, layout).view.region, 'forecast');
 const forecastView = { ...weatherView, region: 'forecast' };
-assert.strictEqual(Nav.handleKey(forecastView, K.DOWN, layout.length, layout).effect, 'scrollDown');
+const forecastKey = (index, code, info) => Nav.handleKey({ ...forecastView, forecastIndex: index }, code, layout.length, layout,
+    info || { days: 14, indoor: false }).view.forecastIndex;
+assert.strictEqual(forecastKey(0, K.DOWN), 1);
+assert.strictEqual(forecastKey(6, K.DOWN), 6, 'Down stops at the end of a column');
+assert.strictEqual(forecastKey(3, K.RIGHT), 10);
+assert.strictEqual(forecastKey(10, K.LEFT), 3);
+assert.strictEqual(forecastKey(3, K.RIGHT, { days: 9, indoor: false }), 8, 'a short second column takes its last day');
+assert.strictEqual(forecastKey(3, K.RIGHT, { days: 7, indoor: false }), 3, 'no second column');
+assert.strictEqual(forecastKey(0, K.UP), 0);
+assert.strictEqual(forecastKey(7, K.UP, { days: 14, indoor: true }), -1, 'Up from the top row reaches the indoor strip');
+assert.strictEqual(forecastKey(-1, K.DOWN, { days: 14, indoor: true }), 0);
+assert.strictEqual(Nav.handleKey(forecastView, 49, layout.length, layout, { days: 14 }), null, 'other keys pass through');
 assert.strictEqual(Nav.handleKey(forecastView, K.BACK, layout.length, layout).view.region, 'weather');
 
 // ---------- inventory tree ----------
@@ -814,14 +825,28 @@ async function run() {
   assert(!/[☀☾⛅☁☂❄⚡]/.test(text('.day-list')), 'no font symbols left');
   assert.strictEqual(text('.day-row.today .day-rain'), '25%', 'chance shown from 20%, amount only from 1 mm');
   assert(/80% · 4\.5 mm/.test(text('.day-list')));
-  const expandedGrid = $('.forecast-expanded-body');
-  let forecastScroll = 0;
-  Object.defineProperty(expandedGrid, 'clientHeight', { value: 200 });
-  Object.defineProperty(expandedGrid, 'scrollTop', { get: () => forecastScroll, set: value => { forecastScroll = value; } });
+  // The focused day fills the panel; arrows move between days.
+  const focusedDay = () => Number($('.day-row.focused').getAttribute('data-index'));
+  assert.strictEqual(focusedDay(), 0, 'the expanded forecast opens on today');
+  assert.strictEqual(text('.day-panel-title'), 'Today');
+  assert(/feels like -1°/.test(text('.day-panel-sub')), 'today shows feels-like when it differs by 3° or more');
+  assert($('.day-chart .chart-line'), 'the panel charts the hours');
+  assert(document.querySelectorAll('.day-chart .chart-hour').length >= 7, 'with a time label every three hours');
+  assert(/of daylight/.test(text('.day-facts')) && /than yesterday/.test(text('.day-facts')));
   await press(K.DOWN);
-  assert.strictEqual(forecastScroll, 60, 'Down scrolls the expanded forecast');
-  await press(K.CHANNEL_DOWN);
-  assert.strictEqual(forecastScroll, 230, 'Channel Down pages through the forecast');
+  assert.strictEqual(focusedDay(), 1, 'Down moves to tomorrow');
+  assert.notStrictEqual(text('.day-panel-title'), 'Today', 'the panel follows the focus');
+  assert(/, \d+ [A-Z][a-z]+$/.test(text('.day-panel-title')), 'other days are named in full');
+  assert(/than the day before/.test(text('.day-facts')));
+  await press(K.RIGHT);
+  assert.strictEqual(focusedDay(), 8, 'Right moves to the same row of the week after');
+  await press(K.CHANNEL_UP);
+  assert.strictEqual(focusedDay(), 1, 'Channel Up returns to the first column');
+  await press(K.UP); await press(K.UP);
+  assert.strictEqual(focusedDay(), 0, 'Up stops at today');
+  document.querySelectorAll('.day-row')[5].click();
+  await settle();
+  assert.strictEqual(focusedDay(), 5, 'a click chooses a day');
   await press(K.BACK);
   assert($('.weather.focused'), 'Back returns to the weather card');
   $('.weather').click();

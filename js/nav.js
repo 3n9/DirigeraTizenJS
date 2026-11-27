@@ -16,13 +16,14 @@ const ROWS_PER_PAGE = 5;
 const isPageUp = code => code === KEY.CHANNEL_UP || code === KEY.PAGE_UP;
 const isPageDown = code => code === KEY.CHANNEL_DOWN || code === KEY.PAGE_DOWN;
 const TABS = ['home', 'settings', 'dirigera'];
+const FORECAST_COLUMN = 7; // days per column of the expanded forecast (Forecast.jsx)
 
 function initialView() {
     // positions: the last focused row of each page, restored when the page is shown again
     // panelIndex/expanded: focused node and open groups of a tree in the details panel
     return {
         page: 'home', region: 'tabs', tabIndex: 0, rowIndex: 0, positions: {}, panelIndex: 0, expanded: {},
-        editing: null, forgetArmedUntil: 0
+        editing: null, forgetArmedUntil: 0, forecastIndex: 0
     };
 }
 
@@ -178,12 +179,25 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     const result = (next, effect) => ({ view: next || view, effect: effect || null });
     const back = code === KEY.BACK || code === KEY.ESC;
 
+    // Expanded forecast: the days are two columns of FORECAST_COLUMN rows; arrows move between
+    // them and the focused day fills the panel above. Index -1 is the indoor strip, above the days.
+    // panelNodes: { days, indoor } (how many days are shown, and whether there is an indoor strip).
     if (view.page === 'home' && view.region === 'forecast') {
         if (back || code === KEY.ENTER) return result({ ...view, region: 'weather' });
-        if (code === KEY.UP) return result(null, 'scrollUp');
-        if (code === KEY.DOWN) return result(null, 'scrollDown');
-        if (isPageUp(code)) return result(null, 'pageUp');
-        if (isPageDown(code)) return result(null, 'pageDown');
+        const info = panelNodes && typeof panelNodes.days === 'number' ? panelNodes : { days: 0, indoor: false };
+        const index = Math.min(typeof view.forecastIndex === 'number' ? view.forecastIndex : 0, info.days - 1);
+        const go = next => result({ ...view, forecastIndex: next });
+        const handled = [KEY.UP, KEY.DOWN, KEY.LEFT, KEY.RIGHT].indexOf(code) >= 0 || isPageUp(code) || isPageDown(code);
+        if (!handled) return null;
+        if (index < 0) return code === KEY.DOWN && info.days ? go(0) : result();
+        const column = Math.floor(index / FORECAST_COLUMN);
+        const row = index % FORECAST_COLUMN;
+        if (code === KEY.UP) return row > 0 ? go(index - 1) : info.indoor ? go(-1) : result();
+        if (code === KEY.DOWN) return row < FORECAST_COLUMN - 1 && index + 1 < info.days ? go(index + 1) : result();
+        if (code === KEY.LEFT || isPageUp(code)) return column > 0 ? go(index - FORECAST_COLUMN) : result();
+        if (code === KEY.RIGHT || isPageDown(code)) {
+            return column === 0 && info.days > FORECAST_COLUMN ? go(Math.min(index + FORECAST_COLUMN, info.days - 1)) : result();
+        }
         return null;
     }
     // Light settings: Up/Down choose a row, Left/Right (or Channel Up/Down) adjust it, OK switches
@@ -206,7 +220,7 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     if (view.page === 'home' && view.region === 'weather') {
         if (back || code === KEY.UP) return result({ ...view, region: 'tabs' });
         if (code === KEY.RIGHT && rowCount) return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
-        if (code === KEY.ENTER) return result({ ...view, region: 'forecast' });
+        if (code === KEY.ENTER) return result({ ...view, region: 'forecast', forecastIndex: 0 });
         if (code === KEY.LEFT || code === KEY.DOWN) return result();
         return null;
     }
@@ -249,4 +263,4 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     return null;
 }
 
-module.exports = { KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };
+module.exports = { FORECAST_COLUMN, KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };

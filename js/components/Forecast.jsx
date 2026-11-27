@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
+import ClockText from '../clock.js';
 import Forecast from '../forecast.js';
 import Climate from '../climate.js';
 import Temperature from '../temperature.js';
@@ -6,7 +8,9 @@ import { Icon, WeatherIcon } from './Icon.jsx';
 import { useNow } from './time.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const DAYS_PER_COLUMN = 7;
+const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS_PER_COLUMN = 7; // Nav.FORECAST_COLUMN
 
 // Indoor readings in the expanded forecast: every reading of every sensor, one card each.
 function IndoorDetails({ sensors, trends, unit }) {
@@ -40,15 +44,19 @@ function IndoorDetails({ sensors, trends, unit }) {
 // The bar's colour runs from the day's low to its high (blue when cold, amber and red when warm).
 const barColour = celsius => 'hsl(' + Forecast.hue(celsius) + ', 70%, var(--wx-bar-l))';
 
-function DayRow({ day, index, range, current, unit }) {
+function DayRow({ day, index, range, current, unit, focused, onSelect }) {
+    const element = useRef(null);
+    useLayoutEffect(() => {
+        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
+    }, [focused]);
     const span = Forecast.bar(day, range);
     const rain = Forecast.rain(day);
     const weekend = Forecast.isWeekend(day.date);
     const label = index === 0 ? 'Today' : WEEKDAYS[Forecast.weekday(day.date)] + ' ' + Number(day.date.slice(8, 10));
     const condition = Weather.describe(day.code).text;
     return (
-        <div class={'day-row' + (weekend ? ' weekend' : '') + (index === 0 ? ' today' : '')} data-index={index}
-            aria-label={label + ': ' + condition}>
+        <div ref={element} class={'day-row' + (weekend ? ' weekend' : '') + (index === 0 ? ' today' : '') + (focused ? ' focused' : '')}
+            data-index={index} role="button" aria-label={label + ': ' + condition} onClick={() => onSelect(index)}>
             <span class="day-date">{label}</span>
             <WeatherIcon name={Weather.iconName(day.code, true)} className="day-icon" />
             <span class="day-low">{Temperature.short(day.min, unit)}</span>
@@ -68,7 +76,7 @@ function DayRow({ day, index, range, current, unit }) {
 }
 
 // One column of days. Neighbouring weekend days share a shaded band labelled "Weekend".
-function DayColumn({ title, days, first, range, current, unit }) {
+function DayColumn({ title, days, first, range, current, unit, focusedDay, onSelect }) {
     const groups = [];
     days.forEach((day, offset) => {
         const weekend = Forecast.isWeekend(day.date);
@@ -81,7 +89,7 @@ function DayColumn({ title, days, first, range, current, unit }) {
             <h2 class="caption">{title}<span class="caption-unit">{unit === 'F' ? '°F' : '°C'}</span></h2>
             {groups.map(group => {
                 const rows = group.days.map(item => <DayRow key={item.day.date} day={item.day} index={item.index}
-                    range={range} current={current} unit={unit} />);
+                    range={range} current={current} unit={unit} focused={item.index === focusedDay} onSelect={onSelect} />);
                 return group.weekend
                     ? <div key={group.days[0].day.date} class="weekend-band"><span class="weekend-label">Weekend</span>{rows}</div>
                     : rows;
@@ -90,20 +98,96 @@ function DayColumn({ title, days, first, range, current, unit }) {
     );
 }
 
-// The 14 days as two columns of rows, all on one temperature scale.
-function DayList({ days, current, unit }) {
-    const range = Forecast.scale(days, current);
-    const columns = [days.slice(0, DAYS_PER_COLUMN), days.slice(DAYS_PER_COLUMN, DAYS_PER_COLUMN * 2)];
+// A place-local "2026-11-26T08:21" as the clock shows times ("8:21 am" or "08:21").
+const placeClock = (time, timeFormat) => (time
+    ? ClockText.shortTime(new Date(2000, 0, 1, Number(time.slice(11, 13)), Number(time.slice(14, 16))), timeFormat) : '–');
+
+// The hours of the focused day as a chart: temperature line, rain-chance bars, night bands, and
+// labels for the warmest and coldest hour and every third hour.
+function DayChart({ hours, unit, timeFormat }) {
+    const drawn = Forecast.chart(hours);
+    if (!drawn) return <div class="day-chart empty"><p class="muted">No hourly forecast for this day.</p></div>;
+    const line = drawn.points.map(point => point.x.toFixed(2) + ',' + point.y.toFixed(2)).join(' ');
+    const marks = drawn.warmest.x === drawn.coldest.x ? [drawn.warmest] : [drawn.warmest, drawn.coldest];
     return (
-        <div class="day-list">
-            <DayColumn title="Next 7 days" days={columns[0]} first={0} range={range} current={current} unit={unit} />
-            {columns[1].length ? <DayColumn title="The week after" days={columns[1]} first={DAYS_PER_COLUMN}
-                range={range} current={current} unit={unit} /> : null}
+        <div class="day-chart" aria-hidden="true">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                {drawn.nights.map(night => <rect key={night.x} class="chart-night" x={night.x} y="0" width={night.width} height="100" />)}
+                {drawn.bars.map(bar => (bar.height ? <rect key={bar.x} class="chart-rain" x={bar.x - drawn.step * 0.3}
+                    y={100 - bar.height} width={drawn.step * 0.6} height={bar.height} /> : null))}
+                <polyline class="chart-line" points={line} />
+            </svg>
+            {marks.map(mark => <span key={mark.x} class="chart-temp" style={{ left: mark.x + '%', top: mark.y + '%' }}>
+                {Temperature.short(mark.value, unit)}</span>)}
+            {drawn.labels.map(label => <span key={label.x} class="chart-hour" style={{ left: label.x + '%' }}>
+                {ClockText.hourText(label.hour, timeFormat)}</span>)}
         </div>
     );
 }
 
-export function ForecastDetails({ weather, location, sensors, trends, unit, forecastRef, style }) {
+// The focused day: its look and temperatures, the hours as a chart, then rain, wind and sun.
+function DayPanel({ forecast, day, index, now, unit, timeFormat }) {
+    const today = index === 0;
+    const hours = today ? Weather.upcomingHours(forecast, now, 24) : Weather.hoursOf(forecast, day.date);
+    const current = forecast.current;
+    const condition = Weather.describe(today ? current.code : day.code).text;
+    const title = today ? 'Today' : LONG_WEEKDAYS[Forecast.weekday(day.date)] + ', ' + Number(day.date.slice(8, 10)) + ' ' +
+        MONTHS[Number(day.date.slice(5, 7)) - 1];
+    const rain = Forecast.rain(day);
+    const change = Forecast.daylightChange(day, Weather.dayBefore(forecast, day.date), today);
+    const windTowards = typeof day.windDirection === 'number' ? day.windDirection + 180 : null;
+    return (
+        <section class="day-panel" aria-label={title}>
+            <div class="day-panel-look">
+                <h2 class="day-panel-title">{title}</h2>
+                <div class="day-panel-now">
+                    <WeatherIcon name={Weather.iconName(today ? current.code : day.code, today ? current.isDay : true)} className="day-panel-icon" />
+                    <div>
+                        <div class="day-panel-temp">{today ? Weather.degrees(current.temperature, unit)
+                            : Temperature.short(day.max, unit) + ' / ' + Temperature.short(day.min, unit)}</div>
+                        <div class="day-panel-condition">{condition}</div>
+                    </div>
+                </div>
+                <div class="day-panel-sub">
+                    {today ? 'H ' + Temperature.short(day.max, unit) + ' · L ' + Temperature.short(day.min, unit) +
+                        (Forecast.feelsDifferent(current.temperature, current.apparent)
+                            ? ' · feels like ' + Temperature.short(current.apparent, unit) : '') : ''}
+                </div>
+            </div>
+            <DayChart hours={hours} unit={unit} timeFormat={timeFormat} />
+            <ul class="day-facts">
+                <li><Icon name="drop" className="fact-rain" />{rain
+                    ? rain.chance + '%' + (rain.amount === null ? '' : ' · ' + Forecast.amount(rain.amount, unit)) : 'Dry'}</li>
+                <li>
+                    {windTowards === null ? <Icon name="wind" /> : <span class="wind-arrow" style={{ transform: 'rotate(' + windTowards + 'deg)' }}>
+                        <Icon name="arrow" /></span>}
+                    {Weather.wind(day.windMax, unit) + (typeof day.windDirection === 'number' ? ' ' + Forecast.compass(day.windDirection) : '') +
+                        (typeof day.gustMax === 'number' ? ' · gusts ' + Weather.wind(day.gustMax, unit) : '')}
+                </li>
+                <li><Icon name="sunrise" className="fact-sun" />{placeClock(day.sunrise, timeFormat)}
+                    <Icon name="sunset" className="fact-sun fact-gap" />{placeClock(day.sunset, timeFormat)}</li>
+                <li class="fact-daylight">{typeof day.daylight === 'number' ? Forecast.duration(day.daylight) + ' of daylight' : ''}
+                    {change ? <span class="muted">{change}</span> : null}</li>
+            </ul>
+        </section>
+    );
+}
+
+// The 14 days as two columns of rows, all on one temperature scale.
+function DayList({ days, current, unit, focusedDay, onSelect }) {
+    const range = Forecast.scale(days, current);
+    const columns = [days.slice(0, DAYS_PER_COLUMN), days.slice(DAYS_PER_COLUMN, DAYS_PER_COLUMN * 2)];
+    return (
+        <div class="day-list">
+            <DayColumn title="Next 7 days" days={columns[0]} first={0} range={range} current={current} unit={unit}
+                focusedDay={focusedDay} onSelect={onSelect} />
+            {columns[1].length ? <DayColumn title="The week after" days={columns[1]} first={DAYS_PER_COLUMN}
+                range={range} current={current} unit={unit} focusedDay={focusedDay} onSelect={onSelect} /> : null}
+        </div>
+    );
+}
+
+export function ForecastDetails({ weather, location, sensors, trends, unit, timeFormat, focusedDay, onSelectDay, forecastRef, style }) {
     const clock = useNow();
     const forecast = weather && weather.forecast;
     const days = forecast ? Weather.daysFrom(forecast, clock.getTime()).slice(0, Weather.FORECAST_DAYS) : [];
@@ -116,7 +200,10 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, fore
             </div>
             <div class="forecast-expanded-body" ref={forecastRef}>
                 <IndoorDetails sensors={sensors} trends={trends} unit={unit} />
-                {days.length ? <DayList days={days} current={forecast.current.temperature} unit={unit} />
+                {days.length ? <DayPanel forecast={forecast} day={days[Math.max(0, Math.min(focusedDay, days.length - 1))]}
+                    index={Math.max(0, Math.min(focusedDay, days.length - 1))} now={clock.getTime()} unit={unit} timeFormat={timeFormat} /> : null}
+                {days.length ? <DayList days={days} current={forecast.current.temperature} unit={unit}
+                    focusedDay={focusedDay} onSelect={onSelectDay} />
                     : <p class="muted">{!location ? 'Set a location in Settings to see the forecast.'
                         : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading forecast…'}</p>}
                 <p class="forecast-credit">Weather data by Open-Meteo.com</p>

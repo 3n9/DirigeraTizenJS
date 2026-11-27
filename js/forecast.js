@@ -130,4 +130,79 @@ function summary(days, unit) {
     return sentences.join(' ');
 }
 
-module.exports = { summary, wetKind, RAIN_CHANCE_SHOWN, RAIN_AMOUNT_SHOWN, scale, position, bar, hue, rain, amount, weekday, isWeekend };
+// ---------- the day panel ----------
+
+const CHART_TOP = 14;     // % of the chart's height: the warmest hour
+const CHART_BOTTOM = 62;  // the coldest hour
+const RAIN_HEIGHT = 30;   // rain-chance bars rise up to this % from the bottom
+const LABEL_EVERY = 3;    // hours between time labels
+
+// A day's hours as a chart in a 0–100 box (SVG viewBox and HTML overlay share it): the
+// temperature line, rain-chance bars, night bands, time labels every three hours, and where
+// the warmest and coldest hours are. null with fewer than two hours.
+function chart(hours) {
+    const n = hours.length;
+    const temps = hours.map(hour => hour.temperature).filter(isNumber);
+    if (n < 2 || temps.length < 2) return null;
+    let low = Math.min.apply(null, temps);
+    let high = Math.max.apply(null, temps);
+    if (high - low < 2) { low -= 1; high += 1; }
+    const step = 100 / n;
+    const x = index => (index + 0.5) * step;
+    const y = value => CHART_TOP + (high - value) / (high - low) * (CHART_BOTTOM - CHART_TOP);
+    const points = [];
+    const nights = [];
+    let warmest = -1;
+    let coldest = -1;
+    hours.forEach((hour, index) => {
+        if (isNumber(hour.temperature)) {
+            points.push({ x: x(index), y: y(hour.temperature) });
+            if (warmest < 0 || hour.temperature > hours[warmest].temperature) warmest = index;
+            if (coldest < 0 || hour.temperature < hours[coldest].temperature) coldest = index;
+        }
+        const last = nights[nights.length - 1];
+        if (hour.isDay === false) {
+            if (last && last.end === index - 1) last.end = index;
+            else nights.push({ start: index, end: index });
+        }
+    });
+    const mark = index => ({ x: x(index), y: y(hours[index].temperature), value: hours[index].temperature });
+    return {
+        step,
+        points,
+        bars: hours.map((hour, index) => ({ x: x(index), height: isNumber(hour.precipitationProbability)
+            ? hour.precipitationProbability / 100 * RAIN_HEIGHT : 0 })),
+        nights: nights.map(night => ({ x: night.start * step, width: (night.end - night.start + 1) * step })),
+        labels: hours.map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))
+            .filter(label => label.hour % LABEL_EVERY === 0),
+        warmest: mark(warmest),
+        coldest: mark(coldest)
+    };
+}
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+// "SW" for the direction the wind comes from (degrees).
+const compass = degrees => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+
+// "7 h 36 min" for a day length in seconds.
+function duration(seconds) {
+    const minutes = Math.round(seconds / 60);
+    return Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
+}
+
+// How the day length changes from the day before: "2 min shorter than yesterday", or '' when
+// either length is unknown. `today` names the comparison for the first day.
+function daylightChange(day, before, today) {
+    if (!before || !isNumber(day.daylight) || !isNumber(before.daylight)) return '';
+    const minutes = Math.round((day.daylight - before.daylight) / 60);
+    const than = today ? 'than yesterday' : 'than the day before';
+    if (!minutes) return 'same as ' + (today ? 'yesterday' : 'the day before');
+    return Math.abs(minutes) + ' min ' + (minutes < 0 ? 'shorter ' : 'longer ') + than;
+}
+
+// "Feels like" is worth showing only when it differs from the temperature by this much.
+const FEELS_DIFFERENT = 3;
+const feelsDifferent = (temperature, apparent) => isNumber(temperature) && isNumber(apparent) &&
+    Math.abs(apparent - temperature) >= FEELS_DIFFERENT;
+
+module.exports = { chart, compass, duration, daylightChange, feelsDifferent, summary, wetKind, RAIN_CHANCE_SHOWN, RAIN_AMOUNT_SHOWN, scale, position, bar, hue, rain, amount, weekday, isWeekend };

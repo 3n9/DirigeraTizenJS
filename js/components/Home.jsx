@@ -205,7 +205,7 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
     );
 }
 
-export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, onClickWeather, onClickTile }) {
+export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, forecastIndex, onClickWeather, onClickTile, onSelectDay }) {
     const info = useRef(null);
     const [density, setDensity] = useState('full');
     // Fit against the space left by the actual header/footer and TV font metrics. No flex gap
@@ -247,7 +247,8 @@ export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, for
         return () => window.removeEventListener('resize', fitInfo);
     }, []);
     if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}
-        sensors={sensors} trends={state.vocTrends || {}} unit={state.settings.temperatureUnit} forecastRef={forecastRef} style={style} />;
+        sensors={sensors} trends={state.vocTrends || {}} unit={state.settings.temperatureUnit} timeFormat={state.settings.timeFormat}
+        focusedDay={forecastIndex || 0} onSelectDay={onSelectDay || (() => {})} forecastRef={forecastRef} style={style} />;
     return (
         <div class="home" style={style}>
             <div class="home-info" ref={info} data-density={density}>

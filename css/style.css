@@ -162,6 +162,32 @@ body.light { --wx-bar-l: 45%; }
 .weekend-band { position: relative; background: var(--theme-surface); border-radius: var(--radius-small); }
 .weekend-band .day-date { color: var(--theme-accent); }
 .weekend-label { position: absolute; top: 0; bottom: 0; left: -1.3rem; width: 1.1rem; overflow: hidden; color: var(--theme-muted); font-size: .58rem; letter-spacing: .08em; line-height: 1.1rem; text-align: center; text-transform: uppercase; white-space: nowrap; writing-mode: vertical-rl; transform: rotate(180deg); }
+.day-row.focused { border-color: var(--theme-focus); background: var(--theme-raised); }
+/* The focused day: look | hourly chart | rain, wind and sun. */
+.day-panel { display: grid; grid-template-columns: 15rem minmax(0, 1fr) 17rem; grid-gap: 0 1.6rem; align-items: stretch; margin: 0 0 1rem; padding: .8rem 1rem; background: var(--theme-surface); border: 3px solid var(--theme-border); border-radius: var(--radius-small); }
+.day-panel-title { margin: 0; color: var(--theme-accent); font-size: 1rem; font-weight: 600; }
+.day-panel-now { display: flex; align-items: center; margin-top: .35rem; }
+.day-panel-icon { flex: 0 0 3rem; margin-right: .8rem; font-size: 3rem; }
+.day-panel-temp { font-size: 1.6rem; font-weight: 600; line-height: 1.15; }
+.day-panel-condition { color: var(--theme-muted); font-size: .9rem; }
+.day-panel-sub { margin-top: .4rem; color: var(--theme-muted); font-size: .85rem; }
+.day-chart { position: relative; height: 7.4rem; margin-bottom: 1.1rem; }
+.day-chart.empty { display: flex; align-items: center; }
+.day-chart svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
+.chart-night { fill: var(--theme-raised); opacity: .55; }
+.chart-rain { fill: var(--wx-rain); opacity: .45; }
+.chart-line { fill: none; stroke: var(--theme-accent); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.chart-temp { position: absolute; margin: -1.45rem 0 0; font-size: .8rem; font-weight: 600; transform: translateX(-50%); white-space: nowrap; }
+.chart-hour { position: absolute; top: 100%; margin-top: .2rem; color: var(--theme-muted); font-size: .7rem; transform: translateX(-50%); white-space: nowrap; }
+.day-facts { margin: 0; padding: 0; list-style: none; font-size: .85rem; }
+.day-facts li { display: flex; align-items: center; flex-wrap: wrap; min-height: 1.7rem; }
+.day-facts .icon { flex: 0 0 auto; margin-right: .45rem; font-size: 1.15rem; color: var(--theme-muted); }
+.day-facts .fact-rain { color: var(--wx-rain); }
+.day-facts .fact-sun { color: var(--wx-sun); }
+.day-facts .fact-gap { margin-left: 1rem; }
+.wind-arrow { display: inline-flex; margin-right: .45rem; color: var(--theme-muted); }
+.wind-arrow .icon { margin: 0; }
+.fact-daylight .muted { flex-basis: 100%; font-size: .78rem; }
 .forecast-credit { margin: .75rem 0 0; color: var(--theme-muted); font-size: .8rem; text-align: right; }
 .layout { display: flex; align-items: flex-start; }
 .rows { width: 48%; max-width: 950px; max-height: 80vh; overflow-y: auto; margin: -4px 2.3vw 0 -4px; padding: 4px; } /* padding: room for the focus ring */

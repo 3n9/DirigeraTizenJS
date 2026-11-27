@@ -5,6 +5,7 @@ import { buildTree } from '../tree.js';
 import Themes from '../themes.js';
 import ClockText from '../clock.js';
 import NavigationSound from '../navigation-sound.js';
+import Weather from '../weather.js';
 import { useStore } from './useStore.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
@@ -51,7 +52,7 @@ function TopClock({ settings }) {
 
 function hintText(view, hasTree, settingsSection) {
     if (view.editing) return 'OK: save · Back: cancel';
-    if (view.page === 'home' && view.region === 'forecast') return 'Up/Down: scroll · CH▲/▼: page · Back/OK: weather card';
+    if (view.page === 'home' && view.region === 'forecast') return 'Arrows: choose a day · Back/OK: weather card';
     if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
     if (view.page === 'home' && view.region === 'light') return 'Up/Down: choose · Left/Right: adjust · OK: on/off · Back: close';
     if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · hold OK or ▶❚❚: light settings · CH▲/▼: brightness · Back: menu';
@@ -209,6 +210,13 @@ export function App({ store, platform }) {
         }
     }
 
+    // What the expanded forecast's keys move between: the days shown (and, later, an indoor strip).
+    const forecastNodes = () => {
+        const forecast = state.weather && state.weather.forecast;
+        const days = forecast ? Math.min(Weather.daysFrom(forecast, Date.now()).length, Weather.FORECAST_DAYS) : 0;
+        return { days, indoor: false };
+    };
+
     const findDevice = id => (state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] || null : null);
 
     // Long press on a device tile: a light with brightness or warmth opens its settings; any other
@@ -270,8 +278,10 @@ export function App({ store, platform }) {
             return;
         }
         const layout = current.page === 'home' ? rows : null; // tiles carry their { line, x }
+        const panelNodes = current.region === 'light' ? lightRows(findDevice(current.lightId))
+            : current.region === 'forecast' ? forecastNodes() : treeFor(current);
         const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
-            event.keyCode, rows.length, layout, current.region === 'light' ? lightRows(findDevice(current.lightId)) : treeFor(current));
+            event.keyCode, rows.length, layout, panelNodes);
         if (!result) return;
         event.preventDefault();
         const nextFocus = current.page === 'settings' && current.region === 'content' && result.view.region === 'panel'
@@ -279,7 +289,7 @@ export function App({ store, platform }) {
         const moved = current.page !== nextFocus.page || current.region !== nextFocus.region ||
             current.tabIndex !== nextFocus.tabIndex || current.rowIndex !== nextFocus.rowIndex ||
             current.panelIndex !== nextFocus.panelIndex || current.lightRow !== nextFocus.lightRow ||
-            current.expanded !== nextFocus.expanded;
+            current.expanded !== nextFocus.expanded || current.forecastIndex !== nextFocus.forecastIndex;
         // Activations and light-settings shortcuts play in their shared action handlers.
         if (result.effect !== 'activate' && result.effect !== 'settings' && (moved || result.effect)) {
             const back = event.keyCode === Nav.KEY.BACK || event.keyCode === Nav.KEY.ESC;
@@ -359,7 +369,9 @@ export function App({ store, platform }) {
                 {view.page === 'home' ? <Home state={state} tiles={rows}
                     focusedIndex={view.region === 'content' || view.region === 'light' ? rowIndex : -1}
                     weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}
-                    onClickWeather={() => { feedback('action'); setView(current => ({ ...current, region: 'forecast' })); }}
+                    onClickWeather={() => { feedback('action'); setView(current => ({ ...current, region: 'forecast', forecastIndex: 0 })); }}
+                    forecastIndex={view.forecastIndex}
+                    onSelectDay={index => { feedback('move'); setView(current => ({ ...current, forecastIndex: index })); }}
                     onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
                     <div class={'layout' + (view.page === 'settings' && view.region !== 'panel' ? ' settings-idle' : '')}>
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}

@@ -47,3 +47,27 @@ assert(/Turning milder later in the week\.$/.test(Forecast.summary(week({ 4: { m
 assert.strictEqual(Forecast.summary([]), '');
 
 console.log('Forecast summary tests passed');
+
+// ---------- day panel ----------
+const hours = [0, 1, 2, 3].map(index => ({ time: '2026-11-26T' + ['21', '22', '23', '00'][index] + ':00',
+    temperature: [2, 4, 3, null][index], isDay: index === 0, precipitationProbability: [0, 50, 100, null][index] }));
+const drawn = Forecast.chart(hours);
+assert.strictEqual(drawn.step, 25);
+assert.deepStrictEqual(drawn.points.map(point => point.x), [12.5, 37.5, 62.5], 'hours without a temperature are skipped');
+assert.strictEqual(drawn.warmest.value, 4);
+assert.strictEqual(drawn.warmest.y, 14, 'the warmest hour at the top of the line area');
+assert.strictEqual(drawn.coldest.y, 62);
+assert.deepStrictEqual(drawn.bars.map(bar => bar.height), [0, 15, 30, 0]);
+assert.deepStrictEqual(drawn.nights, [{ x: 25, width: 75 }], 'consecutive night hours form one band');
+assert.deepStrictEqual(drawn.labels.map(label => label.hour), [21, 0], 'a label every three hours');
+assert.strictEqual(Forecast.chart(hours.slice(0, 1)), null);
+assert.strictEqual(Forecast.compass(225), 'SW');
+assert.strictEqual(Forecast.compass(350), 'N');
+assert.strictEqual(Forecast.duration(27360), '7 h 36 min');
+assert.strictEqual(Forecast.daylightChange({ daylight: 27360 }, { daylight: 27480 }, true), '2 min shorter than yesterday');
+assert.strictEqual(Forecast.daylightChange({ daylight: 27600 }, { daylight: 27480 }, false), '2 min longer than the day before');
+assert.strictEqual(Forecast.daylightChange({ daylight: 27480 }, { daylight: 27470 }, true), 'same as yesterday');
+assert.strictEqual(Forecast.daylightChange({ daylight: 27480 }, null, true), '');
+assert(Forecast.feelsDifferent(3.4, -0.6) && !Forecast.feelsDifferent(3.4, 1.5));
+
+console.log('Forecast day panel tests passed');
