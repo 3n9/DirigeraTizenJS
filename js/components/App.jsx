@@ -8,6 +8,9 @@ import NavigationSound from '../navigation-sound.js';
 import Weather from '../weather.js';
 import Climate from '../climate.js';
 import Hints from '../hints.js';
+import View from '../view.js';
+
+const { PAGE, REGION } = View;
 import { useStore } from './useStore.js';
 import { useHomeMenu } from './useHomeMenu.js';
 import { TabBar } from './TabBar.jsx';
@@ -82,11 +85,11 @@ export function App({ store, platform }) {
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
-    const settingsSection = current => (current.page === 'settings' ? sectionAt(state, current.rowIndex) : null);
+    const settingsSection = current => (current.page === PAGE.SETTINGS ? sectionAt(state, current.rowIndex) : null);
     const section = settingsSection(view);
     const treeFor = current => {
-        if (current.page === 'dirigera') return buildTree(state.inventory, current.expanded, settings.temperatureUnit);
-        const shown = current.region === 'panel' ? settingsSection(current) : null;
+        if (current.page === PAGE.DIRIGERA) return buildTree(state.inventory, current.expanded, settings.temperatureUnit);
+        const shown = View.inPanel(current) ? settingsSection(current) : null;
         if (!shown) return [];
         if (shown === 'theme') return Themes.buildCards(settings.theme);
         return [
@@ -173,8 +176,8 @@ export function App({ store, platform }) {
         forget: confirmForget,
         device: row => store.toggleDevice(row.deviceId),
         scene: row => store.triggerScene(row.sceneId),
-        diagnostics: () => setView(current => Nav.showPage(current, 'diagnostics')),
-        return: () => setView(current => Nav.showPage(current, 'dirigera')),
+        diagnostics: () => setView(current => Nav.showPage(current, PAGE.DIAGNOSTICS)),
+        return: () => setView(current => Nav.showPage(current, PAGE.DIRIGERA)),
         service: store.loadServiceInfo,
         direct: store.directHttpsTest
     };
@@ -233,14 +236,14 @@ export function App({ store, platform }) {
     const armForecastIdle = () => {
         clearTimeout(forecastIdle.current);
         forecastIdle.current = setTimeout(() => {
-            if (latestView.current.region !== 'forecast') return;
-            const next = { ...latestView.current, region: 'weather' };
+            if (!View.inForecast(latestView.current)) return;
+            const next = { ...latestView.current, region: REGION.WEATHER };
             latestView.current = next;
             setView(next);
         }, FORECAST_IDLE_MS);
     };
     useEffect(() => {
-        if (view.region === 'forecast') armForecastIdle();
+        if (View.inForecast(view)) armForecastIdle();
         else clearTimeout(forecastIdle.current);
     }, [view.region]);
     useEffect(() => () => clearTimeout(forecastIdle.current), []);
@@ -249,7 +252,7 @@ export function App({ store, platform }) {
     onKey.current = event => {
         if (homeMenu.onKeyDown(event, latestView.current)) return;
         const current = latestView.current;
-        if (current.region === 'forecast') armForecastIdle(); // any key keeps the forecast open
+        if (View.inForecast(current)) armForecastIdle(); // any key keeps the forecast open
         // OK held on a device tile. While a hold is under way every OK press belongs to it (key
         // repeats, or press/release pairs), including after the settings have opened.
         if (event.keyCode === Nav.KEY.ENTER && hold.current) {
@@ -258,7 +261,7 @@ export function App({ store, platform }) {
             hold.current.releaseTimer = null;
             return;
         }
-        if (current.page === 'home' && current.region === 'content' && event.keyCode === Nav.KEY.ENTER) {
+        if (View.inHomeContent(current) && event.keyCode === Nav.KEY.ENTER) {
             const tile = rows[Math.min(current.rowIndex, rows.length - 1)];
             if (tile && tile.id === 'device') {
                 event.preventDefault();
@@ -270,30 +273,27 @@ export function App({ store, platform }) {
                 return;
             }
         }
-        if (current.region === 'light' && !findDevice(current.lightId)) { // the light left the inventory
-            const next = { ...current, region: 'content' };
+        if (View.inLight(current) && !findDevice(current.lightId)) { // the light left the inventory
+            const next = { ...current, region: REGION.CONTENT };
             latestView.current = next;
             setView(next);
             return;
         }
-        if (current.page === 'settings' && current.region === 'content' && event.keyCode === Nav.KEY.RIGHT &&
+        if (current.page === PAGE.SETTINGS && View.inContent(current) && event.keyCode === Nav.KEY.RIGHT &&
             !settingsSection(current)) {
             event.preventDefault();
             return;
         }
-        const layout = current.page === 'home' ? rows : null; // tiles carry their { line, x }
-        const panelNodes = current.region === 'light' ? lightRows(findDevice(current.lightId))
-            : current.region === 'forecast' ? forecastNodes() : treeFor(current);
+        const layout = View.onHome(current) ? rows : null; // tiles carry their { line, x }
+        const panelNodes = View.inLight(current) ? lightRows(findDevice(current.lightId))
+            : View.inForecast(current) ? forecastNodes() : treeFor(current);
         const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
             event.keyCode, rows.length, layout, panelNodes);
         if (!result) return;
         event.preventDefault();
-        const nextFocus = current.page === 'settings' && current.region === 'content' && result.view.region === 'panel'
+        const nextFocus = current.page === PAGE.SETTINGS && View.inContent(current) && View.inPanel(result.view)
             ? openSection(current) : result.view;
-        const moved = current.page !== nextFocus.page || current.region !== nextFocus.region ||
-            current.tabIndex !== nextFocus.tabIndex || current.rowIndex !== nextFocus.rowIndex ||
-            current.panelIndex !== nextFocus.panelIndex || current.lightRow !== nextFocus.lightRow ||
-            current.expanded !== nextFocus.expanded || current.forecastIndex !== nextFocus.forecastIndex;
+        const moved = Nav.focusChanged(current, nextFocus);
         // Activations and light-settings shortcuts play in their shared action handlers.
         if (result.effect !== 'activate' && result.effect !== 'settings' && (moved || result.effect)) {
             const back = event.keyCode === Nav.KEY.BACK || event.keyCode === Nav.KEY.ESC;
@@ -351,47 +351,47 @@ export function App({ store, platform }) {
             document.removeEventListener('keyup', upListener);
         };
     }, []);
-    const lightDevice = view.page === 'home' && view.region === 'light' ? findDevice(view.lightId) : null;
+    const lightDevice = View.inLight(view) ? findDevice(view.lightId) : null;
 
     const heading = HEADINGS[view.page];
     const mode = Hints.modeText(platform, state);
     return [
         <header key="top" class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')} aria-hidden={homeMenu.hidden ? 'true' : undefined}>
             <div class="brand">{settings.title.toUpperCase()}</div>
-            <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={view.region === 'tabs'}
+            <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={View.inTabs(view)}
                 onSelect={index => { feedback('move'); setView(current => Nav.selectTab(current, index)); }} />
-            {view.page !== 'home' ? <TopClock settings={settings} /> : null}
+            {view.page !== PAGE.HOME ? <TopClock settings={settings} /> : null}
             <div id="mode" class={'mode ' + mode[1]}><span class="dot" />{mode[0]}</div>
         </header>,
-        <main key="main" id="main" class={view.page === 'home' ? 'home-page' : ''} aria-live="polite">
+        <main key="main" id="main" class={View.onHome(view) ? 'home-page' : ''} aria-live="polite">
             {heading ? <div id="page-heading"><h1>{heading[0]}</h1><p>{heading[1]}</p></div> : null}
             <div id="content">
-                {view.page === 'home' ? <Home state={state} tiles={rows}
-                    focusedIndex={view.region === 'content' || view.region === 'light' ? rowIndex : -1}
-                    weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}
-                    onClickWeather={() => { feedback('action'); setView(current => ({ ...current, region: 'forecast', forecastIndex: 0 })); }}
+                {View.onHome(view) ? <Home state={state} tiles={rows}
+                    focusedIndex={View.inContent(view) || View.inLight(view) ? rowIndex : -1}
+                    weatherFocused={View.inWeather(view)} expanded={View.inForecast(view)} forecastRef={panel}
+                    onClickWeather={() => { feedback('action'); setView(current => ({ ...current, region: REGION.FORECAST, forecastIndex: 0 })); }}
                     forecastIndex={view.forecastIndex}
                     onSelectDay={index => { feedback('move'); setView(current => ({ ...current, forecastIndex: index })); }}
                     onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
-                    <div class={'layout' + (view.page === 'settings' && view.region !== 'panel' ? ' settings-idle' : '')}>
-                        <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
+                    <div class={'layout' + (view.page === PAGE.SETTINGS && !View.inPanel(view) ? ' settings-idle' : '')}>
+                        <RowList rows={rows} focusedIndex={View.inContent(view) ? rowIndex : -1} editing={view.editing}
                             settings={settings} onFinishEdit={finishEdit}
                             onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
-                        {view.page !== 'settings' || view.region === 'panel' ? <Panel page={view.page} state={state}
-                            settingsSection={section} panelRef={panel} focused={view.region === 'panel'}
+                        {view.page !== PAGE.SETTINGS || View.inPanel(view) ? <Panel page={view.page} state={state}
+                            settingsSection={section} panelRef={panel} focused={View.inPanel(view)}
                             onClick={() => setView(current => Nav.focusPanel(current))}
                             tree={tree} focusedNode={panelIndex}
                             onClickNode={(node, index) => {
                                 feedback('action');
                                 setView(current => (node.kind === 'group'
-                                    ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: 'panel', panelIndex: index }));
+                                    ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: REGION.PANEL, panelIndex: index }));
                                 applyNode(node);
                             }} /> : null}
                     </div>
                 )}
             </div>
             {lightDevice ? <LightSettings device={lightDevice} rows={lightRows(lightDevice)} focusedRow={view.lightRow}
-                onClose={() => { feedback('back'); setView(current => ({ ...current, region: 'content' })); }}
+                onClose={() => { feedback('back'); setView(current => ({ ...current, region: REGION.CONTENT })); }}
                 onToggle={() => { feedback('action'); store.toggleDevice(lightDevice.id); }} /> : null}
         </main>,
         <footer key="footer">

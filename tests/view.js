@@ -22,4 +22,14 @@ assert(View.atHomeTab(at('home', 'tabs', 0)));
 assert(!View.atHomeTab(at('home', 'tabs', 1)), 'a Home page with another tab focused is not the Home tab');
 assert(!View.atHomeTab(home('weather')));
 
+// A change in any focus field is a move (it plays the move sound); other fields are not.
+const Nav = require('../js/nav.js');
+const base = Nav.initialView();
+assert(!Nav.focusChanged(base, Object.assign({}, base)));
+['page', 'region', 'tabIndex', 'rowIndex', 'panelIndex', 'lightRow', 'forecastIndex'].forEach(field => {
+    assert(Nav.focusChanged(base, Object.assign({}, base, { [field]: 'changed' })), field + ' is focus');
+});
+assert(Nav.focusChanged(base, Object.assign({}, base, { expanded: {} })), 'a new expanded set is a change (groups opened)');
+assert(!Nav.focusChanged(base, Object.assign({}, base, { forgetArmedUntil: 5 })), 'arming Forget is not a move');
+
 console.log('View tests passed');

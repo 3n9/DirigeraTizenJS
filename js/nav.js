@@ -266,4 +266,8 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     return null;
 }
 
-module.exports = { FORECAST_COLUMN, KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };
+// The fields that say where the focus is: a change in any of them is a move (and its sound).
+const FOCUS_FIELDS = ['page', 'region', 'tabIndex', 'rowIndex', 'panelIndex', 'lightRow', 'expanded', 'forecastIndex'];
+const focusChanged = (before, after) => FOCUS_FIELDS.some(field => before[field] !== after[field]);
+
+module.exports = { FORECAST_COLUMN, focusChanged, KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };
