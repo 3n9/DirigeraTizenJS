@@ -112,6 +112,7 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, fore
         <div class="forecast-expanded" style={style}>
             <div class="forecast-expanded-head">
                 <h1>{place || 'Weather forecast'}</h1>
+                {days.length ? <p class="forecast-summary">{Forecast.summary(days, unit)}</p> : null}
             </div>
             <div class="forecast-expanded-body" ref={forecastRef}>
                 <IndoorDetails sensors={sensors} trends={trends} unit={unit} />

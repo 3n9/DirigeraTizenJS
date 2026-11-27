@@ -24,3 +24,26 @@ assert.strictEqual(Forecast.weekday('2026-11-28'), 6);
 assert(Forecast.isWeekend('2026-11-29') && !Forecast.isWeekend('2026-11-30'));
 
 console.log('Forecast tests passed');
+
+// ---------- summary ----------
+// 2026-11-26 is a Thursday.
+const week = (overrides) => Array.from({ length: 7 }, (_, index) => Object.assign({
+    date: '2026-11-' + (26 + index), code: 1, min: 2, max: 6, precipitationProbability: 5, precipitation: 0
+}, overrides[index] || {}));
+assert.strictEqual(Forecast.summary(week({})), 'Dry for the next 7 days. Coldest night 2° tonight.');
+assert.strictEqual(Forecast.summary(week({
+    0: { code: 61, precipitationProbability: 80 },
+    2: { code: 63, precipitationProbability: 70 }, 3: { code: 61, precipitation: 3 },
+    5: { code: 73, precipitationProbability: 60, min: -5 }
+})), 'Rain today and Sat–Sun, snow on Tuesday. Coldest night -5° on Tuesday.');
+assert.strictEqual(Forecast.summary(week({ 0: { code: 61, precipitationProbability: 80 }, 1: { code: 61, precipitationProbability: 80 } })),
+    'Rain today and tomorrow. Coldest night 2° tonight.');
+assert.strictEqual(Forecast.summary(week({ 0: { code: 95, precipitationProbability: 50 }, 1: { code: 95, precipitationProbability: 50 },
+    2: { code: 95, precipitationProbability: 50 }, 1.5: {} })).split('.')[0], 'Thunderstorms until Saturday');
+assert(/^Dry/.test(Forecast.summary(week({ 0: { code: 61, precipitationProbability: 30 } }))), 'unlikely rain does not count');
+assert.strictEqual(Forecast.summary(week({ 1: { min: -3 } }), 'F').split('. ')[1], 'Coldest night 27° tomorrow night.');
+assert(/Turning colder later in the week\.$/.test(Forecast.summary(week({ 4: { max: 0 }, 5: { max: -1 }, 6: { max: 0 } }))));
+assert(/Turning milder later in the week\.$/.test(Forecast.summary(week({ 4: { max: 14 }, 5: { max: 13 }, 6: { max: 12 } }))));
+assert.strictEqual(Forecast.summary([]), '');
+
+console.log('Forecast summary tests passed');

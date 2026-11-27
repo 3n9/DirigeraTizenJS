@@ -803,6 +803,7 @@ async function run() {
   assert.strictEqual(document.querySelectorAll('.weekend-band .day-row.weekend').length, 4,
     'two full weeks include four weekend cards');
   assert.strictEqual(text('.day-date'), 'Today', 'the first day is labelled Today');
+  assert(/Coldest night -5° on [A-Z][a-z]+day\./.test(text('.forecast-summary')), 'a summary sentence heads the forecast');
   assert(document.querySelectorAll('.weekend-label').length >= 2, 'weekend bands are labelled');
   assert($('.day-row.today .day-now'), 'today\'s bar marks the current temperature');
   assert.strictEqual(text('.forecast-expanded-head h1'), 'Test city');
