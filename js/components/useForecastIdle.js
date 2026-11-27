@@ -22,5 +22,9 @@ export function useForecastIdle(view, latestView, commitView) {
         else clearTimeout(timer.current);
     }, [open, arm]);
     useEffect(() => () => clearTimeout(timer.current), []);
-    return { touch() { if (View.inForecast(latestView.current)) arm(); } };
+    return {
+        touch() {
+            if (View.inForecast(latestView.current)) arm();
+        }
+    };
 }

@@ -5,7 +5,9 @@ var DEFAULT_PACKAGE_ID = 'DrgTzJS001';
 var UI_APP_NAME = 'DirigeraJS';
 var SERVICE_APP_NAME = 'HubService';
 
-function appId(packageId, name) { return (packageId || DEFAULT_PACKAGE_ID) + '.' + name; }
+function appId(packageId, name) {
+    return (packageId || DEFAULT_PACKAGE_ID) + '.' + name;
+}
 
 module.exports = {
     DEFAULT_PACKAGE_ID: DEFAULT_PACKAGE_ID,
@@ -31,6 +33,10 @@ module.exports = {
         SCENE_TRIGGER: 'sceneTrigger',
         QUIT: 'quit'
     },
-    uiAppId: function (packageId) { return appId(packageId, UI_APP_NAME); },
-    serviceAppId: function (packageId) { return appId(packageId, SERVICE_APP_NAME); }
+    uiAppId: function (packageId) {
+        return appId(packageId, UI_APP_NAME);
+    },
+    serviceAppId: function (packageId) {
+        return appId(packageId, SERVICE_APP_NAME);
+    }
 };

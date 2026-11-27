@@ -11,14 +11,18 @@ const DAYS_PER_COLUMN = 7; // Nav.FORECAST_COLUMN
 const barColour = celsius => 'hsl(' + Forecast.hue(celsius) + ', 70%, var(--wx-bar-l))';
 
 // "80% · 4.5 mm", or just the chance when the amount is small.
-export const rainText = (rain, unit) => rain.chance + '%' + (rain.amount === null ? '' : ' · ' + Forecast.amount(rain.amount, unit));
+export const rainText = (rain, unit) =>
+    rain.chance + '%' + (rain.amount === null ? '' : ' · ' + Forecast.amount(rain.amount, unit));
 
 function DayRow({ day, index, range, current, unit, alerts, focused, onSelect }) {
     const element = useKeepInView(focused, { layout: true });
     const span = Forecast.bar(day, range);
     const rain = Forecast.rain(day);
     const label = shortDay(day.date, index);
-    const className = 'day-row' + (Forecast.isWeekend(day.date) ? ' weekend' : '') + (index === 0 ? ' today' : '') +
+    const className =
+        'day-row' +
+        (Forecast.isWeekend(day.date) ? ' weekend' : '') +
+        (index === 0 ? ' today' : '') +
         (focused ? ' focused' : '');
     const barStyle = span && {
         left: span.left + '%',
@@ -27,8 +31,14 @@ function DayRow({ day, index, range, current, unit, alerts, focused, onSelect })
     };
     const showNow = index === 0 && typeof current === 'number' && range;
     return (
-        <div ref={element} class={className} data-index={index} role="button"
-            aria-label={label + ': ' + Weather.describe(day.code).text} onClick={() => onSelect(index)}>
+        <div
+            ref={element}
+            class={className}
+            data-index={index}
+            role="button"
+            aria-label={label + ': ' + Weather.describe(day.code).text}
+            onClick={() => onSelect(index)}
+        >
             <span class="day-date">{label}</span>
             <WeatherIcon name={Weather.iconName(day.code, true)} className="day-icon" />
             <span class="day-low">{Temperature.short(day.min, unit)}</span>
@@ -59,13 +69,31 @@ function weekendGroups(days, first) {
 function DayColumn({ title, days, first, range, current, unit, alertsOf, focusedDay, onSelect }) {
     return (
         <section class="day-column" aria-label={title}>
-            <h2 class="caption">{title}<span class="caption-unit">{unit === 'F' ? '°F' : '°C'}</span></h2>
+            <h2 class="caption">
+                {title}
+                <span class="caption-unit">{unit === 'F' ? '°F' : '°C'}</span>
+            </h2>
             {weekendGroups(days, first).map(group => {
                 const rows = group.days.map(item => (
-                    <DayRow key={item.day.date} day={item.day} index={item.index} range={range} current={current} unit={unit}
-                        alerts={alertsOf(item.index)} focused={item.index === focusedDay} onSelect={onSelect} />
+                    <DayRow
+                        key={item.day.date}
+                        day={item.day}
+                        index={item.index}
+                        range={range}
+                        current={current}
+                        unit={unit}
+                        alerts={alertsOf(item.index)}
+                        focused={item.index === focusedDay}
+                        onSelect={onSelect}
+                    />
                 ));
-                return group.weekend ? <div key={group.days[0].day.date} class="weekend-band">{rows}</div> : rows;
+                return group.weekend ? (
+                    <div key={group.days[0].day.date} class="weekend-band">
+                        {rows}
+                    </div>
+                ) : (
+                    rows
+                );
             })}
         </section>
     );
@@ -85,7 +113,9 @@ export function DayList({ forecast, days, current, unit, focusedDay, onSelect })
     return (
         <div class="day-list">
             <DayColumn title="Next 7 days" days={days.slice(0, DAYS_PER_COLUMN)} first={0} {...shared} />
-            {later.length ? <DayColumn title="The week after" days={later} first={DAYS_PER_COLUMN} {...shared} /> : null}
+            {later.length ? (
+                <DayColumn title="The week after" days={later} first={DAYS_PER_COLUMN} {...shared} />
+            ) : null}
         </div>
     );
 }

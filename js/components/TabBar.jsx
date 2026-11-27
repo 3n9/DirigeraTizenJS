@@ -6,7 +6,11 @@ export function TabBar({ tabs, selected, focused, onSelect }) {
             {tabs.map((name, index) => {
                 const isSelected = index === selected;
                 const className = 'tab' + (isSelected ? ' selected' : '') + (isSelected && focused ? ' focused' : '');
-                return <button type="button" key={name} class={className} onClick={() => onSelect(index)}>{capitalize(name)}</button>;
+                return (
+                    <button type="button" key={name} class={className} onClick={() => onSelect(index)}>
+                        {capitalize(name)}
+                    </button>
+                );
             })}
         </nav>
     );

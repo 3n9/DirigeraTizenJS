@@ -85,7 +85,9 @@ export function App({ store, platform }) {
         return () => clearTimeout(timer);
     }, [latestNoticeId]);
 
-    useLayoutEffect(() => { Themes.apply(document.body, settings.theme); }, [settings.theme]);
+    useLayoutEffect(() => {
+        Themes.apply(document.body, settings.theme);
+    }, [settings.theme]);
 
     function confirmForget() {
         if (Date.now() >= view.forgetArmedUntil) {
@@ -170,7 +172,8 @@ export function App({ store, platform }) {
         return { days, indoor };
     };
 
-    const findDevice = id => (state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] || null : null);
+    const findDevice = id =>
+        state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] || null : null;
 
     // Long press on a device tile: a light with brightness or warmth opens its settings; any other
     // device just switches, as with a short press.
@@ -190,12 +193,18 @@ export function App({ store, platform }) {
     // The document listener is registered once, right after the first render, and always calls the latest handler.
     const panel = useRef(null);
     // OK held on a device tile: a long press opens its settings, a short one switches it.
-    const longPress = useLongPress({ onLong: tile => openLightSettings(tile, true), onShort: tile => activate(tile, true) });
+    const longPress = useLongPress({
+        onLong: tile => openLightSettings(tile, true),
+        onShort: tile => activate(tile, true)
+    });
 
     // Left/Right in a light's settings step the focused row's value.
     const lightSteps = {
-        brightness: store.dimDevice, warmth: store.shiftWarmth, colour: store.colourPreset,
-        hue: store.shiftHue, saturation: store.shiftSaturation
+        brightness: store.dimDevice,
+        warmth: store.shiftWarmth,
+        colour: store.colourPreset,
+        hue: store.shiftHue,
+        saturation: store.shiftSaturation
     };
     const adjustLight = (current, direction) => {
         const step = lightSteps[lightRows(findDevice(current.lightId))[current.lightRow]];
@@ -245,26 +254,41 @@ export function App({ store, platform }) {
 
     // Keys stopped before navigation: true when handled.
     function handleGuards(event, current) {
-        if (View.inLight(current) && !findDevice(current.lightId)) { // the light left the inventory
+        if (View.inLight(current) && !findDevice(current.lightId)) {
+            // the light left the inventory
             commitView({ ...current, region: REGION.CONTENT });
             return true;
         }
         // A Settings row without a section has no panel to move into.
-        return current.page === PAGE.SETTINGS && View.inContent(current) && event.keyCode === Nav.KEY.RIGHT &&
-            !settingsSection(current);
+        return (
+            current.page === PAGE.SETTINGS &&
+            View.inContent(current) &&
+            event.keyCode === Nav.KEY.RIGHT &&
+            !settingsSection(current)
+        );
     }
 
     // Nav.handleKey with this page's rows and panel, then the sound and the effect or move.
     function navigate(event, current) {
         const layout = View.onHome(current) ? rows : null; // tiles carry their { line, x }
-        const panelNodes = View.inLight(current) ? lightRows(findDevice(current.lightId))
-            : View.inForecast(current) ? forecastNodes() : treeFor(current);
-        const result = Nav.handleKey({ ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
-            event.keyCode, rows.length, layout, panelNodes);
+        const panelNodes = View.inLight(current)
+            ? lightRows(findDevice(current.lightId))
+            : View.inForecast(current)
+              ? forecastNodes()
+              : treeFor(current);
+        const result = Nav.handleKey(
+            { ...current, rowIndex: Math.min(current.rowIndex, Math.max(rows.length - 1, 0)) },
+            event.keyCode,
+            rows.length,
+            layout,
+            panelNodes
+        );
         if (!result) return;
         event.preventDefault();
-        const nextFocus = current.page === PAGE.SETTINGS && View.inContent(current) && View.inPanel(result.view)
-            ? openSection(current) : result.view;
+        const nextFocus =
+            current.page === PAGE.SETTINGS && View.inContent(current) && View.inPanel(result.view)
+                ? openSection(current)
+                : result.view;
         // Activations and light-settings shortcuts play in their shared action handlers.
         const ownSound = result.effect === 'activate' || result.effect === 'settings';
         if (!ownSound && (result.effect || Nav.focusChanged(current, nextFocus))) {
@@ -275,20 +299,23 @@ export function App({ store, platform }) {
         else commitView(nextFocus);
     }
 
-    useRemoteKeys(event => {
-        if (homeMenu.onKeyDown(event, latestView.current)) return;
-        const current = latestView.current;
-        forecastIdle.touch(); // any key keeps the forecast open
-        if (handleHold(event, current) || handleGuards(event, current)) {
-            event.preventDefault();
-            return;
+    useRemoteKeys(
+        event => {
+            if (homeMenu.onKeyDown(event, latestView.current)) return;
+            const current = latestView.current;
+            forecastIdle.touch(); // any key keeps the forecast open
+            if (handleHold(event, current) || handleGuards(event, current)) {
+                event.preventDefault();
+                return;
+            }
+            navigate(event, current);
+        },
+        event => {
+            if (homeMenu.onKeyUp(event, latestView.current)) return;
+            // OK released: a short press switches the device once the release is confirmed.
+            if (event.keyCode === Nav.KEY.ENTER && longPress.release()) event.preventDefault();
         }
-        navigate(event, current);
-    }, event => {
-        if (homeMenu.onKeyUp(event, latestView.current)) return;
-        // OK released: a short press switches the device once the release is confirmed.
-        if (event.keyCode === Nav.KEY.ENTER && longPress.release()) event.preventDefault();
-    });
+    );
     const lightDevice = View.inLight(view) ? findDevice(view.lightId) : null;
 
     // Mouse and pointer handlers (the remote goes through the key pipeline above).
@@ -312,9 +339,11 @@ export function App({ store, platform }) {
         panel: () => setView(current => Nav.focusPanel(current)),
         node: (node, index) => {
             feedback('action');
-            setView(current => (node.kind === 'group'
-                ? Nav.toggleGroup(current, node.groupId, index)
-                : { ...current, region: REGION.PANEL, panelIndex: index }));
+            setView(current =>
+                node.kind === 'group'
+                    ? Nav.toggleGroup(current, node.groupId, index)
+                    : { ...current, region: REGION.PANEL, panelIndex: index }
+            );
             applyNode(node);
         },
         closeLight: () => {
@@ -331,38 +360,80 @@ export function App({ store, platform }) {
     const mode = Hints.modeText(platform, state);
     const showPanel = view.page !== PAGE.SETTINGS || View.inPanel(view);
     const page = View.onHome(view) ? (
-        <Home state={state} tiles={rows} focusedIndex={View.inContent(view) || View.inLight(view) ? rowIndex : -1}
-            weatherFocused={View.inWeather(view)} expanded={View.inForecast(view)} forecastRef={panel}
-            forecastIndex={view.forecastIndex} onClickWeather={clicks.weather} onSelectDay={clicks.day}
-            onClickTile={clicks.row} />
+        <Home
+            state={state}
+            tiles={rows}
+            focusedIndex={View.inContent(view) || View.inLight(view) ? rowIndex : -1}
+            weatherFocused={View.inWeather(view)}
+            expanded={View.inForecast(view)}
+            forecastRef={panel}
+            forecastIndex={view.forecastIndex}
+            onClickWeather={clicks.weather}
+            onSelectDay={clicks.day}
+            onClickTile={clicks.row}
+        />
     ) : (
         <div class={'layout' + (view.page === PAGE.SETTINGS && !View.inPanel(view) ? ' settings-idle' : '')}>
-            <RowList rows={rows} focusedIndex={View.inContent(view) ? rowIndex : -1} editing={view.editing}
-                settings={settings} onFinishEdit={finishEdit} onClickRow={clicks.row} />
+            <RowList
+                rows={rows}
+                focusedIndex={View.inContent(view) ? rowIndex : -1}
+                editing={view.editing}
+                settings={settings}
+                onFinishEdit={finishEdit}
+                onClickRow={clicks.row}
+            />
             {showPanel ? (
-                <Panel page={view.page} state={state} settingsSection={section} panelRef={panel} focused={View.inPanel(view)}
-                    onClick={clicks.panel} tree={tree} focusedNode={panelIndex} onClickNode={clicks.node} />
+                <Panel
+                    page={view.page}
+                    state={state}
+                    settingsSection={section}
+                    panelRef={panel}
+                    focused={View.inPanel(view)}
+                    onClick={clicks.panel}
+                    tree={tree}
+                    focusedNode={panelIndex}
+                    onClickNode={clicks.node}
+                />
             ) : null}
         </div>
     );
     return [
-        <header key="top" class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')} aria-hidden={homeMenu.hidden ? 'true' : undefined}>
+        <header
+            key="top"
+            class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')}
+            aria-hidden={homeMenu.hidden ? 'true' : undefined}
+        >
             <div class="brand">{settings.title.toUpperCase()}</div>
             <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={View.inTabs(view)} onSelect={clicks.tab} />
             {view.page !== PAGE.HOME ? <TopClock settings={settings} /> : null}
-            <div id="mode" class={'mode ' + mode[1]}><span class="dot" />{mode[0]}</div>
+            <div id="mode" class={'mode ' + mode[1]}>
+                <span class="dot" />
+                {mode[0]}
+            </div>
         </header>,
         <main key="main" id="main" class={View.onHome(view) ? 'home-page' : ''} aria-live="polite">
-            {heading ? <div id="page-heading"><h1>{heading[0]}</h1><p>{heading[1]}</p></div> : null}
+            {heading ? (
+                <div id="page-heading">
+                    <h1>{heading[0]}</h1>
+                    <p>{heading[1]}</p>
+                </div>
+            ) : null}
             <div id="content">{page}</div>
             {lightDevice ? (
-                <LightSettings device={lightDevice} rows={lightRows(lightDevice)} focusedRow={view.lightRow}
-                    onClose={clicks.closeLight} onToggle={clicks.toggleLight} />
+                <LightSettings
+                    device={lightDevice}
+                    rows={lightRows(lightDevice)}
+                    focusedRow={view.lightRow}
+                    onClose={clicks.closeLight}
+                    onToggle={clicks.toggleLight}
+                />
             ) : null}
         </main>,
         <footer key="footer">
             <span id="hint">{Hints.hintText(view, tree.length > 0, section)}</span>
-            <span id="toast" role="status">{latestNoticeId !== hiddenToastId ? state.lastNotice : ''}</span>
+            <span id="toast" role="status">
+                {latestNoticeId !== hiddenToastId ? state.lastNotice : ''}
+            </span>
         </footer>
     ];
 }

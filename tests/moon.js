@@ -32,10 +32,21 @@ assert.strictEqual(north.mirror, false, 'northern waxing moon lights the right s
 assert.strictEqual(south.mirror, true, 'southern waxing moon reverses orientation');
 assert.strictEqual(Moon.at(Date.parse(primary[3][0]), 45).mirror, true, 'waning lights the opposite side');
 assert.strictEqual(Moon.at(Date.parse(primary[3][0]), -45).mirror, false);
-assert.deepStrictEqual(Moon.forTime({ utcOffset: 7200 }, '2024-04-15T21:13', 45), north, 'hourly timestamps use the forecast timezone');
-assert.deepStrictEqual(Moon.forTime({ utcOffset: -36000 }, '2024-04-14T23:00', 45),
-    Moon.at(Date.UTC(2024, 3, 15, 9), 45), 'date rollover follows the weather location');
-assert.strictEqual(Moon.forTime({ utcOffset: null }, '2024-04-15T12:00', 45), null, 'missing timezone is not replaced with the TV timezone');
+assert.deepStrictEqual(
+    Moon.forTime({ utcOffset: 7200 }, '2024-04-15T21:13', 45),
+    north,
+    'hourly timestamps use the forecast timezone'
+);
+assert.deepStrictEqual(
+    Moon.forTime({ utcOffset: -36000 }, '2024-04-14T23:00', 45),
+    Moon.at(Date.UTC(2024, 3, 15, 9), 45),
+    'date rollover follows the weather location'
+);
+assert.strictEqual(
+    Moon.forTime({ utcOffset: null }, '2024-04-15T12:00', 45),
+    null,
+    'missing timezone is not replaced with the TV timezone'
+);
 assert.strictEqual(Moon.forTime(null, '2024-04-15T12:00', 45), null);
 assert.strictEqual(Moon.at(NaN), null);
 assert.strictEqual(Moon.at(null), null);
@@ -50,11 +61,18 @@ assert.strictEqual(Weather.iconName(2, false), 'weatherPartlyNight');
 assert.strictEqual(Weather.iconName(2, true), 'weatherPartly');
 assert.strictEqual(Weather.iconName(0, true), 'weatherSun', 'whole-day clear forecasts keep a sun');
 
-const options = bundleOptions({ stdin: { contents: `
+const options = bundleOptions({
+    stdin: {
+        contents: `
 import { h, render } from 'preact';
 import { WeatherIcon } from './components/Icon.jsx';
 window.drawIcon = props => render(h(WeatherIcon, props), document.body);
-`, resolveDir: path.join(__dirname, '../js'), loader: 'jsx' }, write: false });
+`,
+        resolveDir: path.join(__dirname, '../js'),
+        loader: 'jsx'
+    },
+    write: false
+});
 delete options.entryPoints;
 const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' });
 dom.window.eval(esbuild.buildSync(options).outputFiles[0].text);
@@ -65,10 +83,17 @@ assert(document.querySelector('.moon-disc'), 'the full outline keeps new moons v
 dom.window.drawIcon({ name: 'weatherMoon', moon: south });
 assert(document.querySelector('g').getAttribute('transform').includes('scale(-1 1)'));
 dom.window.drawIcon({ name: 'weatherPartlyNight', moon: north });
-assert(document.querySelector('.moon-cloud') && document.querySelector('.moon-lit'), 'cloudy nights use a moon and cloud');
+assert(
+    document.querySelector('.moon-cloud') && document.querySelector('.moon-lit'),
+    'cloudy nights use a moon and cloud'
+);
 dom.window.drawIcon({ name: 'weatherSun', moon: north });
 assert.strictEqual(document.querySelector('.moon-disc'), null, 'daytime icons do not become moon phases');
 dom.window.drawIcon({ name: 'weatherMoon' });
-assert.strictEqual(document.querySelector('.moon-lit').getAttribute('d'), Moon.litPath(0.25), 'unavailable phase has a legible generic fallback');
+assert.strictEqual(
+    document.querySelector('.moon-lit').getAttribute('d'),
+    Moon.litPath(0.25),
+    'unavailable phase has a legible generic fallback'
+);
 dom.window.close();
 console.log('Moon phase and icon tests passed');

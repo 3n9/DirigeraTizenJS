@@ -39,19 +39,40 @@ export function ForecastDetails(props) {
                 {days.length ? <p class="forecast-summary">{Forecast.summary(days, unit)}</p> : null}
             </div>
             <div class="forecast-expanded-body" ref={forecastRef}>
-                {sensors.length
-                    ? <IndoorStrip sensors={sensors} unit={unit} focused={focused < 0} onSelect={() => onSelectDay(-1)} /> : null}
-                {advice ? <p class={'airing ' + advice.kind}><Icon name="window" />{advice.text}</p> : null}
+                {sensors.length ? (
+                    <IndoorStrip sensors={sensors} unit={unit} focused={focused < 0} onSelect={() => onSelectDay(-1)} />
+                ) : null}
+                {advice ? (
+                    <p class={'airing ' + advice.kind}>
+                        <Icon name="window" />
+                        {advice.text}
+                    </p>
+                ) : null}
                 {showIndoor ? <IndoorDetails sensors={sensors} trends={trends} unit={unit} /> : null}
                 {!showIndoor && days.length ? (
-                    <DayPanel forecast={forecast} day={days[dayIndex]} index={dayIndex} now={now} unit={unit}
-                        timeFormat={timeFormat} latitude={place && place.latitude}
-                        alerts={Forecast.dayAlerts(forecast, days, dayIndex, unit)} />
+                    <DayPanel
+                        forecast={forecast}
+                        day={days[dayIndex]}
+                        index={dayIndex}
+                        now={now}
+                        unit={unit}
+                        timeFormat={timeFormat}
+                        latitude={place && place.latitude}
+                        alerts={Forecast.dayAlerts(forecast, days, dayIndex, unit)}
+                    />
                 ) : null}
-                {days.length
-                    ? <DayList forecast={forecast} days={days} current={forecast.current.temperature} unit={unit}
-                        focusedDay={focused} onSelect={onSelectDay} />
-                    : <p class="muted">{noDaysText(weather, location)}</p>}
+                {days.length ? (
+                    <DayList
+                        forecast={forecast}
+                        days={days}
+                        current={forecast.current.temperature}
+                        unit={unit}
+                        focusedDay={focused}
+                        onSelect={onSelectDay}
+                    />
+                ) : (
+                    <p class="muted">{noDaysText(weather, location)}</p>
+                )}
             </div>
         </div>
     );

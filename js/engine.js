@@ -36,7 +36,8 @@ function describe(userAgent, root) {
     const chrome = /Chrome\/([\d.]+)/.exec(userAgent || '');
     const tizen = /Tizen ([\d.]+)/.exec(userAgent || '');
     return [chrome ? 'Chrome ' + chrome[1] : chromiumEstimate(root), tizen ? 'Tizen ' + tizen[1] : null]
-        .filter(Boolean).join(' · ');
+        .filter(Boolean)
+        .join(' · ');
 }
 
 module.exports = { chromiumEstimate, describe };

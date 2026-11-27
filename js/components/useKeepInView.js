@@ -16,7 +16,11 @@ export function useKeepInView(focused, options) {
     const layout = !!settings.layout;
     const bottom = settings.alignToTop === false;
     // Both hooks always run (hook order must not change); only the chosen one scrolls.
-    useLayoutEffect(() => { if (layout && active) scrollTo(element.current, bottom); }, [layout, active, bottom]);
-    useEffect(() => { if (!layout && active) scrollTo(element.current, bottom); }, [layout, active, bottom]);
+    useLayoutEffect(() => {
+        if (layout && active) scrollTo(element.current, bottom);
+    }, [layout, active, bottom]);
+    useEffect(() => {
+        if (!layout && active) scrollTo(element.current, bottom);
+    }, [layout, active, bottom]);
     return element;
 }

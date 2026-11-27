@@ -25,11 +25,18 @@ function create(core) {
             }
             return;
         }
-        const weather = state.weather && state.weather.location === location ? state.weather
-            : { location, place: null, forecast: null, fetchedAt: 0, loading: false, error: null };
+        const weather =
+            state.weather && state.weather.location === location
+                ? state.weather
+                : { location, place: null, forecast: null, fetchedAt: 0, loading: false, error: null };
         if (weather.loading && !force) return;
-        if (!force && weather.forecast && weather.format === Weather.FORMAT &&
-            Date.now() - weather.fetchedAt < Weather.REFRESH_MS) return;
+        if (
+            !force &&
+            weather.forecast &&
+            weather.format === Weather.FORMAT &&
+            Date.now() - weather.fetchedAt < Weather.REFRESH_MS
+        )
+            return;
 
         const generation = ++weatherGeneration;
         const current = () => generation === weatherGeneration;
@@ -42,19 +49,37 @@ function create(core) {
             weather.loading = false;
             const repeated = weather.error === message;
             weather.error = message;
-            if (repeated) changed(); // retried while offline: log it only once
+            if (repeated)
+                changed(); // retried while offline: log it only once
             else notice('Weather update failed: ' + message, 'error');
         };
-        const loadForecast = place => platform.getJson(Weather.forecastUrl(place), 15000, (error, response) => {
-            if (!current()) return;
-            if (error) return fail(error.message);
-            let forecast;
-            try { forecast = Weather.parseForecast(response); } catch (parseError) { return fail(parseError.message); }
-            Object.assign(weather,
-                { place, forecast, format: Weather.FORMAT, fetchedAt: Date.now(), loading: false, error: null });
-            platform.cache.save('weather', { location, place, forecast, format: Weather.FORMAT, fetchedAt: weather.fetchedAt });
-            changed();
-        });
+        const loadForecast = place =>
+            platform.getJson(Weather.forecastUrl(place), 15000, (error, response) => {
+                if (!current()) return;
+                if (error) return fail(error.message);
+                let forecast;
+                try {
+                    forecast = Weather.parseForecast(response);
+                } catch (parseError) {
+                    return fail(parseError.message);
+                }
+                Object.assign(weather, {
+                    place,
+                    forecast,
+                    format: Weather.FORMAT,
+                    fetchedAt: Date.now(),
+                    loading: false,
+                    error: null
+                });
+                platform.cache.save('weather', {
+                    location,
+                    place,
+                    forecast,
+                    format: Weather.FORMAT,
+                    fetchedAt: weather.fetchedAt
+                });
+                changed();
+            });
 
         if (weather.place) return loadForecast(weather.place);
         platform.getJson(Weather.geocodeUrl(location), 15000, (error, response) => {
@@ -67,7 +92,9 @@ function create(core) {
     }
 
     function setLocation(value) {
-        state.settings.location = String(value || '').trim().slice(0, 80);
+        state.settings.location = String(value || '')
+            .trim()
+            .slice(0, 80);
         persist();
         notice(state.settings.location ? 'Location saved.' : 'Location cleared.', 'ok');
         refreshWeather(true);

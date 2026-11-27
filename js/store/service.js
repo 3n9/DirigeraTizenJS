@@ -30,7 +30,10 @@ function create(core, parts) {
         platform.call(CMD.INFO, null, 12000, (error, info) => {
             state.serviceReachable = !error;
             if (error) notice('Service check failed: ' + error.message, 'error');
-            else { state.serviceInfo = info; notice('Hub service available.', 'ok'); }
+            else {
+                state.serviceInfo = info;
+                notice('Hub service available.', 'ok');
+            }
         });
     }
 

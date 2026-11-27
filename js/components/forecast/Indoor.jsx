@@ -16,15 +16,17 @@ export function IndoorDetails({ sensors, trends, unit }) {
                         <div key={sensor.id} class={'indoor-card' + (sensor.reachable ? '' : ' dim')}>
                             <div class="indoor-card-head">
                                 <span class="indoor-card-name">{sensor.roomName || sensor.name}</span>
-                                {sensor.roomName && sharesRoom(sensors, sensor)
-                                    ? <span class="indoor-card-room">{sensor.name}</span> : null}
+                                {sensor.roomName && sharesRoom(sensors, sensor) ? (
+                                    <span class="indoor-card-room">{sensor.name}</span>
+                                ) : null}
                                 {sensor.reachable ? null : <span class="indoor-card-room">Unreachable</span>}
                             </div>
                             <dl class="indoor-rows">
                                 {Climate.details(sensor, trend, unit).map(row => [
                                     <dt key={row.label + '-label'}>{row.label}</dt>,
                                     <dd key={row.label + '-value'}>
-                                        {row.value}{row.note ? <span class="indoor-note">{row.note}</span> : null}
+                                        {row.value}
+                                        {row.note ? <span class="indoor-note">{row.note}</span> : null}
                                     </dd>
                                 ])}
                             </dl>
@@ -41,17 +43,25 @@ export function IndoorDetails({ sensors, trends, unit }) {
 export function IndoorStrip({ sensors, unit, focused, onSelect }) {
     const element = useKeepInView(focused, { layout: true });
     return (
-        <section ref={element} class={'indoor-strip' + (focused ? ' focused' : '')} role="button" aria-label="Inside"
-            onClick={onSelect}>
+        <section
+            ref={element}
+            class={'indoor-strip' + (focused ? ' focused' : '')}
+            role="button"
+            aria-label="Inside"
+            onClick={onSelect}
+        >
             <h2 class="caption">Inside</h2>
             <div class="indoor-rooms">
                 {sensors.map(sensor => (
                     <span key={sensor.id} class={'indoor-room' + (sensor.reachable ? '' : ' dim')}>
-                        <span class="indoor-room-name">{sensor.roomName || sensor.name}
-                            {sensor.roomName && sharesRoom(sensors, sensor) ? ' · ' + sensor.name : ''}</span>
+                        <span class="indoor-room-name">
+                            {sensor.roomName || sensor.name}
+                            {sensor.roomName && sharesRoom(sensors, sensor) ? ' · ' + sensor.name : ''}
+                        </span>
                         {Climate.chips(sensor, unit).map(chip => (
                             <span key={chip.key} class={'indoor-chip' + (chip.level ? ' ' + chip.level : '')}>
-                                <Icon name={chip.icon} />{chip.text}
+                                <Icon name={chip.icon} />
+                                {chip.text}
                             </span>
                         ))}
                     </span>

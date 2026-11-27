@@ -17,18 +17,31 @@ function Indoor({ indoor, unit }) {
     if (!indoor || !indoor.count) {
         return (
             <section class="weather__inside" aria-labelledby="inside-title">
-                <h3 class="weather__eyebrow" id="inside-title">Inside</h3>
+                <h3 class="weather__eyebrow" id="inside-title">
+                    Inside
+                </h3>
                 <p class="weather__unavailable">Pair a hub with indoor sensors to see readings.</p>
             </section>
         );
     }
     return (
         <section class="weather__inside" aria-labelledby="inside-title">
-            <h3 class="weather__eyebrow" id="inside-title">Inside</h3>
+            <h3 class="weather__eyebrow" id="inside-title">
+                Inside
+            </h3>
             <dl class="weather__stats">
-                <div><dt>Temperature</dt><dd>{Temperature.format(indoor.temperature, unit, 1)}</dd></div>
-                <div><dt>Humidity</dt><dd>{percent(indoor.humidity)}</dd></div>
-                <div><dt>Air</dt><dd class={indoor.air ? 'air-' + indoor.air.toLowerCase() : ''}>{indoor.air || '–'}</dd></div>
+                <div>
+                    <dt>Temperature</dt>
+                    <dd>{Temperature.format(indoor.temperature, unit, 1)}</dd>
+                </div>
+                <div>
+                    <dt>Humidity</dt>
+                    <dd>{percent(indoor.humidity)}</dd>
+                </div>
+                <div>
+                    <dt>Air</dt>
+                    <dd class={indoor.air ? 'air-' + indoor.air.toLowerCase() : ''}>{indoor.air || '–'}</dd>
+                </div>
             </dl>
         </section>
     );
@@ -37,9 +50,18 @@ function Indoor({ indoor, unit }) {
 function OutdoorStats({ current, hours, unit }) {
     return (
         <dl class="weather__stats weather__outdoor">
-            <div><dt>Wind</dt><dd>{Weather.wind(current.wind, unit)}</dd></div>
-            <div><dt>Humidity</dt><dd>{percent(current.humidity)}</dd></div>
-            <div><dt>Rain chance</dt><dd>{percent(hours[0] && hours[0].precipitationProbability)}</dd></div>
+            <div>
+                <dt>Wind</dt>
+                <dd>{Weather.wind(current.wind, unit)}</dd>
+            </div>
+            <div>
+                <dt>Humidity</dt>
+                <dd>{percent(current.humidity)}</dd>
+            </div>
+            <div>
+                <dt>Rain chance</dt>
+                <dd>{percent(hours[0] && hours[0].precipitationProbability)}</dd>
+            </div>
         </dl>
     );
 }
@@ -47,7 +69,8 @@ function OutdoorStats({ current, hours, unit }) {
 // "Feels like -3°C · H 4°C L -1°C" (feels like only when it differs noticeably).
 function feelsText(current, today, unit) {
     const feels = Forecast.feelsDifferent(current.temperature, current.apparent)
-        ? 'Feels like ' + Weather.degrees(current.apparent, unit) + ' · ' : '';
+        ? 'Feels like ' + Weather.degrees(current.apparent, unit) + ' · '
+        : '';
     return feels + 'H ' + Weather.degrees(today && today.max, unit) + ' L ' + Weather.degrees(today && today.min, unit);
 }
 
@@ -64,8 +87,10 @@ function Hourly({ forecast, hours, latitude, unit, timeFormat }) {
             {hours.map(hour => (
                 <li key={hour.time}>
                     <time dateTime={hour.time}>{hourLabel(hour.time, timeFormat)}</time>
-                    <WeatherIcon name={Weather.iconName(hour.code, hour.isDay)}
-                        moon={Moon.forTime(forecast, hour.time, latitude)} />
+                    <WeatherIcon
+                        name={Weather.iconName(hour.code, hour.isDay)}
+                        moon={Moon.forTime(forecast, hour.time, latitude)}
+                    />
                     <span class="hourly__temp">{Weather.degrees(hour.temperature, unit)}</span>
                 </li>
             ))}
@@ -90,10 +115,17 @@ export function WeatherCard({ weather, location, indoor, unit, timeFormat, focus
     // A failed refresh keeps the last forecast on screen; say so, and how old it is.
     const stale = !!(current && weather.error);
     return (
-        <section ref={element} class={'weather' + (focused ? ' focused' : '')} role="button" aria-labelledby="weather-title"
-            onClick={onClick}>
+        <section
+            ref={element}
+            class={'weather' + (focused ? ' focused' : '')}
+            role="button"
+            aria-labelledby="weather-title"
+            onClick={onClick}
+        >
             <div class="weather__head">
-                <h2 class="section-title" id="weather-title">{title || 'Weather'}</h2>
+                <h2 class="section-title" id="weather-title">
+                    {title || 'Weather'}
+                </h2>
                 {fetched ? (
                     <p class={'weather__updated' + (stale ? ' stale' : '')}>
                         {stale ? 'Update failed · from ' : 'Updated '}
@@ -101,21 +133,34 @@ export function WeatherCard({ weather, location, indoor, unit, timeFormat, focus
                     </p>
                 ) : null}
             </div>
-            {current ? <>
-                <div class="weather__now">
-                    <WeatherIcon name={Weather.iconName(current.code, current.isDay)} className="weather__icon"
-                        moon={Moon.at(now, latitude)} />
-                    <div class="weather__summary">
-                        <p class="weather__temp">{Weather.degrees(current.temperature, unit)}</p>
-                        <p class="weather__cond">{Weather.describe(current.code, current.isDay).text}</p>
-                        <p class="weather__feels">{feelsText(current, today, unit)}</p>
+            {current ? (
+                <>
+                    <div class="weather__now">
+                        <WeatherIcon
+                            name={Weather.iconName(current.code, current.isDay)}
+                            className="weather__icon"
+                            moon={Moon.at(now, latitude)}
+                        />
+                        <div class="weather__summary">
+                            <p class="weather__temp">{Weather.degrees(current.temperature, unit)}</p>
+                            <p class="weather__cond">{Weather.describe(current.code, current.isDay).text}</p>
+                            <p class="weather__feels">{feelsText(current, today, unit)}</p>
+                        </div>
                     </div>
-                </div>
-                <OutdoorStats current={current} hours={hours} unit={unit} />
-                <section class="weather__hourly" aria-label="Hourly forecast">
-                    <Hourly forecast={forecast} hours={hours} latitude={latitude} unit={unit} timeFormat={timeFormat} />
-                </section>
-            </> : <p class="weather-message">{messageText(weather, location)}</p>}
+                    <OutdoorStats current={current} hours={hours} unit={unit} />
+                    <section class="weather__hourly" aria-label="Hourly forecast">
+                        <Hourly
+                            forecast={forecast}
+                            hours={hours}
+                            latitude={latitude}
+                            unit={unit}
+                            timeFormat={timeFormat}
+                        />
+                    </section>
+                </>
+            ) : (
+                <p class="weather-message">{messageText(weather, location)}</p>
+            )}
             <Indoor indoor={indoor} unit={unit} />
         </section>
     );

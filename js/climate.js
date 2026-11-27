@@ -12,12 +12,15 @@
 const Temperature = require('./temperature.js');
 
 const LIMITS = {
-    humidityLow: 30, humidityHigh: 60,
-    pm25Fair: 35, pm25Poor: 120,
-    co2Fair: 1000, co2Poor: 1400,
+    humidityLow: 30,
+    humidityHigh: 60,
+    pm25Fair: 35,
+    pm25Poor: 120,
+    co2Fair: 1000,
+    co2Poor: 1400,
     batteryLow: 15,
-    vocChange: 10,                  // index points that count as rising or falling
-    trendWindowMs: 15 * 60 * 1000   // compared with the reading about this long ago
+    vocChange: 10, // index points that count as rising or falling
+    trendWindowMs: 15 * 60 * 1000 // compared with the reading about this long ago
 };
 const RATINGS = ['Good', 'Fair', 'Poor'];
 
@@ -36,15 +39,21 @@ function sameProduct(group, device) {
     if (group.relationId || device.relationId) return group.relationId === device.relationId;
     if (baseId(group.id) === baseId(device.id)) return true;
     const keys = readingKeys(group);
-    return group.name === device.name && group.roomId === device.roomId && group.roomName === device.roomName &&
-        !readingKeys(device).some(key => keys.indexOf(key) >= 0);
+    return (
+        group.name === device.name &&
+        group.roomId === device.roomId &&
+        group.roomName === device.roomName &&
+        !readingKeys(device).some(key => keys.indexOf(key) >= 0)
+    );
 }
 
 // The shared start of the parts' names ("TIMMERFLOTTE temperature" + "TIMMERFLOTTE humidity" ->
 // "TIMMERFLOTTE"), or the first name when they share too little.
 function sharedName(names) {
     let prefix = names[0];
-    names.forEach(name => { while (name.indexOf(prefix) !== 0) prefix = prefix.slice(0, -1); });
+    names.forEach(name => {
+        while (name.indexOf(prefix) !== 0) prefix = prefix.slice(0, -1);
+    });
     prefix = prefix.replace(/[\s\-–·:]+$/, '');
     return prefix.length >= 3 ? prefix : names[0];
 }
@@ -123,8 +132,12 @@ function summary(sensors) {
 
 // "21.4°C · 45%" (what is known), or ''.
 function climateText(values, unit) {
-    return [isNumber(values.temperature) ? temperature(values.temperature, unit) : '',
-        isNumber(values.humidity) ? percent(values.humidity) : ''].filter(Boolean).join(' · ');
+    return [
+        isNumber(values.temperature) ? temperature(values.temperature, unit) : '',
+        isNumber(values.humidity) ? percent(values.humidity) : ''
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 // Readings that need attention, worst first: [{ key, level: 'fair' | 'poor', text, subject, ventilate }].
@@ -135,20 +148,37 @@ function warnings(inventory) {
         const place = device.roomName || device.name;
         // subject: the reading alone; ventilate: fresh air helps (Home may replace the advice).
         const add = (kind, level, subject, action, ventilate) =>
-            list.push({ key: device.id + '-' + kind, level, subject, text: subject + ' · ' + action, ventilate: !!ventilate });
+            list.push({
+                key: device.id + '-' + kind,
+                level,
+                subject,
+                text: subject + ' · ' + action,
+                ventilate: !!ventilate
+            });
         if (isNumber(r.co2) && r.co2 > LIMITS.co2Fair) {
-            add('co2', r.co2 > LIMITS.co2Poor ? 'poor' : 'fair', place + ' CO₂ ' + ppm(r.co2),
-                r.co2 > LIMITS.co2Poor ? 'open a window now' : 'ventilate', true);
+            add(
+                'co2',
+                r.co2 > LIMITS.co2Poor ? 'poor' : 'fair',
+                place + ' CO₂ ' + ppm(r.co2),
+                r.co2 > LIMITS.co2Poor ? 'open a window now' : 'ventilate',
+                true
+            );
         }
         if (isNumber(r.pm25) && r.pm25 > LIMITS.pm25Fair) {
-            add('pm25', r.pm25 > LIMITS.pm25Poor ? 'poor' : 'fair', place + ' PM2.5 ' + micrograms(r.pm25),
-                r.pm25 > LIMITS.pm25Poor ? 'particles high' : 'particles raised');
+            add(
+                'pm25',
+                r.pm25 > LIMITS.pm25Poor ? 'poor' : 'fair',
+                place + ' PM2.5 ' + micrograms(r.pm25),
+                r.pm25 > LIMITS.pm25Poor ? 'particles high' : 'particles raised'
+            );
         }
-        if (isNumber(r.humidity) && r.humidity < LIMITS.humidityLow) add('humidity', 'fair', place + ' humidity ' + percent(r.humidity), 'air is dry');
+        if (isNumber(r.humidity) && r.humidity < LIMITS.humidityLow)
+            add('humidity', 'fair', place + ' humidity ' + percent(r.humidity), 'air is dry');
         if (isNumber(r.humidity) && r.humidity > LIMITS.humidityHigh) {
             add('humidity', 'fair', place + ' humidity ' + percent(r.humidity), 'ventilate against damp', true);
         }
-        if (isNumber(r.battery) && r.battery <= LIMITS.batteryLow) add('battery', 'fair', device.name + ' battery ' + percent(r.battery), 'replace soon');
+        if (isNumber(r.battery) && r.battery <= LIMITS.batteryLow)
+            add('battery', 'fair', device.name + ' battery ' + percent(r.battery), 'replace soon');
     });
     return list.filter(item => item.level === 'poor').concat(list.filter(item => item.level !== 'poor'));
 }
@@ -162,10 +192,12 @@ function details(device, trend, unit) {
     const rows = [];
     const level = value => RATINGS[airLevel(value)];
     if (isNumber(r.temperature)) rows.push({ label: 'Temperature', value: temperature(r.temperature, unit), note: '' });
-    if (isNumber(r.humidity)) rows.push({ label: 'Humidity', value: percent(r.humidity), note: humidityNote(r.humidity) });
+    if (isNumber(r.humidity))
+        rows.push({ label: 'Humidity', value: percent(r.humidity), note: humidityNote(r.humidity) });
     if (isNumber(r.pm25)) rows.push({ label: 'PM2.5', value: micrograms(r.pm25), note: level({ pm25: r.pm25 }) });
     if (isNumber(r.co2)) rows.push({ label: 'CO₂', value: ppm(r.co2), note: level({ co2: r.co2 }) });
-    if (isNumber(r.voc)) rows.push({ label: 'VOC index', value: Math.round(r.voc) + (ARROWS[trend] || ''), note: '100 = usual' });
+    if (isNumber(r.voc))
+        rows.push({ label: 'VOC index', value: Math.round(r.voc) + (ARROWS[trend] || ''), note: '100 = usual' });
     return rows;
 }
 
@@ -175,17 +207,31 @@ function details(device, trend, unit) {
 function chips(device, unit) {
     const r = device.sensor;
     const list = [];
-    if (isNumber(r.temperature)) list.push({ key: 'temperature', icon: 'sensor', text: temperature(r.temperature, unit).replace(/[CF]$/, ''), level: '' });
+    if (isNumber(r.temperature))
+        list.push({
+            key: 'temperature',
+            icon: 'sensor',
+            text: temperature(r.temperature, unit).replace(/[CF]$/, ''),
+            level: ''
+        });
     if (isNumber(r.humidity)) {
-        list.push({ key: 'humidity', icon: 'drop', text: percent(r.humidity),
-            level: r.humidity < LIMITS.humidityLow || r.humidity > LIMITS.humidityHigh ? 'fair' : '' });
+        list.push({
+            key: 'humidity',
+            icon: 'drop',
+            text: percent(r.humidity),
+            level: r.humidity < LIMITS.humidityLow || r.humidity > LIMITS.humidityHigh ? 'fair' : ''
+        });
     }
     const air = airLevel(r);
     if (air === 0) list.push({ key: 'air', icon: 'leaf', text: 'Good', level: '' });
     if (air > 0) {
         const co2 = airLevel({ co2: r.co2 }) === air; // prefer CO₂ only when it shares the worst severity
-        list.push({ key: 'air', icon: 'leaf', text: co2 ? 'CO₂ ' + Math.round(r.co2) : 'PM2.5 ' + Math.round(r.pm25),
-            level: air === 2 ? 'poor' : 'fair' });
+        list.push({
+            key: 'air',
+            icon: 'leaf',
+            text: co2 ? 'CO₂ ' + Math.round(r.co2) : 'PM2.5 ' + Math.round(r.pm25),
+            level: air === 2 ? 'poor' : 'fair'
+        });
     }
     return list;
 }
@@ -193,8 +239,14 @@ function chips(device, unit) {
 // Short readings for a sensor's line in the inventory tree: "21.4°C · 45% · PM2.5 4".
 function shortText(device, unit) {
     const r = device.sensor;
-    return [climateText(r, unit), isNumber(r.pm25) ? 'PM2.5 ' + Math.round(r.pm25) : '', isNumber(r.co2) ? 'CO₂ ' + Math.round(r.co2) : '',
-        isNumber(r.voc) ? 'VOC ' + Math.round(r.voc) : ''].filter(Boolean).join(' · ');
+    return [
+        climateText(r, unit),
+        isNumber(r.pm25) ? 'PM2.5 ' + Math.round(r.pm25) : '',
+        isNumber(r.co2) ? 'CO₂ ' + Math.round(r.co2) : '',
+        isNumber(r.voc) ? 'VOC ' + Math.round(r.voc) : ''
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 // VOC trends: each sensor's reading is compared with a reference taken about 15 minutes earlier
@@ -212,14 +264,29 @@ function updateTrends(previous, inventory, now) {
         }
         const change = value - old.reference;
         const trend = change >= LIMITS.vocChange ? 'up' : change <= -LIMITS.vocChange ? 'down' : 'steady';
-        next[device.id] = now - old.referenceAt >= LIMITS.trendWindowMs
-            ? { reference: value, referenceAt: now, trend }
-            : { reference: old.reference, referenceAt: old.referenceAt, trend: trend === 'steady' ? old.trend : trend };
+        next[device.id] =
+            now - old.referenceAt >= LIMITS.trendWindowMs
+                ? { reference: value, referenceAt: now, trend }
+                : {
+                      reference: old.reference,
+                      referenceAt: old.referenceAt,
+                      trend: trend === 'steady' ? old.trend : trend
+                  };
     });
     return next;
 }
 
 module.exports = {
-    LIMITS, combineDevices, sensorsOf, median, summary, climateText, warnings, details, chips, shortText,
-    updateTrends, airLevel
+    LIMITS,
+    combineDevices,
+    sensorsOf,
+    median,
+    summary,
+    climateText,
+    warnings,
+    details,
+    chips,
+    shortText,
+    updateTrends,
+    airLevel
 };

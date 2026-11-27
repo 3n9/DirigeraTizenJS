@@ -9,9 +9,13 @@ const CMD = Protocol.COMMANDS;
 
 function create(core) {
     const { platform, state, hub, changed, notice, canAct, hubArgs, handleError, run } = core;
-    let controlVersion = 0;   // bumped by every device change; older background syncs are dropped
-    const controls = {};      // deviceId -> { inFlight, queued, confirmed } for device changes
-    core.onHubReset(() => Object.keys(controls).forEach(id => { delete controls[id]; }));
+    let controlVersion = 0; // bumped by every device change; older background syncs are dropped
+    const controls = {}; // deviceId -> { inFlight, queued, confirmed } for device changes
+    core.onHubReset(() =>
+        Object.keys(controls).forEach(id => {
+            delete controls[id];
+        })
+    );
 
     const findDevice = id => (state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] : null);
 
@@ -35,8 +39,16 @@ function create(core) {
         }
         run('inventory', 'Inventory', CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, inventory => {
             setInventory(inventory);
-            notice('Loaded ' + inventory.rooms.length + ' rooms, ' + inventory.devices.length + ' devices and ' +
-                inventory.scenes.length + ' scenes.', 'ok');
+            notice(
+                'Loaded ' +
+                    inventory.rooms.length +
+                    ' rooms, ' +
+                    inventory.devices.length +
+                    ' devices and ' +
+                    inventory.scenes.length +
+                    ' scenes.',
+                'ok'
+            );
         });
     }
 
@@ -44,10 +56,17 @@ function create(core) {
     // is running are merged and sent next; on failure the device returns to its last
     // confirmed state.
     function changeDevice(device, attributes) {
-        const control = controls[device.id] || (controls[device.id] = { inFlight: false, queued: null, confirmed: null });
+        const control =
+            controls[device.id] || (controls[device.id] = { inFlight: false, queued: null, confirmed: null });
         if (!control.confirmed) {
-            control.confirmed = { isOn: device.isOn, lightLevel: device.lightLevel, colorTemperature: device.colorTemperature,
-                colorHue: device.colorHue, colorSaturation: device.colorSaturation, colorMode: device.colorMode };
+            control.confirmed = {
+                isOn: device.isOn,
+                lightLevel: device.lightLevel,
+                colorTemperature: device.colorTemperature,
+                colorHue: device.colorHue,
+                colorSaturation: device.colorSaturation,
+                colorMode: device.colorMode
+            };
         }
         Object.assign(device, attributes);
         controlVersion++;
@@ -62,24 +81,29 @@ function create(core) {
         const attributes = control.queued;
         control.queued = null;
         control.inFlight = true;
-        platform.call(CMD.DEVICE_SET, hubArgs({ token: state.settings.token, id: device.id, attributes }), 15000, error => {
-            if (generation !== hub.generation) return;
-            control.inFlight = false;
-            if (error) {
-                Object.assign(device, control.confirmed);
-                control.queued = null;
+        platform.call(
+            CMD.DEVICE_SET,
+            hubArgs({ token: state.settings.token, id: device.id, attributes }),
+            15000,
+            error => {
+                if (generation !== hub.generation) return;
+                control.inFlight = false;
+                if (error) {
+                    Object.assign(device, control.confirmed);
+                    control.queued = null;
+                    control.confirmed = null;
+                    controlVersion++;
+                    handleError('Changing ' + device.name, error);
+                    changed();
+                    return;
+                }
+                if (control.queued) {
+                    Object.assign(control.confirmed, attributes); // the hub now has these
+                    return sendDeviceChange(device);
+                }
                 control.confirmed = null;
-                controlVersion++;
-                handleError('Changing ' + device.name, error);
-                changed();
-                return;
             }
-            if (control.queued) {
-                Object.assign(control.confirmed, attributes); // the hub now has these
-                return sendDeviceChange(device);
-            }
-            control.confirmed = null;
-        });
+        );
     }
 
     function toggleDevice(id) {
@@ -138,7 +162,8 @@ function create(core) {
 
     // Quiet inventory refresh for the Home tiles: no log entry unless the error changes.
     function syncDevices() {
-        if (!state.settings.token || !state.credentialReady || state.operation || state.pairing.phase !== 'idle') return;
+        if (!state.settings.token || !state.credentialReady || state.operation || state.pairing.phase !== 'idle')
+            return;
         const generation = hub.generation;
         const version = controlVersion;
         platform.call(CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, (error, inventory) => {
@@ -146,7 +171,8 @@ function create(core) {
             if (error) {
                 const repeated = state.deviceSync.error === error.message;
                 state.deviceSync = { error: error.message };
-                if (error.code === 'UNAUTHORIZED' || error.code === 'CERT_CHANGED') return handleError('Device update', error);
+                if (error.code === 'UNAUTHORIZED' || error.code === 'CERT_CHANGED')
+                    return handleError('Device update', error);
                 if (repeated) changed();
                 else notice('Device update failed: ' + error.message, 'error');
                 return;
@@ -161,8 +187,17 @@ function create(core) {
         });
     }
 
-    return { refreshInventory, toggleDevice, dimDevice, shiftWarmth, colourPreset, shiftHue, shiftSaturation,
-        triggerScene, syncDevices };
+    return {
+        refreshInventory,
+        toggleDevice,
+        dimDevice,
+        shiftWarmth,
+        colourPreset,
+        shiftHue,
+        shiftSaturation,
+        triggerScene,
+        syncDevices
+    };
 }
 
 module.exports = { create };

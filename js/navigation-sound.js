@@ -18,11 +18,15 @@ function create(host, onError) {
     const active = new Set();
     function stopActive() {
         active.forEach(sound => {
-            try { sound.oscillator.stop(); } catch (error) { /* already stopped */ }
+            try {
+                sound.oscillator.stop();
+            } catch (error) {
+                /* already stopped */
+            }
             sound.cleanup();
         });
     }
-    const now = () => host.performance ? host.performance.now() : Date.now();
+    const now = () => (host.performance ? host.performance.now() : Date.now());
     const fail = error => {
         if (!reported && !disposed && onError) onError(error.message || String(error));
         reported = true;
@@ -36,17 +40,24 @@ function create(host, onError) {
                 waking = null;
                 const Constructor = host.AudioContext || host.webkitAudioContext;
                 if (!Constructor) return Promise.resolve(false);
-                try { context = new Constructor({ latencyHint: 'interactive' }); }
-                catch (error) { context = new Constructor(); }
+                try {
+                    context = new Constructor({ latencyHint: 'interactive' });
+                } catch (error) {
+                    context = new Constructor();
+                }
             }
             if (context.state === 'running') return Promise.resolve(true);
             if (waking) return waking;
             const target = context;
             const pending = Promise.resolve(target.resume()).then(() => target.state === 'running', fail);
             waking = pending;
-            pending.then(() => { if (waking === pending) waking = null; });
+            pending.then(() => {
+                if (waking === pending) waking = null;
+            });
             return pending;
-        } catch (error) { return Promise.resolve(fail(error)); }
+        } catch (error) {
+            return Promise.resolve(fail(error));
+        }
     }
 
     function emit(kind, repeat) {
@@ -63,16 +74,23 @@ function create(host, onError) {
             gain.gain.exponentialRampToValueAtTime(0.001, start + 0.085);
             oscillator.connect(gain);
             gain.connect(context.destination);
-            const sound = { oscillator, cleanup: () => {
-                oscillator.disconnect(); gain.disconnect(); active.delete(sound);
-            } };
+            const sound = {
+                oscillator,
+                cleanup: () => {
+                    oscillator.disconnect();
+                    gain.disconnect();
+                    active.delete(sound);
+                }
+            };
             active.add(sound);
             oscillator.onended = sound.cleanup;
             oscillator.start(start);
             oscillator.stop(start + 0.09);
             lastPlayed = time;
             reported = false;
-        } catch (error) { fail(error); }
+        } catch (error) {
+            fail(error);
+        }
     }
 
     function play(kind, repeat, preview) {
@@ -85,14 +103,25 @@ function create(host, onError) {
             return Promise.resolve();
         }
         return ready().then(running => {
-            if (running && !disposed && visible && epoch === generation && id === request &&
-                (enabled || preview) && now() - pressedAt <= MAX_AGE_MS) emit(kind, repeat);
+            if (
+                running &&
+                !disposed &&
+                visible &&
+                epoch === generation &&
+                id === request &&
+                (enabled || preview) &&
+                now() - pressedAt <= MAX_AGE_MS
+            )
+                emit(kind, repeat);
         });
     }
 
     return {
         configure(value, volume) {
-            if (enabled !== value) { generation++; request++; }
+            if (enabled !== value) {
+                generation++;
+                request++;
+            }
             enabled = value === true;
             if (!enabled) stopActive();
             level = Object.prototype.hasOwnProperty.call(LEVELS, volume) ? volume : 'medium';
@@ -101,18 +130,28 @@ function create(host, onError) {
         test: () => play('action', false, true),
         setVisible(value) {
             visible = value;
-            generation++; request++;
+            generation++;
+            request++;
             if (!visible) stopActive();
             if (!visible && context && context.state === 'running') {
-                try { Promise.resolve(context.suspend()).catch(fail); } catch (error) { fail(error); }
+                try {
+                    Promise.resolve(context.suspend()).catch(fail);
+                } catch (error) {
+                    fail(error);
+                }
             }
         },
         dispose() {
             disposed = true;
             stopActive();
-            generation++; request++;
+            generation++;
+            request++;
             if (context && context.state !== 'closed') {
-                try { Promise.resolve(context.close()).catch(() => {}); } catch (error) { /* already unavailable */ }
+                try {
+                    Promise.resolve(context.close()).catch(() => {});
+                } catch (error) {
+                    /* already unavailable */
+                }
             }
         }
     };

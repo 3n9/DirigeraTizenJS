@@ -62,8 +62,16 @@ function create(core) {
         notice((unit === 'F' ? 'Fahrenheit' : 'Celsius') + ' selected.');
     }
 
-    return { setTitle, setTheme, setTimeFormat, setShowSeconds, setNavigationSounds, setNavigationSoundLevel,
-        setScreenMovement, setTemperatureUnit };
+    return {
+        setTitle,
+        setTheme,
+        setTimeFormat,
+        setShowSeconds,
+        setNavigationSounds,
+        setNavigationSoundLevel,
+        setScreenMovement,
+        setTemperatureUnit
+    };
 }
 
 module.exports = { create };

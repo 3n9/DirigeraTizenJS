@@ -27,13 +27,18 @@ function sectionDetail(devices) {
 // Rooms by name, then devices without a known room. Only rooms with controllable devices.
 function roomSections(inventory) {
     const devices = inventory.devices.filter(device => device.canToggle);
-    const rooms = inventory.rooms.slice().sort(byName).map(room => ({ key: 'room-' + room.id, title: room.name, room, devices: [] }));
+    const rooms = inventory.rooms
+        .slice()
+        .sort(byName)
+        .map(room => ({ key: 'room-' + room.id, title: room.name, room, devices: [] }));
     const other = { key: 'no-room', title: 'Other devices', devices: [] };
     devices.forEach(device => {
         // By room id; otherwise by name (an id the rooms list does not know, or no id at all).
-        let room = (device.roomId && rooms.filter(item => item.room && item.room.id === device.roomId)[0]) ||
+        let room =
+            (device.roomId && rooms.filter(item => item.room && item.room.id === device.roomId)[0]) ||
             (device.roomName && rooms.filter(item => item.title === device.roomName)[0]);
-        if (!room && device.roomName) { // a room the rooms list does not have: a section by its name
+        if (!room && device.roomName) {
+            // a room the rooms list does not have: a section by its name
             room = { key: 'room-name-' + device.roomName, title: device.roomName, room: null, devices: [] };
             rooms.push(room);
         }
@@ -53,24 +58,45 @@ function buildTiles(state) {
     if (scenes.length) {
         const section = { key: 'scenes', kind: 'scenes', title: 'Scenes', detail: '' };
         const across = Math.max(scenes.length, TILE_COLUMNS);
-        scenes.forEach((scene, index) => tiles.push({
-            key: 'scene-' + scene.id, id: 'scene', sceneId: scene.id, icon: 'scene', title: scene.name,
-            detail: 'OK to run', on: false, level: null, canDim: false, disabled: false,
-            section, line, x: (index + 0.5) / across
-        }));
+        scenes.forEach((scene, index) =>
+            tiles.push({
+                key: 'scene-' + scene.id,
+                id: 'scene',
+                sceneId: scene.id,
+                icon: 'scene',
+                title: scene.name,
+                detail: 'OK to run',
+                on: false,
+                level: null,
+                canDim: false,
+                disabled: false,
+                section,
+                line,
+                x: (index + 0.5) / across
+            })
+        );
         line++;
     }
 
     roomSections(inventory).forEach(room => {
         const section = { key: room.key, kind: 'room', title: room.title, detail: sectionDetail(room.devices) };
-        room.devices.sort(byName).forEach((device, index) => tiles.push({
-            key: 'device-' + device.id, id: 'device', deviceId: device.id, icon: deviceIcon(device.type),
-            title: device.name, detail: device.reachable ? '' : deviceDetail(device),
-            on: device.reachable && device.isOn === true,
-            level: device.canDim && device.isOn ? device.lightLevel : null,
-            canDim: device.canDim, disabled: !device.reachable,
-            section, line: line + Math.floor(index / TILE_COLUMNS), x: (index % TILE_COLUMNS + 0.5) / TILE_COLUMNS
-        }));
+        room.devices.sort(byName).forEach((device, index) =>
+            tiles.push({
+                key: 'device-' + device.id,
+                id: 'device',
+                deviceId: device.id,
+                icon: deviceIcon(device.type),
+                title: device.name,
+                detail: device.reachable ? '' : deviceDetail(device),
+                on: device.reachable && device.isOn === true,
+                level: device.canDim && device.isOn ? device.lightLevel : null,
+                canDim: device.canDim,
+                disabled: !device.reachable,
+                section,
+                line: line + Math.floor(index / TILE_COLUMNS),
+                x: ((index % TILE_COLUMNS) + 0.5) / TILE_COLUMNS
+            })
+        );
         line += Math.ceil(room.devices.length / TILE_COLUMNS);
     });
     return tiles;
@@ -79,8 +105,11 @@ function buildTiles(state) {
 // The rows of a light's settings sheet, in order, for what the light supports. None without a device.
 function lightRows(device) {
     if (!device) return [];
-    return ['power'].concat(device.canDim ? ['brightness'] : [], device.canWarmth ? ['warmth'] : [],
-        device.canColor ? ['colour', 'hue', 'saturation'] : []);
+    return ['power'].concat(
+        device.canDim ? ['brightness'] : [],
+        device.canWarmth ? ['warmth'] : [],
+        device.canColor ? ['colour', 'hue', 'saturation'] : []
+    );
 }
 
 module.exports = { TILE_COLUMNS, buildTiles, deviceDetail, deviceIcon, lightRows };

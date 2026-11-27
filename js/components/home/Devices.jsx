@@ -4,8 +4,13 @@ import { ClimateWarnings } from './ClimateWarnings.jsx';
 
 function Tile({ tile, focused, onClick }) {
     const element = useKeepInView(focused);
-    const className = 'tile tile-' + tile.id + (tile.id === 'scene' ? ' chip' : '') + (tile.on ? ' on' : '') +
-        (tile.disabled ? ' disabled' : '') + (focused ? ' focused' : '');
+    const className =
+        'tile tile-' +
+        tile.id +
+        (tile.id === 'scene' ? ' chip' : '') +
+        (tile.on ? ' on' : '') +
+        (tile.disabled ? ' disabled' : '') +
+        (focused ? ' focused' : '');
     if (tile.id === 'scene') {
         return (
             <div ref={element} class={className} role="button" onClick={onClick}>
@@ -16,12 +21,18 @@ function Tile({ tile, focused, onClick }) {
     }
     return (
         <div ref={element} class={className} role="button" onClick={onClick}>
-            <span class="tile-icon"><Icon name={tile.icon} /></span>
+            <span class="tile-icon">
+                <Icon name={tile.icon} />
+            </span>
             <div class="tile-text">
                 <div class="tile-title">{tile.title}</div>
                 {tile.detail ? <div class="tile-detail">{tile.detail}</div> : null}
             </div>
-            {tile.level !== null ? <div class="tile-level"><div style={{ width: tile.level + '%' }} /></div> : null}
+            {tile.level !== null ? (
+                <div class="tile-level">
+                    <div style={{ width: tile.level + '%' }} />
+                </div>
+            ) : null}
         </div>
     );
 }
@@ -47,8 +58,12 @@ function DeviceSection({ section, focusedIndex, onClickTile }) {
             </h2>
             <div class={info.kind === 'scenes' ? 'chips' : 'tiles'}>
                 {section.items.map(item => (
-                    <Tile key={item.tile.key} tile={item.tile} focused={item.index === focusedIndex}
-                        onClick={() => onClickTile(item.tile, item.index)} />
+                    <Tile
+                        key={item.tile.key}
+                        tile={item.tile}
+                        focused={item.index === focusedIndex}
+                        onClick={() => onClickTile(item.tile, item.index)}
+                    />
                 ))}
             </div>
         </section>
@@ -58,7 +73,9 @@ function DeviceSection({ section, focusedIndex, onClickTile }) {
 // The right side of Home: climate warnings, then scene chips and a section per room.
 export function Devices({ state, tiles, focusedIndex, onClickTile }) {
     if (!state.settings.token) {
-        return <div class="devices-empty muted">Pair with your DIRIGERA hub (Dirigera tab) to control lights here.</div>;
+        return (
+            <div class="devices-empty muted">Pair with your DIRIGERA hub (Dirigera tab) to control lights here.</div>
+        );
     }
     if (!tiles.length) {
         // Before the inventory arrives: loading (or why it failed). After: a hub with nothing to
@@ -76,12 +93,18 @@ export function Devices({ state, tiles, focusedIndex, onClickTile }) {
     }
     return (
         <div class="devices">
-            {state.deviceSync.error ? <div class="devices-warning">Hub unavailable · showing the last known state</div> : null}
+            {state.deviceSync.error ? (
+                <div class="devices-warning">Hub unavailable · showing the last known state</div>
+            ) : null}
             <ClimateWarnings state={state} />
             <div class="device-sections">
                 {sectionsOf(tiles).map(section => (
-                    <DeviceSection key={section.info.key} section={section} focusedIndex={focusedIndex}
-                        onClickTile={onClickTile} />
+                    <DeviceSection
+                        key={section.info.key}
+                        section={section}
+                        focusedIndex={focusedIndex}
+                        onClickTile={onClickTile}
+                    />
                 ))}
             </div>
         </div>

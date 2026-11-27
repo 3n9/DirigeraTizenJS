@@ -16,8 +16,8 @@ export function useDensityFit(ref, fitKey) {
         if (window.innerWidth > 650) {
             const weather = column.querySelector('.weather');
             // The card's bottom, measured from the column's top, with 10 px to spare.
-            const fits = () => weather.getBoundingClientRect().bottom - column.getBoundingClientRect().top + 10 <=
-                column.clientHeight;
+            const fits = () =>
+                weather.getBoundingClientRect().bottom - column.getBoundingClientRect().top + 10 <= column.clientHeight;
             for (let i = 0; i < MODES.length; i++) {
                 chosen = MODES[i];
                 column.setAttribute('data-density', chosen);

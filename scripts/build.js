@@ -17,64 +17,73 @@ const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'share
 const PREVIEW_DEBUG = path.join(root, 'js', 'components', 'preview-debug.js');
 
 function bundleOptions(overrides) {
-  return Object.assign({
-    entryPoints: [path.join(root, 'js', 'main.jsx')],
-    bundle: true,
-    format: 'iife',
-    target: ['chrome63'], // Tizen 5 TV web engine
-    jsx: 'automatic',
-    jsxImportSource: 'preact',
-    outfile: path.join(outDir, 'app.js'),
-    legalComments: 'none',
-    logLevel: 'warning'
-  }, overrides);
+    return Object.assign(
+        {
+            entryPoints: [path.join(root, 'js', 'main.jsx')],
+            bundle: true,
+            format: 'iife',
+            target: ['chrome63'], // Tizen 5 TV web engine
+            jsx: 'automatic',
+            jsxImportSource: 'preact',
+            outfile: path.join(outDir, 'app.js'),
+            legalComments: 'none',
+            logLevel: 'warning'
+        },
+        overrides
+    );
 }
 
 function copyStatic() {
-  fs.rmSync(buildDir, { recursive: true, force: true });
-  fs.mkdirSync(outDir, { recursive: true });
-  STATIC.forEach(name => fs.cpSync(path.join(root, name), path.join(outDir, name), { recursive: true }));
+    fs.rmSync(buildDir, { recursive: true, force: true });
+    fs.mkdirSync(outDir, { recursive: true });
+    STATIC.forEach(name => fs.cpSync(path.join(root, name), path.join(outDir, name), { recursive: true }));
 }
 
 // { 'css/style.css': bytes, ... } with forward-slash paths, as a WGT (zip) expects.
 function collectFiles(dir, prefix, files) {
-  fs.readdirSync(dir, { withFileTypes: true }).forEach(entry => {
-    const relative = prefix ? prefix + '/' + entry.name : entry.name;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) collectFiles(full, relative, files);
-    else files[relative] = fs.readFileSync(full);
-  });
-  return files;
+    fs.readdirSync(dir, { withFileTypes: true }).forEach(entry => {
+        const relative = prefix ? prefix + '/' + entry.name : entry.name;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) collectFiles(full, relative, files);
+        else files[relative] = fs.readFileSync(full);
+    });
+    return files;
 }
 
 function packageWgt() {
-  fs.writeFileSync(WGT, zipSync(collectFiles(outDir, '', {}), { level: 9 }));
-  console.log('Package: ' + path.relative(root, WGT) + ' (unsigned; sign and install it with apps2Samsung-cli)');
+    fs.writeFileSync(WGT, zipSync(collectFiles(outDir, '', {}), { level: 9 }));
+    console.log('Package: ' + path.relative(root, WGT) + ' (unsigned; sign and install it with apps2Samsung-cli)');
 }
 
 async function serve() {
-  // index.html and css come straight from the project; app.js is rebuilt in memory per request.
-  // The preview also loads Preact's development checks (warnings in the browser console).
-  const context = await esbuild.context(bundleOptions({ outfile: path.join(root, 'app.js'), sourcemap: 'inline', write: false,
-    inject: [PREVIEW_DEBUG] }));
-  const server = await context.serve({ servedir: root, host: '127.0.0.1', port: 8000 });
-  console.log('Browser preview (sample data): http://' + server.hosts[0] + ':' + server.port + '/');
+    // index.html and css come straight from the project; app.js is rebuilt in memory per request.
+    // The preview also loads Preact's development checks (warnings in the browser console).
+    const context = await esbuild.context(
+        bundleOptions({
+            outfile: path.join(root, 'app.js'),
+            sourcemap: 'inline',
+            write: false,
+            inject: [PREVIEW_DEBUG]
+        })
+    );
+    const server = await context.serve({ servedir: root, host: '127.0.0.1', port: 8000 });
+    console.log('Browser preview (sample data): http://' + server.hosts[0] + ':' + server.port + '/');
 }
 
 async function build() {
-  copyStatic();
-  // No source map in the package: the TV does not need it. --sourcemap adds app.js.map for
-  // debugging the installed app with the TV's remote Web Inspector.
-  await esbuild.build(bundleOptions({ sourcemap: process.argv.includes('--sourcemap') ? 'linked' : false }));
-  console.log('Built ' + path.relative(root, outDir));
-  packageWgt();
+    copyStatic();
+    // No source map in the package: the TV does not need it. --sourcemap adds app.js.map for
+    // debugging the installed app with the TV's remote Web Inspector.
+    await esbuild.build(bundleOptions({ sourcemap: process.argv.includes('--sourcemap') ? 'linked' : false }));
+    console.log('Built ' + path.relative(root, outDir));
+    packageWgt();
 }
 
 if (require.main === module) {
-  (process.argv.includes('--serve') ? serve() : build()).catch(error => {
-    console.error(error.message || error);
-    process.exit(1);
-  });
+    (process.argv.includes('--serve') ? serve() : build()).catch(error => {
+        console.error(error.message || error);
+        process.exit(1);
+    });
 }
 
 module.exports = { bundleOptions, PREVIEW_DEBUG };

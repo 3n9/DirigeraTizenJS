@@ -4,12 +4,12 @@
 
 const Temperature = require('./temperature.js');
 
-const REFRESH_MS = 20 * 60 * 1000;   // how often the forecast is renewed
+const REFRESH_MS = 20 * 60 * 1000; // how often the forecast is renewed
 // Stored with cached forecasts; bump it whenever parseForecast's output changes, so older
 // caches are fetched again once instead of being shown with missing fields.
 const FORMAT = 5;
-const FORECAST_DAYS = 14;            // expanded view: today plus thirteen days
-const COMPACT_HOURS = 6;             // Home card: the next six hours
+const FORECAST_DAYS = 14; // expanded view: today plus thirteen days
+const COMPACT_HOURS = 6; // Home card: the next six hours
 // Hours kept from each forecast: all of them from the hour in progress on, for the day details
 // in the expanded view, and so an old forecast (the TV offline) still has hours ahead.
 const KEPT_HOURS = FORECAST_DAYS * 24;
@@ -46,7 +46,7 @@ function iconName(code, isDay) {
     if (code === 2) return isDay === false ? 'weatherPartlyNight' : 'weatherPartly';
     if (code === 45 || code === 48) return 'weatherFog';
     if (code === 3) return 'weatherCloud';
-    if (code >= 71 && code <= 77 || code === 85 || code === 86) return 'weatherSnow';
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'weatherSnow';
     if (code >= 95) return 'weatherStorm';
     return 'weatherRain';
 }
@@ -58,7 +58,9 @@ function splitLocation(location) {
 }
 
 function geocodeUrl(location) {
-    return GEOCODE_URL + '?name=' + encodeURIComponent(splitLocation(location).name) + '&count=10&language=en&format=json';
+    return (
+        GEOCODE_URL + '?name=' + encodeURIComponent(splitLocation(location).name) + '&count=10&language=en&format=json'
+    );
 }
 
 // Picks the search result that matches the text after the comma (country, country code or
@@ -66,22 +68,36 @@ function geocodeUrl(location) {
 function pickPlace(location, response) {
     const results = response && Array.isArray(response.results) ? response.results : [];
     const hint = splitLocation(location).hint;
-    const matches = place => [place.country, place.country_code, place.admin1]
-        .some(value => typeof value === 'string' && value.toLowerCase() === hint);
+    const matches = place =>
+        [place.country, place.country_code, place.admin1].some(
+            value => typeof value === 'string' && value.toLowerCase() === hint
+        );
     const place = (hint && results.filter(matches)[0]) || results[0];
     if (!place || typeof place.latitude !== 'number' || typeof place.longitude !== 'number') return null;
-    return { name: String(place.name || ''), country: String(place.country || ''), latitude: place.latitude, longitude: place.longitude };
+    return {
+        name: String(place.name || ''),
+        country: String(place.country || ''),
+        latitude: place.latitude,
+        longitude: place.longitude
+    };
 }
 
 function forecastUrl(place) {
-    return FORECAST_URL + '?latitude=' + place.latitude + '&longitude=' + place.longitude +
+    return (
+        FORECAST_URL +
+        '?latitude=' +
+        place.latitude +
+        '&longitude=' +
+        place.longitude +
         '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m' +
         '&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,relative_humidity_2m,' +
         'wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
         '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,' +
         'sunrise,sunset,daylight_duration,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant' +
         // Yesterday too, to say how the day length changes.
-        '&wind_speed_unit=ms&timezone=auto&past_days=1&forecast_days=' + FORECAST_DAYS;
+        '&wind_speed_unit=ms&timezone=auto&past_days=1&forecast_days=' +
+        FORECAST_DAYS
+    );
 }
 
 const number = value => (typeof value === 'number' && isFinite(value) ? value : null);
@@ -92,7 +108,8 @@ const text = value => (typeof value === 'string' ? value : null);
 // Daily entries start with yesterday (past_days=1); daysFrom() starts the list at today.
 function parseForecast(response) {
     const current = response && response.current;
-    if (!current || number(current.temperature_2m) === null) throw new Error('Weather response has no current conditions.');
+    if (!current || number(current.temperature_2m) === null)
+        throw new Error('Weather response has no current conditions.');
     const daily = response.daily || {};
     const days = Array.isArray(daily.time) ? daily.time : [];
     const hourly = response.hourly || {};
@@ -111,15 +128,28 @@ function parseForecast(response) {
         // Offset of the place's local time (the times above) from UTC, to compare them with now.
         utcOffset: number(response.utc_offset_seconds),
         // From the hour in progress on; upcomingHours() picks the ones still ahead when shown.
-        hourly: hours.map((time, index) => ({ time, index }))
-            .filter(hour => typeof hour.time === 'string' && (!currentTime || hour.time.slice(0, 13) >= currentTime.slice(0, 13)))
-            .slice(0, KEPT_HOURS).map(({ time, index }) => {
+        hourly: hours
+            .map((time, index) => ({ time, index }))
+            .filter(
+                hour =>
+                    typeof hour.time === 'string' &&
+                    (!currentTime || hour.time.slice(0, 13) >= currentTime.slice(0, 13))
+            )
+            .slice(0, KEPT_HOURS)
+            .map(({ time, index }) => {
                 const field = name => number((hourly[name] || [])[index]);
-                return { time, temperature: field('temperature_2m'), code: field('weather_code'),
+                return {
+                    time,
+                    temperature: field('temperature_2m'),
+                    code: field('weather_code'),
                     isDay: (hourly.is_day || [])[index] !== 0,
-                    precipitationProbability: field('precipitation_probability'), precipitation: field('precipitation'),
-                    humidity: field('relative_humidity_2m'), wind: field('wind_speed_10m'),
-                    windDirection: field('wind_direction_10m'), gusts: field('wind_gusts_10m') };
+                    precipitationProbability: field('precipitation_probability'),
+                    precipitation: field('precipitation'),
+                    humidity: field('relative_humidity_2m'),
+                    wind: field('wind_speed_10m'),
+                    windDirection: field('wind_direction_10m'),
+                    gusts: field('wind_gusts_10m')
+                };
             }),
         daily: days.map((date, index) => {
             const field = name => number((daily[name] || [])[index]);
@@ -130,9 +160,9 @@ function parseForecast(response) {
                 min: field('temperature_2m_min'),
                 precipitation: field('precipitation_sum'),
                 precipitationProbability: field('precipitation_probability_max'),
-                sunrise: text((daily.sunrise || [])[index]),        // place-local "2026-11-26T08:21"
+                sunrise: text((daily.sunrise || [])[index]), // place-local "2026-11-26T08:21"
                 sunset: text((daily.sunset || [])[index]),
-                daylight: field('daylight_duration'),                // seconds
+                daylight: field('daylight_duration'), // seconds
                 windMax: field('wind_speed_10m_max'),
                 gustMax: field('wind_gusts_10m_max'),
                 windDirection: field('wind_direction_10m_dominant') // degrees the wind comes from
@@ -202,5 +232,25 @@ function hoursOf(forecast, date) {
     return ((forecast && forecast.hourly) || []).filter(hour => hour.time.slice(0, 10) === date);
 }
 
-module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_HOURS, describe, iconName, splitLocation, geocodeUrl, pickPlace,
-    forecastUrl, parseForecast, upcomingHours, hoursFromNow, placeTime, placeToday, daysFrom, dayBefore, hoursOf, degrees, wind };
+module.exports = {
+    REFRESH_MS,
+    FORMAT,
+    FORECAST_DAYS,
+    COMPACT_HOURS,
+    describe,
+    iconName,
+    splitLocation,
+    geocodeUrl,
+    pickPlace,
+    forecastUrl,
+    parseForecast,
+    upcomingHours,
+    hoursFromNow,
+    placeTime,
+    placeToday,
+    daysFrom,
+    dayBefore,
+    hoursOf,
+    degrees,
+    wind
+};

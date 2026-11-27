@@ -25,10 +25,19 @@ assert.strictEqual(remembered.rowIndex, 2, 'each tab remembers its focused row')
 assert.strictEqual(Nav.handleKey(remembered, K.DOWN, 5).view.rowIndex, 2, 'Down returns to the remembered row');
 assert.strictEqual(Nav.handleKey(remembered, K.DOWN, 2).view.rowIndex, 1, 'a remembered row past the end is clamped');
 assert.strictEqual(Nav.selectTab({ ...remembered, rowIndex: 4 }, 2).rowIndex, 0, 'a new page starts at the top');
-const fromDiagnostics = Nav.showPage(Nav.showPage({ ...Nav.selectTab(Nav.initialView(), 2), rowIndex: 7 }, 'diagnostics'), 'dirigera');
+const fromDiagnostics = Nav.showPage(
+    Nav.showPage({ ...Nav.selectTab(Nav.initialView(), 2), rowIndex: 7 }, 'diagnostics'),
+    'dirigera'
+);
 assert.strictEqual(fromDiagnostics.rowIndex, 7, 'returning from Diagnostics restores the Dirigera row');
-assert.strictEqual(Nav.handleKey({ ...remembered, region: 'content', rowIndex: 1 }, K.CHANNEL_DOWN, 20).view.rowIndex, 6);
-assert.strictEqual(Nav.handleKey({ ...remembered, region: 'content', rowIndex: 3 }, K.CHANNEL_DOWN, 5).view.rowIndex, 4);
+assert.strictEqual(
+    Nav.handleKey({ ...remembered, region: 'content', rowIndex: 1 }, K.CHANNEL_DOWN, 20).view.rowIndex,
+    6
+);
+assert.strictEqual(
+    Nav.handleKey({ ...remembered, region: 'content', rowIndex: 3 }, K.CHANNEL_DOWN, 5).view.rowIndex,
+    4
+);
 assert.strictEqual(Nav.handleKey({ ...remembered, region: 'content', rowIndex: 3 }, K.PAGE_UP, 5).view.rowIndex, 0);
 const panelView = Nav.handleKey(view, K.RIGHT, 3).view;
 assert.strictEqual(panelView.region, 'panel', 'Right moves from the choices to the details panel');
@@ -39,13 +48,17 @@ assert.strictEqual(Nav.handleKey(panelView, K.LEFT, 3).view.region, 'content');
 assert.strictEqual(Nav.handleKey(panelView, K.BACK, 3).view.region, 'content');
 assert.strictEqual(Nav.handleKey(Nav.showPage(panelView, 'diagnostics'), K.RIGHT, 3).view.region, 'panel');
 
-
 // ---------- theme gallery (panel cards) ----------
 const cards = Themes.buildCards('fox-nordfox');
 // gallery navigation: one line per group, spatial Up/Down
-const gallery = (index, code) => Nav.handleKey({ ...Nav.initialView(), page: 'settings', region: 'panel', panelIndex: index }, code, 5, null, cards);
+const gallery = (index, code) =>
+    Nav.handleKey({ ...Nav.initialView(), page: 'settings', region: 'panel', panelIndex: index }, code, 5, null, cards);
 assert.strictEqual(gallery(0, K.DOWN).view.panelIndex, 3, 'Down from Midnight reaches Metro Cobalt');
-assert.strictEqual(gallery(11, K.DOWN).view.panelIndex, 13, 'Down from the third Glass card goes to the nearest Kanagawa card');
+assert.strictEqual(
+    gallery(11, K.DOWN).view.panelIndex,
+    13,
+    'Down from the third Glass card goes to the nearest Kanagawa card'
+);
 assert.strictEqual(gallery(0, K.RIGHT).view.panelIndex, 1);
 assert.strictEqual(gallery(2, K.RIGHT).view.panelIndex, 2, 'Right stops at the end of a group');
 assert.strictEqual(gallery(0, K.LEFT).view.region, 'content', 'Left from the first card returns to the choices');
@@ -57,7 +70,8 @@ assert.strictEqual(gallery(1, K.ENTER).effect, 'activateNode');
 // spatial navigation: two scene chips, a room with four devices (two lines), a room with one
 const at = (line, column) => ({ line, x: (column + 0.5) / 3 });
 const layout = [at(0, 0), at(0, 1), at(1, 0), at(1, 1), at(1, 2), at(2, 0), at(3, 0)];
-const grid = (index, code) => Nav.handleKey({ ...Nav.initialView(), region: 'content', rowIndex: index }, code, layout.length, layout);
+const grid = (index, code) =>
+    Nav.handleKey({ ...Nav.initialView(), region: 'content', rowIndex: index }, code, layout.length, layout);
 assert.strictEqual(grid(0, K.RIGHT).view.rowIndex, 1);
 assert.strictEqual(grid(1, K.RIGHT).view.rowIndex, 1, 'Right stops at the end of a line');
 assert.strictEqual(grid(3, K.LEFT).view.rowIndex, 2);
@@ -74,7 +88,11 @@ assert.strictEqual(Nav.gridMove(layout, 0, K.LEFT), -1);
 // light settings (hold OK on a light)
 const LIGHT_ROWS = ['power', 'brightness', 'warmth'];
 const lightView = Nav.openLight({ ...Nav.initialView(), region: 'content' }, 'lamp', LIGHT_ROWS);
-assert.deepStrictEqual([lightView.region, lightView.lightId, lightView.lightRow], ['light', 'lamp', 1], 'opens on brightness');
+assert.deepStrictEqual(
+    [lightView.region, lightView.lightId, lightView.lightRow],
+    ['light', 'lamp', 1],
+    'opens on brightness'
+);
 assert.strictEqual(Nav.openLight(Nav.initialView(), 'plug', ['power']).lightRow, 0);
 const lightKey = (view, code) => Nav.handleKey(view, code, layout.length, layout, LIGHT_ROWS);
 assert.strictEqual(lightKey(lightView, K.RIGHT).effect, 'lightUp');
@@ -90,8 +108,14 @@ const weatherView = Nav.handleKey(Nav.initialView(), K.DOWN, layout.length, layo
 assert.strictEqual(Nav.handleKey(weatherView, K.RIGHT, layout.length, layout).view.region, 'content');
 assert.strictEqual(Nav.handleKey(weatherView, K.ENTER, layout.length, layout).view.region, 'forecast');
 const forecastView = { ...weatherView, region: 'forecast' };
-const forecastKey = (index, code, info) => Nav.handleKey({ ...forecastView, forecastIndex: index }, code, layout.length, layout,
-    info || { days: 14, indoor: false }).view.forecastIndex;
+const forecastKey = (index, code, info) =>
+    Nav.handleKey(
+        { ...forecastView, forecastIndex: index },
+        code,
+        layout.length,
+        layout,
+        info || { days: 14, indoor: false }
+    ).view.forecastIndex;
 assert.strictEqual(forecastKey(0, K.DOWN), 1);
 assert.strictEqual(forecastKey(6, K.DOWN), 6, 'Down stops at the end of a column');
 assert.strictEqual(forecastKey(3, K.RIGHT), 10);
@@ -99,21 +123,34 @@ assert.strictEqual(forecastKey(10, K.LEFT), 3);
 assert.strictEqual(forecastKey(3, K.RIGHT, { days: 9, indoor: false }), 8, 'a short second column takes its last day');
 assert.strictEqual(forecastKey(3, K.RIGHT, { days: 7, indoor: false }), 3, 'no second column');
 assert.strictEqual(forecastKey(0, K.UP), 0);
-assert.strictEqual(forecastKey(7, K.UP, { days: 14, indoor: true }), -1, 'Up from the top row reaches the indoor strip');
+assert.strictEqual(
+    forecastKey(7, K.UP, { days: 14, indoor: true }),
+    -1,
+    'Up from the top row reaches the indoor strip'
+);
 assert.strictEqual(forecastKey(-1, K.DOWN, { days: 14, indoor: true }), 0);
-assert.strictEqual(Nav.handleKey(forecastView, 49, layout.length, layout, { days: 14 }), null, 'other keys pass through');
+assert.strictEqual(
+    Nav.handleKey(forecastView, 49, layout.length, layout, { days: 14 }),
+    null,
+    'other keys pass through'
+);
 assert.strictEqual(Nav.handleKey(forecastView, K.BACK, layout.length, layout).view.region, 'weather');
-
 
 // ---------- edge cases ----------
 // Without days the indoor strip has the focus (ForecastDetails clamps the index), and arrows stay.
 assert.strictEqual(forecastKey(0, K.DOWN, { days: 0, indoor: true }), 0, 'the stored index is left alone');
 assert.strictEqual(forecastKey(-1, K.DOWN, { days: 0, indoor: true }), -1);
 assert.strictEqual(forecastKey(-1, K.UP, { days: 14, indoor: true }), -1, 'nothing above the strip');
-assert.strictEqual(Nav.handleKey({ ...forecastView, forecastIndex: 3 }, K.ENTER, 0, null, { days: 14 }).view.region, 'weather',
-    'OK closes the forecast too');
-assert.strictEqual(Nav.handleKey(forecastView, K.DOWN, 0, null, null).view.forecastIndex, forecastView.forecastIndex,
-    'a missing forecast summary is treated as no days');
+assert.strictEqual(
+    Nav.handleKey({ ...forecastView, forecastIndex: 3 }, K.ENTER, 0, null, { days: 14 }).view.region,
+    'weather',
+    'OK closes the forecast too'
+);
+assert.strictEqual(
+    Nav.handleKey(forecastView, K.DOWN, 0, null, null).view.forecastIndex,
+    forecastView.forecastIndex,
+    'a missing forecast summary is treated as no days'
+);
 const singleRow = Nav.openLight(Nav.initialView(), 'plug', ['power']);
 assert.strictEqual(Nav.handleKey(singleRow, K.DOWN, 0, null, ['power']).view.lightRow, 0, 'one row: Down stays');
 assert.strictEqual(Nav.handleKey(singleRow, K.RIGHT, 0, null, ['power']).effect, null, 'power has nothing to adjust');
@@ -122,9 +159,19 @@ assert.strictEqual(Nav.handleKey(weatherView, K.RIGHT, 0, []), null, 'no tiles: 
 assert.strictEqual(Nav.handleKey(weatherView, K.BACK, 0).view.region, 'tabs');
 const plainPanel = { ...Nav.initialView(), page: 'diagnostics', region: 'panel' };
 assert.strictEqual(Nav.handleKey(plainPanel, K.CHANNEL_DOWN, 3, null, []).effect, 'pageDown');
-assert.deepStrictEqual(Nav.handleKey(plainPanel, K.ENTER, 3, null, []), { view: plainPanel, effect: null }, 'OK in a text panel does nothing');
-assert.strictEqual(Nav.handleKey({ ...Nav.initialView(), page: 'settings' }, K.DOWN, 0).view.region, 'tabs',
-    'Down on a tab without rows stays in the menu');
-assert.strictEqual(Nav.handleKey({ ...Nav.initialView(), page: 'diagnostics', region: 'tabs' }, K.BACK, 0).view.page, 'dirigera');
+assert.deepStrictEqual(
+    Nav.handleKey(plainPanel, K.ENTER, 3, null, []),
+    { view: plainPanel, effect: null },
+    'OK in a text panel does nothing'
+);
+assert.strictEqual(
+    Nav.handleKey({ ...Nav.initialView(), page: 'settings' }, K.DOWN, 0).view.region,
+    'tabs',
+    'Down on a tab without rows stays in the menu'
+);
+assert.strictEqual(
+    Nav.handleKey({ ...Nav.initialView(), page: 'diagnostics', region: 'tabs' }, K.BACK, 0).view.page,
+    'dirigera'
+);
 
 console.log('Navigation tests passed');

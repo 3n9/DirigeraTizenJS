@@ -10,7 +10,7 @@ function parse(color) {
     let match = /^#([0-9a-f]{6})$/i.exec(color);
     if (match) {
         const value = parseInt(match[1], 16);
-        return [value >> 16 & 255, value >> 8 & 255, value & 255, 1];
+        return [(value >> 16) & 255, (value >> 8) & 255, value & 255, 1];
     }
     match = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(color);
     if (match) return [+match[1], +match[2], +match[3], +match[4]];
@@ -40,7 +40,9 @@ const report = [];
 
 Themes.themes.forEach(theme => {
     const c = {};
-    Object.keys(theme.colors).forEach(name => { c[name] = parse(theme.colors[name]); });
+    Object.keys(theme.colors).forEach(name => {
+        c[name] = parse(theme.colors[name]);
+    });
     const pages = [c.base, c.glowA, c.glowB];
     let lowest = Infinity;
     const need = (label, ratio, minimum) => {

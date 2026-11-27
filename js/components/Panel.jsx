@@ -4,8 +4,18 @@ import { DirigeraPanel } from './panel/DirigeraPanel.jsx';
 import { DiagnosticsPanel } from './panel/DiagnosticsPanel.jsx';
 
 function PanelContent({ page, state, settingsSection, tree, focusedNode, onClickNode }) {
-    if (page === 'settings') return <SettingsPanel state={state} section={settingsSection} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
-    if (page === 'dirigera') return <DirigeraPanel state={state} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
+    if (page === 'settings')
+        return (
+            <SettingsPanel
+                state={state}
+                section={settingsSection}
+                tree={tree}
+                focusedNode={focusedNode}
+                onClickNode={onClickNode}
+            />
+        );
+    if (page === 'dirigera')
+        return <DirigeraPanel state={state} tree={tree} focusedNode={focusedNode} onClickNode={onClickNode} />;
     return <DiagnosticsPanel state={state} />;
 }
 
@@ -21,13 +31,20 @@ export function Panel({ page, state, settingsSection, focused, panelRef, onClick
         shownPage.current = page;
         if (panelRef.current) panelRef.current.scrollTop = 0;
     }, [page, panelRef]);
-    useEffect(() => { // on narrow screens the panel sits below the choices
+    useEffect(() => {
+        // on narrow screens the panel sits below the choices
         if (focused && panelRef.current && panelRef.current.scrollIntoView) panelRef.current.scrollIntoView(false);
     }, [focused, panelRef]);
     return (
         <section ref={panelRef} id="panel" class={'panel' + (focused ? ' focused' : '')} onClick={onClick}>
-            <PanelContent page={page} state={state} settingsSection={settingsSection} tree={tree}
-                focusedNode={focused ? focusedNode : -1} onClickNode={onClickNode} />
+            <PanelContent
+                page={page}
+                state={state}
+                settingsSection={settingsSection}
+                tree={tree}
+                focusedNode={focused ? focusedNode : -1}
+                onClickNode={onClickNode}
+            />
         </section>
     );
 }

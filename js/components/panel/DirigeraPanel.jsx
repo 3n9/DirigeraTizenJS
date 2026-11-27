@@ -14,16 +14,25 @@ function TreeNode({ node, focused, first, onClick }) {
         else if (element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
     }, [focused, first]);
     const marker = node.kind === 'group' ? (node.expanded ? '▾' : '▸') : '';
-    const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '') + (node.on ? ' on' : '');
+    const className =
+        'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '') + (node.on ? ' on' : '');
     return (
         <div ref={element} class={className} role={node.kind === 'group' ? 'button' : null} onClick={onClick}>
             <span class="tree-marker">{marker}</span>
-            {node.icon ? <span class="tree-icon"><Icon name={node.icon} /></span> : null}
+            {node.icon ? (
+                <span class="tree-icon">
+                    <Icon name={node.icon} />
+                </span>
+            ) : null}
             <span class="tree-title">{node.title}</span>
             <span class="tree-detail">{node.detail}</span>
             {typeof node.battery === 'number' ? (
-                <span class={'tree-battery' + (node.lowBattery ? ' low' : '')} title={node.lowBattery ? 'Battery low' : 'Battery'}>
-                    <Icon name={node.lowBattery ? 'batteryLow' : 'battery'} />{node.battery + '%'}
+                <span
+                    class={'tree-battery' + (node.lowBattery ? ' low' : '')}
+                    title={node.lowBattery ? 'Battery low' : 'Battery'}
+                >
+                    <Icon name={node.lowBattery ? 'batteryLow' : 'battery'} />
+                    {node.battery + '%'}
                 </span>
             ) : null}
         </div>
@@ -34,8 +43,13 @@ function InventoryTree({ nodes, focusedIndex, onClickNode }) {
     return (
         <div class="tree" role="tree">
             {nodes.map((node, index) => (
-                <TreeNode key={node.key} node={node} focused={index === focusedIndex} first={index === 0}
-                    onClick={() => onClickNode(node, index)} />
+                <TreeNode
+                    key={node.key}
+                    node={node}
+                    focused={index === focusedIndex}
+                    first={index === 0}
+                    onClick={() => onClickNode(node, index)}
+                />
             ))}
         </div>
     );
@@ -57,8 +71,15 @@ function nextStep(settings) {
 // "3 rooms · 7 devices · 2 scenes · 1 low battery"
 function inventoryText(inventory) {
     const counts = deviceCounts(inventory);
-    return inventory.rooms.length + ' rooms · ' + counts.devices + ' devices · ' + inventory.scenes.length + ' scenes' +
-        (counts.lowBattery ? ' · ' + counts.lowBattery + ' low battery' : '');
+    return (
+        inventory.rooms.length +
+        ' rooms · ' +
+        counts.devices +
+        ' devices · ' +
+        inventory.scenes.length +
+        ' scenes' +
+        (counts.lowBattery ? ' · ' + counts.lowBattery + ' low battery' : '')
+    );
 }
 
 // Dirigera's details: the pairing status card, then the rooms and devices as a tree.
@@ -69,21 +90,35 @@ export function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
     return (
         <>
             <div class="status-card">
-                <div class={'status-line ' + connection[1]}><span class="dot" />{connection[0]}</div>
-                {state.pairing.phase === 'waiting'
-                    ? <p class="status">Press the action button on your DIRIGERA hub. Pairing completes automatically.</p> : null}
+                <div class={'status-line ' + connection[1]}>
+                    <span class="dot" />
+                    {connection[0]}
+                </div>
+                {state.pairing.phase === 'waiting' ? (
+                    <p class="status">Press the action button on your DIRIGERA hub. Pairing completes automatically.</p>
+                ) : null}
                 {step && state.pairing.phase === 'idle' ? <p class="next-step">Next: {step}</p> : null}
                 <dl class="facts">
-                    <dt>Hub</dt><dd>{settings.address || 'Not selected'}</dd>
-                    <dt>Certificate</dt><dd>{settings.fingerprint ? 'Pinned' : 'Not trusted'}</dd>
+                    <dt>Hub</dt>
+                    <dd>{settings.address || 'Not selected'}</dd>
+                    <dt>Certificate</dt>
+                    <dd>{settings.fingerprint ? 'Pinned' : 'Not trusted'}</dd>
                 </dl>
-                {settings.fingerprint ? <p class="fingerprint">SHA-256 {groupedFingerprint(settings.fingerprint)}</p> : null}
-                {proposed ? <p class="fingerprint">Seen certificate: {groupedFingerprint(proposed.fingerprint)}</p> : null}
+                {settings.fingerprint ? (
+                    <p class="fingerprint">SHA-256 {groupedFingerprint(settings.fingerprint)}</p>
+                ) : null}
+                {proposed ? (
+                    <p class="fingerprint">Seen certificate: {groupedFingerprint(proposed.fingerprint)}</p>
+                ) : null}
             </div>
-            {inventory ? [
-                <h2 key="heading">Rooms and devices<span class="section-detail">{inventoryText(inventory)}</span></h2>,
-                <InventoryTree key="tree" nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
-            ] : null}
+            {inventory
+                ? [
+                      <h2 key="heading">
+                          Rooms and devices<span class="section-detail">{inventoryText(inventory)}</span>
+                      </h2>,
+                      <InventoryTree key="tree" nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
+                  ]
+                : null}
         </>
     );
 }

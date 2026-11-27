@@ -3,13 +3,26 @@ import Forecast from '../../forecast.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
-    'November', 'December'];
+const MONTHS = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December'
+];
 
 const dayOfMonth = date => Number(date.slice(8, 10));
 
 // "Today" for the first day, otherwise "Sat 28".
-export const shortDay = (date, index) => (index === 0 ? 'Today' : WEEKDAYS[Forecast.weekday(date)] + ' ' + dayOfMonth(date));
+export const shortDay = (date, index) =>
+    index === 0 ? 'Today' : WEEKDAYS[Forecast.weekday(date)] + ' ' + dayOfMonth(date);
 
 // "Saturday, 28 November".
 export const longDay = date =>

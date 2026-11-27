@@ -3,7 +3,11 @@
 const assert = require('assert');
 const Forecast = require('../js/forecast.js');
 
-const days = [{ min: -5, max: 0 }, { min: 1, max: 10 }, { min: null, max: 3 }];
+const days = [
+    { min: -5, max: 0 },
+    { min: 1, max: 10 },
+    { min: null, max: 3 }
+];
 assert.deepStrictEqual(Forecast.scale(days, 12), { low: -5, high: 12 }, 'lows, highs and the current temperature');
 assert.deepStrictEqual(Forecast.scale([{ min: 2, max: 2 }]), { low: 1.5, high: 2.5 }, 'a flat range still has width');
 assert.strictEqual(Forecast.scale([{ min: null, max: null }]), null);
@@ -16,8 +20,14 @@ assert.strictEqual(Forecast.hue(-20), 215, 'cold is blue');
 assert.strictEqual(Forecast.hue(30), 10, 'hot is red');
 assert(Forecast.hue(10) < Forecast.hue(0));
 assert.strictEqual(Forecast.rain({ precipitationProbability: 19, precipitation: 5 }), null, 'below 20% counts as dry');
-assert.deepStrictEqual(Forecast.rain({ precipitationProbability: 25, precipitation: 0.2 }), { chance: 25, amount: null });
-assert.deepStrictEqual(Forecast.rain({ precipitationProbability: 80, precipitation: 4.5 }), { chance: 80, amount: 4.5 });
+assert.deepStrictEqual(Forecast.rain({ precipitationProbability: 25, precipitation: 0.2 }), {
+    chance: 25,
+    amount: null
+});
+assert.deepStrictEqual(Forecast.rain({ precipitationProbability: 80, precipitation: 4.5 }), {
+    chance: 80,
+    amount: 4.5
+});
 assert.strictEqual(Forecast.amount(4.5, 'C'), '4.5 mm');
 assert.strictEqual(Forecast.amount(25.4, 'F'), '1.00 in');
 assert.strictEqual(Forecast.weekday('2026-11-28'), 6);
@@ -27,46 +37,98 @@ console.log('Forecast tests passed');
 
 // ---------- summary ----------
 // 2026-11-26 is a Thursday.
-const week = (overrides) => Array.from({ length: 7 }, (_, index) => Object.assign({
-    date: '2026-11-' + (26 + index), code: 1, min: 2, max: 6, precipitationProbability: 5, precipitation: 0
-}, overrides[index] || {}));
+const week = overrides =>
+    Array.from({ length: 7 }, (_, index) =>
+        Object.assign(
+            {
+                date: '2026-11-' + (26 + index),
+                code: 1,
+                min: 2,
+                max: 6,
+                precipitationProbability: 5,
+                precipitation: 0
+            },
+            overrides[index] || {}
+        )
+    );
 assert.strictEqual(Forecast.summary(week({})), 'Dry for the next 7 days. Coldest night 2° tonight.');
-assert.strictEqual(Forecast.summary(week({
-    0: { code: 61, precipitationProbability: 80 },
-    2: { code: 63, precipitationProbability: 70 }, 3: { code: 61, precipitation: 3 },
-    5: { code: 73, precipitationProbability: 60, min: -5 }
-})), 'Rain today and Sat–Sun, snow on Tuesday. Coldest night -5° on Tuesday.');
+assert.strictEqual(
+    Forecast.summary(
+        week({
+            0: { code: 61, precipitationProbability: 80 },
+            2: { code: 63, precipitationProbability: 70 },
+            3: { code: 61, precipitation: 3 },
+            5: { code: 73, precipitationProbability: 60, min: -5 }
+        })
+    ),
+    'Rain today and Sat–Sun, snow on Tuesday. Coldest night -5° on Tuesday.'
+);
 const rainy = { code: 61, precipitationProbability: 80 };
-assert.strictEqual(Forecast.summary(week({ 0: rainy, 1: rainy })),
-    'Rain today and tomorrow. Coldest night 2° tonight.');
+assert.strictEqual(
+    Forecast.summary(week({ 0: rainy, 1: rainy })),
+    'Rain today and tomorrow. Coldest night 2° tonight.'
+);
 const stormy = { code: 95, precipitationProbability: 50 };
-assert.strictEqual(Forecast.summary(week({ 0: stormy, 1: stormy, 2: stormy, 1.5: {} })).split('.')[0], 'Thunderstorms until Saturday');
-assert(/^Dry/.test(Forecast.summary(week({ 0: { code: 61, precipitationProbability: 30 } }))), 'unlikely rain does not count');
+assert.strictEqual(
+    Forecast.summary(week({ 0: stormy, 1: stormy, 2: stormy, 1.5: {} })).split('.')[0],
+    'Thunderstorms until Saturday'
+);
+assert(
+    /^Dry/.test(Forecast.summary(week({ 0: { code: 61, precipitationProbability: 30 } }))),
+    'unlikely rain does not count'
+);
 assert.strictEqual(Forecast.summary(week({ 1: { min: -3 } }), 'F').split('. ')[1], 'Coldest night 27° tomorrow night.');
-assert(/Turning colder later in the week\.$/.test(Forecast.summary(week({ 4: { max: 0 }, 5: { max: -1 }, 6: { max: 0 } }))));
-assert(/Turning milder later in the week\.$/.test(Forecast.summary(week({ 4: { max: 14 }, 5: { max: 13 }, 6: { max: 12 } }))));
+assert(
+    /Turning colder later in the week\.$/.test(Forecast.summary(week({ 4: { max: 0 }, 5: { max: -1 }, 6: { max: 0 } })))
+);
+assert(
+    /Turning milder later in the week\.$/.test(
+        Forecast.summary(week({ 4: { max: 14 }, 5: { max: 13 }, 6: { max: 12 } }))
+    )
+);
 assert.strictEqual(Forecast.summary([]), '');
 
 console.log('Forecast summary tests passed');
 
 // ---------- day panel ----------
-const hours = [0, 1, 2, 3].map(index => ({ time: '2026-11-26T' + ['21', '22', '23', '00'][index] + ':00',
-    temperature: [2, 4, 3, null][index], isDay: index === 0, precipitationProbability: [0, 50, 100, null][index] }));
+const hours = [0, 1, 2, 3].map(index => ({
+    time: '2026-11-26T' + ['21', '22', '23', '00'][index] + ':00',
+    temperature: [2, 4, 3, null][index],
+    isDay: index === 0,
+    precipitationProbability: [0, 50, 100, null][index]
+}));
 const drawn = Forecast.chart(hours);
 assert.strictEqual(drawn.step, 25);
-assert.deepStrictEqual(drawn.points.map(point => point.x), [12.5, 37.5, 62.5], 'hours without a temperature are skipped');
+assert.deepStrictEqual(
+    drawn.points.map(point => point.x),
+    [12.5, 37.5, 62.5],
+    'hours without a temperature are skipped'
+);
 assert.strictEqual(drawn.warmest.value, 4);
 assert.strictEqual(drawn.warmest.y, 14, 'the warmest hour at the top of the line area');
 assert.strictEqual(drawn.coldest.y, 62);
-assert.deepStrictEqual(drawn.bars.map(bar => bar.height), [0, 15, 30, 0]);
+assert.deepStrictEqual(
+    drawn.bars.map(bar => bar.height),
+    [0, 15, 30, 0]
+);
 assert.deepStrictEqual(drawn.nights, [{ x: 25, width: 75 }], 'consecutive night hours form one band');
-assert.deepStrictEqual(drawn.labels.map(label => label.hour), [21, 0], 'a label every three hours');
+assert.deepStrictEqual(
+    drawn.labels.map(label => label.hour),
+    [21, 0],
+    'a label every three hours'
+);
 assert.strictEqual(Forecast.chart(hours.slice(0, 1)), null);
 assert.strictEqual(Forecast.compass(225), 'SW');
 assert.strictEqual(Forecast.compass(350), 'N');
 assert.strictEqual(Forecast.duration(27360), '7 h 36 min');
-assert.strictEqual(Forecast.daylightChange({ daylight: 27360 }, { daylight: 27480 }, true), '2 min shorter than yesterday');
-assert.strictEqual(Forecast.daylightChange({ daylight: 27600 }, { daylight: 27480 }, false), '2 min longer than the day before');
+assert.strictEqual(
+    Forecast.daylightChange({ daylight: 27360 }, { daylight: 27480 }, true),
+    '2 min shorter than yesterday'
+);
+assert.strictEqual(
+    Forecast.daylightChange({ daylight: 27600 }, { daylight: 27480 }, false),
+    '2 min longer than the day before'
+);
 assert.strictEqual(Forecast.daylightChange({ daylight: 27480 }, { daylight: 27470 }, true), 'same as yesterday');
 assert.strictEqual(Forecast.daylightChange({ daylight: 27480 }, null, true), '');
 assert(Forecast.feelsDifferent(3.4, -0.6) && !Forecast.feelsDifferent(3.4, 1.5));
@@ -74,31 +136,75 @@ assert(Forecast.feelsDifferent(3.4, -0.6) && !Forecast.feelsDifferent(3.4, 1.5))
 console.log('Forecast day panel tests passed');
 
 // ---------- alerts ----------
-const labels = (day, previous, unit) => Forecast.alerts(Object.assign({ date: '2026-11-26', code: 1, min: 2, max: 6,
-    precipitationProbability: 5, precipitation: 0, gustMax: 5 }, day), previous, unit).map(item => item.label + ':' + item.text);
+const labels = (day, previous, unit) =>
+    Forecast.alerts(
+        Object.assign(
+            { date: '2026-11-26', code: 1, min: 2, max: 6, precipitationProbability: 5, precipitation: 0, gustMax: 5 },
+            day
+        ),
+        previous,
+        unit
+    ).map(item => item.label + ':' + item.text);
 assert.deepStrictEqual(labels({}), []);
-assert.deepStrictEqual(labels({ code: 61, precipitationProbability: 80, min: -1, max: 2 }), ['Black ice:black ice risk, rain around 0°']);
-assert.deepStrictEqual(labels({ code: 61, precipitationProbability: 80, min: 1, max: 5 }), [], 'rain well above 0° is just rain');
+assert.deepStrictEqual(labels({ code: 61, precipitationProbability: 80, min: -1, max: 2 }), [
+    'Black ice:black ice risk, rain around 0°'
+]);
+assert.deepStrictEqual(
+    labels({ code: 61, precipitationProbability: 80, min: 1, max: 5 }),
+    [],
+    'rain well above 0° is just rain'
+);
 assert.deepStrictEqual(labels({ code: 66 }), ['Freezing rain:freezing rain, roads and paths icy']);
-assert.deepStrictEqual(labels({ code: 63, precipitationProbability: 90, precipitation: 12.1 }), ['Heavy rain:heavy rain, 12.1 mm']);
-assert.deepStrictEqual(labels({ code: 73, precipitationProbability: 90, precipitation: 11, min: -4, max: -1 }),
-    ['Heavy snow:heavy snow, 11.0 mm as water']);
+assert.deepStrictEqual(labels({ code: 63, precipitationProbability: 90, precipitation: 12.1 }), [
+    'Heavy rain:heavy rain, 12.1 mm'
+]);
+assert.deepStrictEqual(labels({ code: 73, precipitationProbability: 90, precipitation: 11, min: -4, max: -1 }), [
+    'Heavy snow:heavy snow, 11.0 mm as water'
+]);
 assert.deepStrictEqual(labels({ gustMax: 21 }), ['Strong gusts:gusts up to 21 m/s']);
 assert.deepStrictEqual(labels({ gustMax: 21 }, null, 'F'), ['Strong gusts:gusts up to 47 mph']);
 assert.deepStrictEqual(labels({ min: -2 }, { min: 1 }), ['Frost:first frost, low of -2°']);
 assert.deepStrictEqual(labels({ min: -2 }, { min: -1 }), [], 'not the first frost');
 assert.deepStrictEqual(labels({ gustMax: 16 }), [], 'a windy day is not yet an alert');
-assert.deepStrictEqual(labels({ code: 63, precipitationProbability: 90, precipitation: 12, min: -1, max: 1, gustMax: 18 })
-    .map(text => text.split(':')[0]), ['Black ice', 'Heavy rain', 'Strong gusts'], 'worst first');
+assert.deepStrictEqual(
+    labels({ code: 63, precipitationProbability: 90, precipitation: 12, min: -1, max: 1, gustMax: 18 }).map(
+        text => text.split(':')[0]
+    ),
+    ['Black ice', 'Heavy rain', 'Strong gusts'],
+    'worst first'
+);
 
-const soon = Forecast.soonAlerts({ utcOffset: 0, current: { time: '2026-11-26T09:00' }, daily: [
-    { date: '2026-11-25', min: 2 }, { date: '2026-11-26', min: -1, max: 3 },
-    { date: '2026-11-27', min: 1, max: 4, gustMax: 18 }, { date: '2026-11-28', min: 1, gustMax: 30 }] }, Date.UTC(2026, 10, 26, 9));
-assert.deepStrictEqual(soon.map(item => item.text), ['Today: first frost, low of -1°', 'Tomorrow: gusts up to 18 m/s'],
-    'only today and tomorrow, frost measured against yesterday');
+const soon = Forecast.soonAlerts(
+    {
+        utcOffset: 0,
+        current: { time: '2026-11-26T09:00' },
+        daily: [
+            { date: '2026-11-25', min: 2 },
+            { date: '2026-11-26', min: -1, max: 3 },
+            { date: '2026-11-27', min: 1, max: 4, gustMax: 18 },
+            { date: '2026-11-28', min: 1, gustMax: 30 }
+        ]
+    },
+    Date.UTC(2026, 10, 26, 9)
+);
+assert.deepStrictEqual(
+    soon.map(item => item.text),
+    ['Today: first frost, low of -1°', 'Tomorrow: gusts up to 18 m/s'],
+    'only today and tomorrow, frost measured against yesterday'
+);
 
-assert.deepStrictEqual(Forecast.soonAlerts({ utcOffset: 0, current: { time: '2026-11-26T09:00' }, daily: [
-    { date: '2026-11-26', min: -1, max: 2, gustMax: 25 }
-] }, Date.UTC(2026, 10, 28), 'C'), [], 'expired forecasts do not label historical alerts Today');
+assert.deepStrictEqual(
+    Forecast.soonAlerts(
+        {
+            utcOffset: 0,
+            current: { time: '2026-11-26T09:00' },
+            daily: [{ date: '2026-11-26', min: -1, max: 2, gustMax: 25 }]
+        },
+        Date.UTC(2026, 10, 28),
+        'C'
+    ),
+    [],
+    'expired forecasts do not label historical alerts Today'
+);
 
 console.log('Forecast alert tests passed');

@@ -5,9 +5,22 @@ const View = require('./view.js');
 const { PAGE, REGION } = View;
 
 const KEY = {
-    LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385,
-    CHANNEL_UP: 427, CHANNEL_DOWN: 428, PAGE_UP: 33, PAGE_DOWN: 34,
-    PLAY_PAUSE: 10252, PLAY: 415, P: 80 // P stands in for Play/Pause in the browser preview
+    LEFT: 37,
+    UP: 38,
+    RIGHT: 39,
+    DOWN: 40,
+    ENTER: 13,
+    BACK: 10009,
+    ESC: 27,
+    IME_DONE: 65376,
+    IME_CANCEL: 65385,
+    CHANNEL_UP: 427,
+    CHANNEL_DOWN: 428,
+    PAGE_UP: 33,
+    PAGE_DOWN: 34,
+    PLAY_PAUSE: 10252,
+    PLAY: 415,
+    P: 80 // P stands in for Play/Pause in the browser preview
 };
 // TV keys that must be registered with tizen.tvinputdevice before the app receives them.
 const TV_KEYS = ['ChannelUp', 'ChannelDown'];
@@ -25,15 +38,29 @@ function initialView() {
     // positions: the last focused row of each page, restored when the page is shown again
     // panelIndex/expanded: focused node and open groups of a tree in the details panel
     return {
-        page: PAGE.HOME, region: REGION.TABS, tabIndex: 0, rowIndex: 0, positions: {}, panelIndex: 0, expanded: {},
-        editing: null, forgetArmedUntil: 0, forecastIndex: 0
+        page: PAGE.HOME,
+        region: REGION.TABS,
+        tabIndex: 0,
+        rowIndex: 0,
+        positions: {},
+        panelIndex: 0,
+        expanded: {},
+        editing: null,
+        forgetArmedUntil: 0,
+        forecastIndex: 0
     };
 }
 
 function withPage(view, page, region) {
     const positions = { ...view.positions, [view.page]: view.rowIndex };
-    return { ...view, positions, page, region, rowIndex: positions[page] || 0,
-        panelIndex: page === view.page ? view.panelIndex : 0 };
+    return {
+        ...view,
+        positions,
+        page,
+        region,
+        rowIndex: positions[page] || 0,
+        panelIndex: page === view.page ? view.panelIndex : 0
+    };
 }
 
 const wrap = (index, direction, count) => (count ? (index + direction + count) % count : 0);
@@ -89,8 +116,10 @@ function handleTreeKey(view, code, nodes, result) {
     if (code === KEY.DOWN) return move(index + 1);
     if (isPageUp(code)) return move(index - ROWS_PER_PAGE);
     if (isPageDown(code)) return move(index + ROWS_PER_PAGE);
-    if (code === KEY.ENTER) return node.kind === 'group' ? result(toggleGroup(view, node.groupId, index))
-        : result({ ...view, panelIndex: index }, node.themeId || node.clockOption ? 'activateNode' : null);
+    if (code === KEY.ENTER)
+        return node.kind === 'group'
+            ? result(toggleGroup(view, node.groupId, index))
+            : result({ ...view, panelIndex: index }, node.themeId || node.clockOption ? 'activateNode' : null);
     if (code === KEY.RIGHT) {
         if (node.kind !== 'group') return result();
         if (!node.expanded) return result(toggleGroup(view, node.groupId, index));
@@ -192,7 +221,9 @@ function handleForecastKey(view, code, context) {
     if (code === KEY.DOWN) return row < FORECAST_COLUMN - 1 && index + 1 < info.days ? go(index + 1) : result();
     if (code === KEY.LEFT || isPageUp(code)) return column > 0 ? go(index - FORECAST_COLUMN) : result();
     // Right or Page Down: to the same row of the second column (or its last day).
-    return column === 0 && info.days > FORECAST_COLUMN ? go(Math.min(index + FORECAST_COLUMN, info.days - 1)) : result();
+    return column === 0 && info.days > FORECAST_COLUMN
+        ? go(Math.min(index + FORECAST_COLUMN, info.days - 1))
+        : result();
 }
 
 // Light settings: Up/Down choose a row, Left/Right (or Channel Up/Down) adjust it, OK switches
@@ -218,7 +249,8 @@ function handleLightKey(view, code, context) {
 function handleWeatherKey(view, code, context) {
     const result = context.result;
     if (context.back || code === KEY.UP) return result({ ...view, region: REGION.TABS });
-    if (code === KEY.RIGHT && context.rowCount) return result(focusRow(view, Math.min(view.rowIndex, context.rowCount - 1)));
+    if (code === KEY.RIGHT && context.rowCount)
+        return result(focusRow(view, Math.min(view.rowIndex, context.rowCount - 1)));
     if (code === KEY.ENTER) return result({ ...view, region: REGION.FORECAST, forecastIndex: 0 });
     if (code === KEY.LEFT || code === KEY.DOWN) return result();
     return null;
@@ -255,7 +287,8 @@ function handleTabsKey(view, code, context) {
     if (code === KEY.LEFT) return result(selectTab(view, wrap(view.tabIndex, -1, TABS.length)));
     if (code === KEY.RIGHT) return result(selectTab(view, wrap(view.tabIndex, 1, TABS.length)));
     if (code === KEY.DOWN && View.onHome(view)) return result({ ...view, region: REGION.WEATHER });
-    if (code === KEY.DOWN && context.rowCount) return result(focusRow(view, Math.min(view.rowIndex, context.rowCount - 1)));
+    if (code === KEY.DOWN && context.rowCount)
+        return result(focusRow(view, Math.min(view.rowIndex, context.rowCount - 1)));
     if (code === KEY.DOWN || code === KEY.UP || code === KEY.ENTER) return result();
     return null;
 }
@@ -295,7 +328,9 @@ const HANDLERS = {
 function handleKey(view, code, rowCount, layout, panelNodes) {
     if (view.editing) return null; // the text entry handles its own keys
     const context = {
-        rowCount, layout, panelNodes,
+        rowCount,
+        layout,
+        panelNodes,
         back: code === KEY.BACK || code === KEY.ESC,
         result: (next, effect) => ({ view: next || view, effect: effect || null })
     };
@@ -307,6 +342,19 @@ const FOCUS_FIELDS = ['page', 'region', 'tabIndex', 'rowIndex', 'panelIndex', 'l
 const focusChanged = (before, after) => FOCUS_FIELDS.some(field => before[field] !== after[field]);
 
 module.exports = {
-    FORECAST_COLUMN, focusChanged, KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage,
-    focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey
+    FORECAST_COLUMN,
+    focusChanged,
+    KEY,
+    TV_KEYS,
+    OPTIONAL_TV_KEYS,
+    TABS,
+    initialView,
+    selectTab,
+    showPage,
+    focusRow,
+    focusPanel,
+    openLight,
+    toggleGroup,
+    gridMove,
+    handleKey
 };

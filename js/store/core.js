@@ -10,30 +10,32 @@ const noop = () => {};
 
 // options: { log(text) } for console output
 function create(platform, options) {
-    const log = options && options.log || noop;
+    const log = (options && options.log) || noop;
     const listeners = [];
     const hubResets = [];
     const state = {
         settings: platform.loadSettings(), // address, fingerprint, token (memory only), location, theme
         credentialReady: false,
         hubs: [],
-        proposed: null,                     // { address, fingerprint } awaiting the user's trust
+        proposed: null, // { address, fingerprint } awaiting the user's trust
         pairing: idlePairing(),
         inventory: platform.sampleInventory || null,
         serviceInfo: null,
-        serviceReachable: null,             // last heartbeat result
-        operation: null,                    // running one-shot request: { row, label }
-        deviceSync: { error: null },        // background inventory refresh (Home tiles)
-        vocTrends: {},                      // sensor id -> { reference, referenceAt, trend } (climate.js)
-        weather: null,                      // { location, place, forecast, fetchedAt, loading, error } for Home
-        logs: [],                           // newest first: { id, text, kind, at }
+        serviceReachable: null, // last heartbeat result
+        operation: null, // running one-shot request: { row, label }
+        deviceSync: { error: null }, // background inventory refresh (Home tiles)
+        vocTrends: {}, // sensor id -> { reference, referenceAt, trend } (climate.js)
+        weather: null, // { location, place, forecast, fetchedAt, loading, error } for Home
+        logs: [], // newest first: { id, text, kind, at }
         lastNotice: ''
     };
     // generation invalidates replies from a forgotten or replaced pairing.
     const hub = { generation: 0 };
     let nextLogId = 1;
 
-    function changed() { listeners.forEach(listener => listener(state)); }
+    function changed() {
+        listeners.forEach(listener => listener(state));
+    }
 
     function subscribe(listener) {
         listeners.push(listener);
@@ -53,8 +55,11 @@ function create(platform, options) {
 
     // Only public fields are handed to the platform; the token lives in secure storage only.
     function persist() {
-        try { platform.saveSettings(Model.publicState(state.settings)); }
-        catch (error) { notice('Settings could not be saved on this device.', 'error'); }
+        try {
+            platform.saveSettings(Model.publicState(state.settings));
+        } catch (error) {
+            notice('Settings could not be saved on this device.', 'error');
+        }
     }
 
     const isBusy = () => state.operation !== null || state.pairing.phase !== 'idle';
@@ -120,9 +125,21 @@ function create(platform, options) {
     }
 
     return {
-        platform, state, hub,
+        platform,
+        state,
+        hub,
         onHubReset: reset => hubResets.push(reset),
-        changed, subscribe, notice, persist, isBusy, canAct, requireAddress, hubArgs, dropToken, handleError, run
+        changed,
+        subscribe,
+        notice,
+        persist,
+        isBusy,
+        canAct,
+        requireAddress,
+        hubArgs,
+        dropToken,
+        handleError,
+        run
     };
 }
 

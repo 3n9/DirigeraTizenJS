@@ -10,10 +10,17 @@ function OptionRow({ node, focused, onClick }) {
             <span class="option-title">{node.title}</span>
             {node.choices ? (
                 <span class="segmented">
-                    {node.choices.map(choice => <span key={choice.label} class={choice.active ? 'active' : ''}>{choice.label}</span>)}
+                    {node.choices.map(choice => (
+                        <span key={choice.label} class={choice.active ? 'active' : ''}>
+                            {choice.label}
+                        </span>
+                    ))}
                 </span>
             ) : (
-                <span class={'switch' + (node.toggle ? ' on' : '')}><span class="switch-label">{node.toggle ? 'On' : 'Off'}</span><span class="knob" /></span>
+                <span class={'switch' + (node.toggle ? ' on' : '')}>
+                    <span class="switch-label">{node.toggle ? 'On' : 'Off'}</span>
+                    <span class="knob" />
+                </span>
             )}
         </div>
     );
@@ -27,8 +34,12 @@ export function SettingsPanel({ state, section, tree, focusedNode, onClickNode }
                 <p class="muted">OK changes the focused option.</p>
                 <div class="options">
                     {tree.map((node, index) => (
-                        <OptionRow key={node.key} node={node} focused={index === focusedNode}
-                            onClick={() => onClickNode(node, index)} />
+                        <OptionRow
+                            key={node.key}
+                            node={node}
+                            focused={index === focusedNode}
+                            onClick={() => onClickNode(node, index)}
+                        />
                     ))}
                 </div>
             </>

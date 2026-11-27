@@ -13,9 +13,14 @@ module.exports = function createCredentialStore(platform) {
     function exists(keymanager) {
         const aliases = keymanager.getDataAliasList();
         let packageId = null;
-        try { packageId = platform.application.getCurrentApplication().appInfo.packageId; }
-        catch (error) { /* The alias name still works for this app. */ }
-        return aliases.some(alias => alias.name === NAME && (!packageId || !alias.packageId || alias.packageId === packageId));
+        try {
+            packageId = platform.application.getCurrentApplication().appInfo.packageId;
+        } catch (error) {
+            /* The alias name still works for this app. */
+        }
+        return aliases.some(
+            alias => alias.name === NAME && (!packageId || !alias.packageId || alias.packageId === packageId)
+        );
     }
 
     // Returns null on success, or the error.
@@ -24,7 +29,9 @@ module.exports = function createCredentialStore(platform) {
             const keymanager = manager();
             if (exists(keymanager)) keymanager.removeData({ name: NAME });
             return null;
-        } catch (error) { return error; }
+        } catch (error) {
+            return error;
+        }
     }
 
     function save(token, callback) {
@@ -32,10 +39,16 @@ module.exports = function createCredentialStore(platform) {
         try {
             const keymanager = manager();
             if (exists(keymanager)) keymanager.removeData({ name: NAME });
-            keymanager.saveData(NAME, token, null,
+            keymanager.saveData(
+                NAME,
+                token,
+                null,
                 () => callback(null),
-                error => callback(error || new Error('KeyManager save failed.')));
-        } catch (error) { callback(error); }
+                error => callback(error || new Error('KeyManager save failed.'))
+            );
+        } catch (error) {
+            callback(error);
+        }
     }
 
     function load(callback) {
@@ -43,7 +56,9 @@ module.exports = function createCredentialStore(platform) {
             const keymanager = manager();
             if (exists(keymanager)) return callback(null, keymanager.getData({ name: NAME }));
             callback(null, null);
-        } catch (error) { callback(error, null); }
+        } catch (error) {
+            callback(error, null);
+        }
     }
 
     return { load, save, clear };

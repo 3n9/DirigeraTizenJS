@@ -5,8 +5,8 @@
 const Temperature = require('./temperature.js');
 const Weather = require('./weather.js');
 
-const RAIN_CHANCE_SHOWN = 20;  // % peak chance below which a day counts as dry in the list
-const RAIN_AMOUNT_SHOWN = 1;   // mm below which the amount is left out
+const RAIN_CHANCE_SHOWN = 20; // % peak chance below which a day counts as dry in the list
+const RAIN_AMOUNT_SHOWN = 1; // mm below which the amount is left out
 
 const isNumber = value => typeof value === 'number' && isFinite(value);
 
@@ -18,7 +18,10 @@ const isWeekend = date => weekday(date) === 0 || weekday(date) === 6;
 // the list sits on the same scale and cold or warm spells show as bars sliding left or right.
 function scale(days, current) {
     const values = [];
-    days.forEach(day => { if (isNumber(day.min)) values.push(day.min); if (isNumber(day.max)) values.push(day.max); });
+    days.forEach(day => {
+        if (isNumber(day.min)) values.push(day.min);
+        if (isNumber(day.max)) values.push(day.max);
+    });
     if (isNumber(current)) values.push(current);
     if (!values.length) return null;
     const low = Math.min.apply(null, values);
@@ -28,7 +31,7 @@ function scale(days, current) {
 
 // Percent along the scale (0–100).
 function position(value, range) {
-    return Math.max(0, Math.min(100, (value - range.low) / (range.high - range.low) * 100));
+    return Math.max(0, Math.min(100, ((value - range.low) / (range.high - range.low)) * 100));
 }
 
 // { left, width } of a day's bar in percent, or null without a low and high.
@@ -41,7 +44,7 @@ function bar(day, range) {
 // Hue for a temperature in °C: blue at -10 and below, through teal and green, to red at 30.
 function hue(celsius) {
     const t = Math.max(-10, Math.min(30, celsius));
-    return Math.round(215 - (t + 10) / 40 * 205);
+    return Math.round(215 - ((t + 10) / 40) * 205);
 }
 
 // The rain worth mentioning in a day row: { chance, amount } (null when not worth it), or null
@@ -59,18 +62,18 @@ function amount(mm, unit) {
     return unit === 'F' ? (mm / 25.4).toFixed(2) + ' in' : mm.toFixed(1) + ' mm';
 }
 
-
 // ---------- the one-line summary ----------
 
 const SUMMARY_DAYS = 7;
-const WET_CHANCE = 40;   // % peak chance (or 1 mm) from which a rainy or snowy code counts
-const TREND_CHANGE = 5;  // degrees between the early and late week highs that count as a change
+const WET_CHANCE = 40; // % peak chance (or 1 mm) from which a rainy or snowy code counts
+const TREND_CHANGE = 5; // degrees between the early and late week highs that count as a change
 const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // 'rain', 'snow', 'storm' or null for a day that stays (mostly) dry.
 function wetKind(day) {
-    const wet = (isNumber(day.precipitationProbability) && day.precipitationProbability >= WET_CHANCE) ||
+    const wet =
+        (isNumber(day.precipitationProbability) && day.precipitationProbability >= WET_CHANCE) ||
         (isNumber(day.precipitation) && day.precipitation >= RAIN_AMOUNT_SHOWN);
     const code = day.code;
     if (!wet || !isNumber(code)) return null;
@@ -110,15 +113,23 @@ function summary(days, unit) {
         if (group) group.when.push(when(week, run.start, run.end));
         else kinds.push({ kind: run.kind, when: [when(week, run.start, run.end)] });
     });
-    let wet = kinds.length ? kinds.map(item => names[item.kind] + ' ' + item.when.join(' and ')).join(', ')
+    let wet = kinds.length
+        ? kinds.map(item => names[item.kind] + ' ' + item.when.join(' and ')).join(', ')
         : 'dry for the next ' + week.length + ' days';
     wet = wet.charAt(0).toUpperCase() + wet.slice(1) + '.';
 
     const sentences = [wet];
     let coldest = -1;
-    week.forEach((day, index) => { if (isNumber(day.min) && (coldest < 0 || day.min < week[coldest].min)) coldest = index; });
+    week.forEach((day, index) => {
+        if (isNumber(day.min) && (coldest < 0 || day.min < week[coldest].min)) coldest = index;
+    });
     if (coldest >= 0) {
-        const night = coldest === 0 ? 'tonight' : coldest === 1 ? 'tomorrow night' : 'on ' + LONG_DAYS[weekday(week[coldest].date)];
+        const night =
+            coldest === 0
+                ? 'tonight'
+                : coldest === 1
+                  ? 'tomorrow night'
+                  : 'on ' + LONG_DAYS[weekday(week[coldest].date)];
         sentences.push('Coldest night ' + Temperature.short(week[coldest].min, unit) + ' ' + night + '.');
     }
     const highs = week.map(day => day.max).filter(isNumber);
@@ -133,8 +144,8 @@ function summary(days, unit) {
 
 // ---------- alerts ----------
 
-const HEAVY = 10;          // mm of rain or melted snow in a day
-const STRONG_GUSTS = 17;   // m/s (61 km/h): about where weather services start wind warnings
+const HEAVY = 10; // mm of rain or melted snow in a day
+const STRONG_GUSTS = 17; // m/s (61 km/h): about where weather services start wind warnings
 const FREEZING_CODES = [56, 57, 66, 67];
 
 // What to watch out for on a day: [{ key, label, text, level: 'fair' | 'poor' }], worst first.
@@ -147,17 +158,31 @@ function alerts(day, previous, unit) {
     } else if (kind === 'rain' && isNumber(day.min) && isNumber(day.max) && day.min <= 0 && day.max >= 0) {
         list.push({ key: 'ice', label: 'Black ice', text: 'black ice risk, rain around 0°', level: 'poor' });
     }
-    if (isNumber(day.precipitation) && day.precipitation >= HEAVY && (kind === 'rain' || kind === 'snow' || kind === 'storm')) {
+    if (
+        isNumber(day.precipitation) &&
+        day.precipitation >= HEAVY &&
+        (kind === 'rain' || kind === 'snow' || kind === 'storm')
+    ) {
         const snow = kind === 'snow';
-        list.push({ key: 'heavy', label: snow ? 'Heavy snow' : 'Heavy rain',
-            text: (snow ? 'heavy snow, ' : 'heavy rain, ') + amount(day.precipitation, unit) + (snow ? ' as water' : ''), level: 'fair' });
+        list.push({
+            key: 'heavy',
+            label: snow ? 'Heavy snow' : 'Heavy rain',
+            text:
+                (snow ? 'heavy snow, ' : 'heavy rain, ') + amount(day.precipitation, unit) + (snow ? ' as water' : ''),
+            level: 'fair'
+        });
     }
     if (isNumber(day.gustMax) && day.gustMax >= STRONG_GUSTS) {
         const gusts = unit === 'F' ? Math.round(day.gustMax * 2.23694) + ' mph' : Math.round(day.gustMax) + ' m/s';
         list.push({ key: 'gusts', label: 'Strong gusts', text: 'gusts up to ' + gusts, level: 'fair' });
     }
     if (previous && isNumber(day.min) && isNumber(previous.min) && day.min <= 0 && previous.min > 0) {
-        list.push({ key: 'frost', label: 'Frost', text: 'first frost, low of ' + Temperature.short(day.min, unit), level: 'fair' });
+        list.push({
+            key: 'frost',
+            label: 'Frost',
+            text: 'first frost, low of ' + Temperature.short(day.min, unit),
+            level: 'fair'
+        });
     }
     return list.filter(item => item.level === 'poor').concat(list.filter(item => item.level !== 'poor'));
 }
@@ -171,18 +196,24 @@ function dayAlerts(forecast, days, index, unit) {
 function soonAlerts(forecast, nowMs, unit) {
     const days = Weather.daysFrom(forecast, nowMs);
     const list = [];
-    days.slice(0, 2).forEach((day, index) => dayAlerts(forecast, days, index, unit).forEach(alert => list.push({
-        key: 'weather-' + day.date + '-' + alert.key, level: alert.level, text: (index ? 'Tomorrow: ' : 'Today: ') + alert.text
-    })));
+    days.slice(0, 2).forEach((day, index) =>
+        dayAlerts(forecast, days, index, unit).forEach(alert =>
+            list.push({
+                key: 'weather-' + day.date + '-' + alert.key,
+                level: alert.level,
+                text: (index ? 'Tomorrow: ' : 'Today: ') + alert.text
+            })
+        )
+    );
     return list;
 }
 
 // ---------- the day panel ----------
 
-const CHART_TOP = 14;     // % of the chart's height: the warmest hour
-const CHART_BOTTOM = 62;  // the coldest hour
-const RAIN_HEIGHT = 30;   // rain-chance bars rise up to this % from the bottom
-const LABEL_EVERY = 3;    // hours between time labels
+const CHART_TOP = 14; // % of the chart's height: the warmest hour
+const CHART_BOTTOM = 62; // the coldest hour
+const RAIN_HEIGHT = 30; // rain-chance bars rise up to this % from the bottom
+const LABEL_EVERY = 3; // hours between time labels
 
 // A day's hours as a chart in a 0–100 box (SVG viewBox and HTML overlay share it): the
 // temperature line, rain-chance bars, night bands, time labels every three hours, and where
@@ -193,10 +224,13 @@ function chart(hours) {
     if (n < 2 || temps.length < 2) return null;
     let low = Math.min.apply(null, temps);
     let high = Math.max.apply(null, temps);
-    if (high - low < 2) { low -= 1; high += 1; }
+    if (high - low < 2) {
+        low -= 1;
+        high += 1;
+    }
     const step = 100 / n;
     const x = index => (index + 0.5) * step;
-    const y = value => CHART_TOP + (high - value) / (high - low) * (CHART_BOTTOM - CHART_TOP);
+    const y = value => CHART_TOP + ((high - value) / (high - low)) * (CHART_BOTTOM - CHART_TOP);
     const points = [];
     const nights = [];
     let warmest = -1;
@@ -217,10 +251,13 @@ function chart(hours) {
     return {
         step,
         points,
-        bars: hours.map((hour, index) => ({ x: x(index), height: isNumber(hour.precipitationProbability)
-            ? hour.precipitationProbability / 100 * RAIN_HEIGHT : 0 })),
+        bars: hours.map((hour, index) => ({
+            x: x(index),
+            height: isNumber(hour.precipitationProbability) ? (hour.precipitationProbability / 100) * RAIN_HEIGHT : 0
+        })),
         nights: nights.map(night => ({ x: night.start * step, width: (night.end - night.start + 1) * step })),
-        labels: hours.map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))
+        labels: hours
+            .map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))
             .filter(label => label.hour % LABEL_EVERY === 0),
         warmest: mark(warmest),
         coldest: mark(coldest)
@@ -249,11 +286,28 @@ function daylightChange(day, before, today) {
 
 // "Feels like" is worth showing only when it differs from the temperature by this much.
 const FEELS_DIFFERENT = 3;
-const feelsDifferent = (temperature, apparent) => isNumber(temperature) && isNumber(apparent) &&
-    Math.abs(apparent - temperature) >= FEELS_DIFFERENT;
+const feelsDifferent = (temperature, apparent) =>
+    isNumber(temperature) && isNumber(apparent) && Math.abs(apparent - temperature) >= FEELS_DIFFERENT;
 
 module.exports = {
-    alerts, dayAlerts, soonAlerts, chart, compass, duration, daylightChange, feelsDifferent, summary,
-    wetKind, RAIN_CHANCE_SHOWN, RAIN_AMOUNT_SHOWN, scale, position, bar, hue, rain, amount, weekday,
+    alerts,
+    dayAlerts,
+    soonAlerts,
+    chart,
+    compass,
+    duration,
+    daylightChange,
+    feelsDifferent,
+    summary,
+    wetKind,
+    RAIN_CHANCE_SHOWN,
+    RAIN_AMOUNT_SHOWN,
+    scale,
+    position,
+    bar,
+    hue,
+    rain,
+    amount,
+    weekday,
     isWeekend
 };

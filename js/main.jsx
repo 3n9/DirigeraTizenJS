@@ -7,10 +7,20 @@ import TizenPlatform from './platform/tizen.js';
 import PreviewPlatform from './platform/preview.js';
 import { App } from './components/App.jsx';
 
-const platform = typeof tizen === 'undefined'
-    ? PreviewPlatform.create({ localStorage, setTimeout })
-    : TizenPlatform.create({ tizen, webapis: typeof webapis === 'undefined' ? null : webapis, localStorage, XMLHttpRequest });
-const store = Store.create(platform, { log: text => { if (window.console) console.log(text); } });
+const platform =
+    typeof tizen === 'undefined'
+        ? PreviewPlatform.create({ localStorage, setTimeout })
+        : TizenPlatform.create({
+              tizen,
+              webapis: typeof webapis === 'undefined' ? null : webapis,
+              localStorage,
+              XMLHttpRequest
+          });
+const store = Store.create(platform, {
+    log: text => {
+        if (window.console) console.log(text);
+    }
+});
 
 render(<App store={store} platform={platform} />, document.getElementById('app'));
 store.notice(platform.preview ? 'Browser preview: sample data only.' : 'App started.');
@@ -23,11 +33,18 @@ setInterval(store.syncDevices, DEVICE_SYNC_MS);
 
 if (!platform.preview) {
     TV_KEYS.forEach(name => {
-        try { tizen.tvinputdevice.registerKey(name); }
-        catch (error) { store.notice('Remote key ' + name + ' unavailable: ' + error.message, 'error'); }
+        try {
+            tizen.tvinputdevice.registerKey(name);
+        } catch (error) {
+            store.notice('Remote key ' + name + ' unavailable: ' + error.message, 'error');
+        }
     });
     OPTIONAL_TV_KEYS.forEach(name => {
-        try { tizen.tvinputdevice.registerKey(name); } catch (error) { /* this remote has no such key */ }
+        try {
+            tizen.tvinputdevice.registerKey(name);
+        } catch (error) {
+            /* this remote has no such key */
+        }
     });
     setInterval(store.heartbeat, Protocol.HEARTBEAT_MS);
     const screenSaverError = platform.keepScreenOn();

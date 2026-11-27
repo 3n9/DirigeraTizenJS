@@ -6,9 +6,14 @@ const View = require('../js/view.js');
 const at = (page, region, tabIndex) => ({ page, region, tabIndex: tabIndex || 0 });
 const home = region => at('home', region);
 
-assert.deepStrictEqual(Object.keys(View.REGION).map(key => View.REGION[key]),
-    ['tabs', 'content', 'panel', 'weather', 'forecast', 'light']);
-assert.deepStrictEqual(Object.keys(View.PAGE).map(key => View.PAGE[key]), ['home', 'settings', 'dirigera', 'diagnostics']);
+assert.deepStrictEqual(
+    Object.keys(View.REGION).map(key => View.REGION[key]),
+    ['tabs', 'content', 'panel', 'weather', 'forecast', 'light']
+);
+assert.deepStrictEqual(
+    Object.keys(View.PAGE).map(key => View.PAGE[key]),
+    ['home', 'settings', 'dirigera', 'diagnostics']
+);
 
 assert(View.onHome(home('tabs')) && !View.onHome(at('settings', 'tabs')));
 assert(View.inTabs(home('tabs')) && !View.inTabs(home('weather')));
@@ -29,7 +34,10 @@ assert(!Nav.focusChanged(base, Object.assign({}, base)));
 ['page', 'region', 'tabIndex', 'rowIndex', 'panelIndex', 'lightRow', 'forecastIndex'].forEach(field => {
     assert(Nav.focusChanged(base, Object.assign({}, base, { [field]: 'changed' })), field + ' is focus');
 });
-assert(Nav.focusChanged(base, Object.assign({}, base, { expanded: {} })), 'a new expanded set is a change (groups opened)');
+assert(
+    Nav.focusChanged(base, Object.assign({}, base, { expanded: {} })),
+    'a new expanded set is a change (groups opened)'
+);
 assert(!Nav.focusChanged(base, Object.assign({}, base, { forgetArmedUntil: 5 })), 'arming Forget is not a move');
 
 console.log('View tests passed');

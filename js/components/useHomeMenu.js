@@ -15,9 +15,19 @@ export function useHomeMenu(view) {
     const timer = useRef(null);
     const generation = useRef(0);
     // Stable across renders: they work only through refs and the state setter.
-    const clear = useCallback(() => { clearTimeout(timer.current); generation.current++; }, []);
-    const show = useCallback(() => { hiddenRef.current = false; setHidden(false); }, []);
-    const hide = useCallback(() => { clear(); hiddenRef.current = true; setHidden(true); }, [clear]);
+    const clear = useCallback(() => {
+        clearTimeout(timer.current);
+        generation.current++;
+    }, []);
+    const show = useCallback(() => {
+        hiddenRef.current = false;
+        setHidden(false);
+    }, []);
+    const hide = useCallback(() => {
+        clear();
+        hiddenRef.current = true;
+        setHidden(true);
+    }, [clear]);
     const arm = useCallback(() => {
         clear();
         if (!eligible(current.current) || hiddenRef.current || document.hidden) return;
@@ -39,7 +49,10 @@ export function useHomeMenu(view) {
             show();
             arm();
             // A click used to reveal the menu must not also activate a device underneath it.
-            if (wasHidden && event.type === 'click') { event.preventDefault(); event.stopPropagation(); }
+            if (wasHidden && event.type === 'click') {
+                event.preventDefault();
+                event.stopPropagation();
+            }
         };
         const visibility = () => {
             blockedKey.current = null;
@@ -61,8 +74,15 @@ export function useHomeMenu(view) {
         hidden: canHide && hidden,
         onKeyDown(event, navigationView) {
             current.current = navigationView;
-            const consume = () => { event.preventDefault(); event.stopPropagation(); return true; };
-            if (blockedKey.current === event.keyCode) { arm(); return consume(); } // held wake/hide key repeats
+            const consume = () => {
+                event.preventDefault();
+                event.stopPropagation();
+                return true;
+            };
+            if (blockedKey.current === event.keyCode) {
+                arm();
+                return consume();
+            } // held wake/hide key repeats
             if (hiddenRef.current) {
                 blockedKey.current = event.keyCode;
                 show();

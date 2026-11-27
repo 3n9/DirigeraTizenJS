@@ -10,7 +10,8 @@ const HUB_PORT = 8443;
 const idlePairing = Core.idlePairing;
 
 function create(core) {
-    const { platform, state, changed, notice, persist, canAct, requireAddress, hubArgs, dropToken, handleError, run } = core;
+    const { platform, state, changed, notice, persist, canAct, requireAddress, hubArgs, dropToken, handleError, run } =
+        core;
     let pairGeneration = 0;
 
     function stopPairing() {
@@ -52,8 +53,10 @@ function create(core) {
         if (!canAct()) return;
         run('scan', 'Hub discovery', CMD.SCAN, { timeoutMs: 4000 }, 15000, result => {
             state.hubs = result.hubs;
-            notice('Found ' + state.hubs.length + ' hub(s).' + (state.hubs.length ? '' : ' Enter the IP manually.'),
-                state.hubs.length ? 'ok' : 'error');
+            notice(
+                'Found ' + state.hubs.length + ' hub(s).' + (state.hubs.length ? '' : ' Enter the IP manually.'),
+                state.hubs.length ? 'ok' : 'error'
+            );
             result.notes.forEach(note => notice('Scan: ' + note));
         });
     }
@@ -100,7 +103,10 @@ function create(core) {
                 return handleError('Pairing start', error);
             }
             state.pairing = { phase: 'waiting', expiresAt: Date.now() + begun.expiresInSeconds * 1000 };
-            notice('Press the action button on your DIRIGERA hub. Waiting up to ' + begun.expiresInSeconds + ' seconds…', 'ok');
+            notice(
+                'Press the action button on your DIRIGERA hub. Waiting up to ' + begun.expiresInSeconds + ' seconds…',
+                'ok'
+            );
             platform.call(CMD.PAIR_WAIT, hubArgs(), 75000, (waitError, result) => {
                 if (!current()) return;
                 if (waitError) {
@@ -113,11 +119,19 @@ function create(core) {
                     if (!current()) return;
                     state.pairing = idlePairing();
                     if (saveError) {
-                        notice('Pairing succeeded, but secure token storage failed. Pair again: ' + saveError.message, 'error');
+                        notice(
+                            'Pairing succeeded, but secure token storage failed. Pair again: ' + saveError.message,
+                            'error'
+                        );
                         return;
                     }
                     state.settings.token = result.token;
-                    notice(platform.preview ? 'Sample pairing completed.' : 'Paired. Token saved in ' + platform.tokenStoreName + '.', 'ok');
+                    notice(
+                        platform.preview
+                            ? 'Sample pairing completed.'
+                            : 'Paired. Token saved in ' + platform.tokenStoreName + '.',
+                        'ok'
+                    );
                 });
             });
         });

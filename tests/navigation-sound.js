@@ -4,7 +4,8 @@ const Audio = require('../js/navigation-sound.js');
 
 function setup(initialState) {
     let time = 0;
-    const contexts = [], errors = [];
+    const contexts = [],
+        errors = [];
     class Context {
         constructor(options) {
             this.options = options;
@@ -17,29 +18,74 @@ function setup(initialState) {
         }
         resume() {
             return new Promise((resolve, reject) => {
-                this.resumes.push({ resolve: () => { this.state = 'running'; resolve(); }, reject });
+                this.resumes.push({
+                    resolve: () => {
+                        this.state = 'running';
+                        resolve();
+                    },
+                    reject
+                });
             });
         }
-        suspend() { this.state = 'suspended'; return Promise.resolve(); }
-        close() { this.state = 'closed'; return Promise.resolve(); }
+        suspend() {
+            this.state = 'suspended';
+            return Promise.resolve();
+        }
+        close() {
+            this.state = 'closed';
+            return Promise.resolve();
+        }
         createOscillator() {
-            const source = { frequency: { setValueAtTime(value) { source.frequencyValue = value; } },
-                connect() {}, disconnect() { source.disconnected = true; },
-                start(at) { source.startedAt = at; }, stop(at) { source.stoppedAt = at; } };
+            const source = {
+                frequency: {
+                    setValueAtTime(value) {
+                        source.frequencyValue = value;
+                    }
+                },
+                connect() {},
+                disconnect() {
+                    source.disconnected = true;
+                },
+                start(at) {
+                    source.startedAt = at;
+                },
+                stop(at) {
+                    source.stoppedAt = at;
+                }
+            };
             this.sources.push(source);
             return source;
         }
         createGain() {
-            const gain = { gain: { setValueAtTime() {},
-                linearRampToValueAtTime(value) { gain.peak = value; }, exponentialRampToValueAtTime() {} },
-            connect() {}, disconnect() { gain.disconnected = true; } };
+            const gain = {
+                gain: {
+                    setValueAtTime() {},
+                    linearRampToValueAtTime(value) {
+                        gain.peak = value;
+                    },
+                    exponentialRampToValueAtTime() {}
+                },
+                connect() {},
+                disconnect() {
+                    gain.disconnected = true;
+                }
+            };
             this.lastGain = gain;
             return gain;
         }
     }
-    const sound = Audio.create({ AudioContext: Context, performance: { now: () => time } }, error => errors.push(error));
+    const sound = Audio.create({ AudioContext: Context, performance: { now: () => time } }, error =>
+        errors.push(error)
+    );
     sound.configure(true, 'medium');
-    return { sound, contexts, errors, advance: ms => { time += ms; } };
+    return {
+        sound,
+        contexts,
+        errors,
+        advance: ms => {
+            time += ms;
+        }
+    };
 }
 
 async function run() {
@@ -51,7 +97,8 @@ async function run() {
     assert.strictEqual(a.contexts[0].sources.length, 1, 'explicit preview works while disabled');
     a.sound.configure(true, 'medium');
     await a.sound.play('move');
-    const c = a.contexts[0], source = c.sources[1];
+    const c = a.contexts[0],
+        source = c.sources[1];
     assert.strictEqual(c.options.latencyHint, 'interactive');
     assert.strictEqual(c.lastGain.peak, 0.16);
     assert.strictEqual(source.type, 'triangle');
@@ -112,7 +159,10 @@ async function run() {
 
     a.sound.setVisible(false);
     assert.strictEqual(c.state, 'suspended');
-    assert(c.sources.every(item => item.disconnected), 'hiding stops and disconnects active sounds');
+    assert(
+        c.sources.every(item => item.disconnected),
+        'hiding stops and disconnects active sounds'
+    );
     await a.sound.play('move');
     a.sound.setVisible(true);
     const resumed = a.sound.play('move');
@@ -130,4 +180,7 @@ async function run() {
     await Audio.create({}).test(); // an unsupported engine keeps navigation working
     console.log('Navigation audio tests passed');
 }
-run().catch(error => { console.error(error); process.exitCode = 1; });
+run().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});

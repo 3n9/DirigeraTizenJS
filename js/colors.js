@@ -12,9 +12,9 @@ const PRESETS = [
     { name: 'Purple', hue: 280 }
 ].map(preset => Object.assign({ saturation: 1 }, preset));
 
-const HUE_STEP = 15;          // degrees per Left/Right
-const SATURATION_STEP = 0.1;  // per Left/Right
-const MATCH_HUE = 8;          // a colour this close to a preset is that preset
+const HUE_STEP = 15; // degrees per Left/Right
+const SATURATION_STEP = 0.1; // per Left/Right
+const MATCH_HUE = 8; // a colour this close to a preset is that preset
 const MATCH_SATURATION = 0.08;
 
 const isNumber = value => typeof value === 'number' && isFinite(value);
@@ -57,7 +57,10 @@ function stepSaturation(device, direction) {
     const colour = colourOf(device);
     const hue = isNumber(device.colorHue) ? wrapHue(device.colorHue) : 0;
     if (!colour) return { hue, saturation: 1 };
-    const saturation = Math.max(0, Math.min(1, Math.round((colour.saturation + direction * SATURATION_STEP) * 10) / 10));
+    const saturation = Math.max(
+        0,
+        Math.min(1, Math.round((colour.saturation + direction * SATURATION_STEP) * 10) / 10)
+    );
     return { hue, saturation };
 }
 
@@ -72,6 +75,15 @@ function describe(device) {
 }
 
 module.exports = {
-    PRESETS, HUE_STEP, SATURATION_STEP, colourOf, presetIndex, stepPreset, stepHue, stepSaturation, css,
-    describe, wrapHue
+    PRESETS,
+    HUE_STEP,
+    SATURATION_STEP,
+    colourOf,
+    presetIndex,
+    stepPreset,
+    stepHue,
+    stepSaturation,
+    css,
+    describe,
+    wrapHue
 };

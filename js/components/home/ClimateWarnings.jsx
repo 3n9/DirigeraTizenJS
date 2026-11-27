@@ -13,10 +13,17 @@ const WARNINGS_SHOWN = 3;
 function warningsOf(state, now) {
     const settings = state.settings;
     const forecast = state.weather && state.weather.forecast;
-    const advice = forecast ? Advice.airing(Climate.sensorsOf(state.inventory), Weather.hoursFromNow(forecast, now, 12),
-        settings.temperatureUnit, settings.timeFormat) : null;
-    const climate = Climate.warnings(state.inventory).map(item => (advice && item.ventilate
-        ? Object.assign({}, item, { text: item.subject + ' · ' + advice.short }) : item));
+    const advice = forecast
+        ? Advice.airing(
+              Climate.sensorsOf(state.inventory),
+              Weather.hoursFromNow(forecast, now, 12),
+              settings.temperatureUnit,
+              settings.timeFormat
+          )
+        : null;
+    const climate = Climate.warnings(state.inventory).map(item =>
+        advice && item.ventilate ? Object.assign({}, item, { text: item.subject + ' · ' + advice.short }) : item
+    );
     const all = (forecast ? Forecast.soonAlerts(forecast, now, settings.temperatureUnit) : []).concat(climate);
     return all.filter(item => item.level === 'poor').concat(all.filter(item => item.level !== 'poor'));
 }
@@ -27,7 +34,12 @@ export function ClimateWarnings({ state }) {
     const more = list.length - WARNINGS_SHOWN;
     return (
         <ul class="climate-warnings">
-            {list.slice(0, WARNINGS_SHOWN).map(item => <li key={item.key} class={item.level}><span class="dot" />{item.text}</li>)}
+            {list.slice(0, WARNINGS_SHOWN).map(item => (
+                <li key={item.key} class={item.level}>
+                    <span class="dot" />
+                    {item.text}
+                </li>
+            ))}
             {more > 0 ? <li class="more">{'+ ' + more + ' more · OK on the weather card for details'}</li> : null}
         </ul>
     );

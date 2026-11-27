@@ -9,7 +9,11 @@ function rig() {
     const timers = new Map();
     const events = [];
     const machine = LongPress.create({
-        setTimeout: (callback, ms) => { const id = nextId++; timers.set(id, { at: now + ms, callback }); return id; },
+        setTimeout: (callback, ms) => {
+            const id = nextId++;
+            timers.set(id, { at: now + ms, callback });
+            return id;
+        },
         clearTimeout: id => timers.delete(id),
         onLong: target => events.push('long ' + target),
         onShort: target => events.push('short ' + target)
@@ -17,7 +21,9 @@ function rig() {
     const advance = ms => {
         const until = now + ms;
         for (;;) {
-            const due = Array.from(timers).filter(entry => entry[1].at <= until).sort((a, b) => a[1].at - b[1].at)[0];
+            const due = Array.from(timers)
+                .filter(entry => entry[1].at <= until)
+                .sort((a, b) => a[1].at - b[1].at)[0];
             if (!due) break;
             timers.delete(due[0]);
             now = due[1].at;
@@ -47,7 +53,8 @@ r = rig();
 r.machine.start('lamp');
 r.advance(LONG);
 assert.deepStrictEqual(r.events, ['long lamp']);
-r.machine.repeat(); r.machine.repeat(); // the key keeps repeating
+r.machine.repeat();
+r.machine.repeat(); // the key keeps repeating
 r.machine.release();
 r.advance(GRACE);
 assert.deepStrictEqual(r.events, ['long lamp'], 'no switch after a long press');

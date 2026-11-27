@@ -5,8 +5,10 @@ const Validate = require('../shared/validate.js');
 const Themes = require('./themes.js');
 const DEFAULT_TITLE = 'DIRIGERA';
 const TITLE_MAX_LENGTH = 16;
-const normalizeTitle = value => typeof value === 'string'
-    ? value.trim().replace(/\s+/g, ' ').slice(0, TITLE_MAX_LENGTH) || DEFAULT_TITLE : DEFAULT_TITLE;
+const normalizeTitle = value =>
+    typeof value === 'string'
+        ? value.trim().replace(/\s+/g, ' ').slice(0, TITLE_MAX_LENGTH) || DEFAULT_TITLE
+        : DEFAULT_TITLE;
 
 // Accepts anything read from storage; returns a complete, valid settings object.
 // The token is never read from storage: it lives in the platform's secure store.
@@ -23,18 +25,27 @@ function normalize(saved) {
         timeFormat: saved.timeFormat === '24' ? '24' : '12',
         showSeconds: saved.showSeconds === true,
         navigationSounds: saved.navigationSounds === true,
-        navigationSoundLevel: ['low', 'medium', 'high'].indexOf(saved.navigationSoundLevel) >= 0 ? saved.navigationSoundLevel : 'medium',
+        navigationSoundLevel:
+            ['low', 'medium', 'high'].indexOf(saved.navigationSoundLevel) >= 0 ? saved.navigationSoundLevel : 'medium',
         screenMovement: saved.screenMovement !== false
     };
 }
 
 // The fields that may be written to plain storage.
 function publicState(settings) {
-    return { address: settings.address, fingerprint: settings.fingerprint, title: normalizeTitle(settings.title),
-        location: settings.location, theme: settings.theme, temperatureUnit: settings.temperatureUnit,
-        timeFormat: settings.timeFormat, showSeconds: settings.showSeconds, navigationSounds: settings.navigationSounds,
+    return {
+        address: settings.address,
+        fingerprint: settings.fingerprint,
+        title: normalizeTitle(settings.title),
+        location: settings.location,
+        theme: settings.theme,
+        temperatureUnit: settings.temperatureUnit,
+        timeFormat: settings.timeFormat,
+        showSeconds: settings.showSeconds,
+        navigationSounds: settings.navigationSounds,
         navigationSoundLevel: settings.navigationSoundLevel,
-        screenMovement: settings.screenMovement };
+        screenMovement: settings.screenMovement
+    };
 }
 
 module.exports = { validAddress: Validate.validAddress, normalize, normalizeTitle, TITLE_MAX_LENGTH, publicState };

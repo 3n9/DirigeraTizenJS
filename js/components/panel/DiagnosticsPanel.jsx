@@ -13,11 +13,19 @@ function SensorReadings({ inventory }) {
         <>
             <h2>Sensor readings ({sensors.length})</h2>
             {sensors.map(device => {
-                const fields = Object.keys(device.raw).map(key => key + ' ' + device.raw[key]).join(', ');
+                const fields = Object.keys(device.raw)
+                    .map(key => key + ' ' + device.raw[key])
+                    .join(', ');
                 return (
                     <p key={device.id} class="raw-readings">
-                        {device.name + ' · ' + device.type + (device.roomName ? ' · ' + device.roomName : '') +
-                            ' · id ' + device.id + (device.relationId ? ' · relation ' + device.relationId : '') + ': ' +
+                        {device.name +
+                            ' · ' +
+                            device.type +
+                            (device.roomName ? ' · ' + device.roomName : '') +
+                            ' · id ' +
+                            device.id +
+                            (device.relationId ? ' · relation ' + device.relationId : '') +
+                            ': ' +
                             (fields || 'no numeric attributes')}
                     </p>
                 );
@@ -32,14 +40,18 @@ export function DiagnosticsPanel({ state }) {
         <>
             <h2>Service</h2>
             <p>{info ? 'Node ' + info.node + ' · OpenSSL ' + info.openssl : 'Not contacted yet'}</p>
-            <p class="muted">{info ? 'TV IPv4: ' + (info.interfaces.join(', ') || 'none') : 'Run service check to view details.'}</p>
+            <p class="muted">
+                {info ? 'TV IPv4: ' + (info.interfaces.join(', ') || 'none') : 'Run service check to view details.'}
+            </p>
             <p class="muted">Browser engine: {Engine.describe(userAgent(), window)}</p>
             <p class="muted">User agent: {typeof navigator === 'undefined' ? 'unknown' : navigator.userAgent}</p>
             <SensorReadings inventory={state.inventory} />
             <h2>Log ({state.logs.length})</h2>
             <ol id="log" class="log">
                 {state.logs.map(entry => (
-                    <li key={entry.id} class={entry.kind}>{clock(entry.at) + '  ' + entry.text}</li>
+                    <li key={entry.id} class={entry.kind}>
+                        {clock(entry.at) + '  ' + entry.text}
+                    </li>
                 ))}
             </ol>
         </>
