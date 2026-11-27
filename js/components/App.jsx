@@ -8,6 +8,7 @@ import NavigationSound from '../navigation-sound.js';
 import Weather from '../weather.js';
 import Climate from '../climate.js';
 import { useStore } from './useStore.js';
+import { useHomeMenu } from './useHomeMenu.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
@@ -72,7 +73,7 @@ function hintText(view, hasTree, settingsSection) {
         return 'Up/Down: move · CH▲/▼: page · OK: select' + (details ? ' · ' + details : '') +
             ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
     }
-    if (view.page === 'home') return 'Left/Right: menu · Down: weather · Back: exit';
+    if (view.page === 'home') return 'Left/Right: menu · Down: weather · OK: hide menu · Back: exit';
     return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
 }
 
@@ -90,6 +91,7 @@ export function App({ store, platform }) {
     const state = useStore(store);
     const settings = state.settings;
     const [view, setView] = useState(Nav.initialView);
+    const homeMenu = useHomeMenu(view);
     const [hiddenToastId, setHiddenToastId] = useState(0);
     const latestNoticeId = state.logs.length ? state.logs[0].id : 0;
     const navigationSound = useRef(null);
@@ -266,6 +268,7 @@ export function App({ store, platform }) {
 
     const onKey = useRef(null);
     onKey.current = event => {
+        if (homeMenu.onKeyDown(event, latestView.current)) return;
         const current = latestView.current;
         if (current.region === 'forecast') armForecastIdle(); // any key keeps the forecast open
         // OK held on a device tile. While a hold is under way every OK press belongs to it (key
@@ -353,6 +356,7 @@ export function App({ store, platform }) {
     // the release does nothing.
     const onKeyUp = useRef(null);
     onKeyUp.current = event => {
+        if (homeMenu.onKeyUp(event, latestView.current)) return;
         const pressed = hold.current;
         if (event.keyCode !== Nav.KEY.ENTER || !pressed) return;
         event.preventDefault();
@@ -378,7 +382,7 @@ export function App({ store, platform }) {
     const heading = HEADINGS[view.page];
     const mode = modeText(platform, state);
     return [
-        <header key="top" class="topbar">
+        <header key="top" class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')} aria-hidden={homeMenu.hidden ? 'true' : undefined}>
             <div class="brand">{settings.title.toUpperCase()}</div>
             <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={view.region === 'tabs'}
                 onSelect={index => { feedback('move'); setView(current => Nav.selectTab(current, index)); }} />
