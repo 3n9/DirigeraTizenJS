@@ -5,6 +5,7 @@ import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import { Icon, WeatherIcon } from './Icon.jsx';
 import Climate from '../climate.js';
+import Advice from '../advice.js';
 import Temperature from '../temperature.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
@@ -151,8 +152,15 @@ function sectionsOf(tiles) {
 // Shown only while a reading needs attention (an always-on screen should not carry permanent
 // alarms): what is wrong, where, and what to do. At most three lines.
 const WARNINGS_SHOWN = 3;
-function ClimateWarnings({ inventory }) {
-    const list = Climate.warnings(inventory);
+// Readings that need attention. When fresh air would help, the action comes from the airing
+// advice ("good time to air out", "air out from 4 pm") instead of a plain "ventilate".
+function ClimateWarnings({ state }) {
+    const inventory = state.inventory;
+    const forecast = state.weather && state.weather.forecast;
+    const advice = forecast ? Advice.airing(Climate.sensorsOf(inventory), Weather.upcomingHours(forecast, Date.now(), 12),
+        state.settings.temperatureUnit, state.settings.timeFormat) : null;
+    const list = Climate.warnings(inventory).map(item => (advice && item.ventilate
+        ? Object.assign({}, item, { text: item.subject + ' · ' + advice.short }) : item));
     if (!list.length) return null;
     const more = list.length - WARNINGS_SHOWN;
     return (
@@ -176,7 +184,7 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
         }
         return (
             <div class="devices">
-                <ClimateWarnings inventory={state.inventory} />
+                <ClimateWarnings state={state} />
                 <div class="devices-empty muted">No lights, outlets or scenes on the hub yet.</div>
             </div>
         );
@@ -184,7 +192,7 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
     return (
         <div class="devices">
             {state.deviceSync.error ? <div class="devices-warning">Hub unavailable · showing the last known state</div> : null}
-            <ClimateWarnings inventory={state.inventory} />
+            <ClimateWarnings state={state} />
             <div class="device-sections">
                 {sectionsOf(tiles).map(section => (
                     <section key={section.info.key} class={'device-section ' + section.info.kind}>

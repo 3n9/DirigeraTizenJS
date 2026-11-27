@@ -104,6 +104,11 @@ assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, l
     assert(/^Updated \d{1,2}:\d\d (am|pm)$/.test(text(us, '.weather__updated')));
     assert.strictEqual(text(us, '.weather__outdoor div'), 'Wind9 mph');
     assert.strictEqual(text(us, '.weather__temp'), '37°F');
+    // With a forecast, a CO₂ warning's action comes from the airing advice.
+    const stuffy = show({ settings, weather: { location: 'Vilnius', place: { name: 'Vilnius' }, forecast, fetchedAt: start, loading: false, error: null },
+        inventory: { rooms: [], scenes: [], devices: [{ id: 'air', relationId: null, name: 'ALPSTUGA', type: 'environmentSensor', roomId: null,
+            roomName: 'Office', reachable: true, battery: null, canToggle: false, canDim: false, sensor: { temperature: 21, humidity: 45, co2: 1500 } }] } });
+    assert.strictEqual(text(stuffy, '.climate-warnings li'), 'Office CO₂ 1500 ppm · good time to air out');
 }
 
 // Density of the clock and weather column: the least compact of full, compact and tight that fits.

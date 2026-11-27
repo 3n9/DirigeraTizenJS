@@ -174,6 +174,9 @@ body.light { --wx-bar-l: 45%; }
 .indoor-chip .icon { margin-right: .25rem; color: var(--theme-muted); font-size: 1.05rem; }
 .indoor-chip.fair, .indoor-chip.fair .icon { color: var(--theme-accent); }
 .indoor-chip.poor, .indoor-chip.poor .icon { color: var(--theme-danger); }
+.airing { display: flex; align-items: center; margin: -.2rem 0 .7rem; padding: 0 .7rem; font-size: .9rem; }
+.airing .icon { flex: 0 0 auto; margin-right: .5rem; font-size: 1.2rem; color: var(--theme-success); }
+.airing.later .icon, .airing.wait .icon { color: var(--theme-accent); }
 .indoor-details { margin: 0 0 1rem; }
 .day-row.focused { border-color: var(--theme-focus); background: var(--theme-raised); }
 /* The focused day: look | hourly chart | rain, wind and sun. */

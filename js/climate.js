@@ -126,24 +126,28 @@ function climateText(values, unit) {
         isNumber(values.humidity) ? percent(values.humidity) : ''].filter(Boolean).join(' · ');
 }
 
-// Readings that need attention, worst first: [{ key, level: 'fair' | 'poor', text }].
+// Readings that need attention, worst first: [{ key, level: 'fair' | 'poor', text, subject, ventilate }].
 function warnings(inventory) {
     const list = [];
     live(sensorsOf(inventory)).forEach(device => {
         const r = device.sensor;
         const place = device.roomName || device.name;
-        const add = (kind, level, text) => list.push({ key: device.id + '-' + kind, level, text });
+        // subject: the reading alone; ventilate: fresh air helps (Home may replace the advice).
+        const add = (kind, level, subject, action, ventilate) =>
+            list.push({ key: device.id + '-' + kind, level, subject, text: subject + ' · ' + action, ventilate: !!ventilate });
         if (isNumber(r.co2) && r.co2 > LIMITS.co2Fair) {
-            add('co2', r.co2 > LIMITS.co2Poor ? 'poor' : 'fair', place + ' CO₂ ' + ppm(r.co2) + ' · ' +
-                (r.co2 > LIMITS.co2Poor ? 'open a window now' : 'ventilate'));
+            add('co2', r.co2 > LIMITS.co2Poor ? 'poor' : 'fair', place + ' CO₂ ' + ppm(r.co2),
+                r.co2 > LIMITS.co2Poor ? 'open a window now' : 'ventilate', true);
         }
         if (isNumber(r.pm25) && r.pm25 > LIMITS.pm25Fair) {
-            add('pm25', r.pm25 > LIMITS.pm25Poor ? 'poor' : 'fair', place + ' PM2.5 ' + micrograms(r.pm25) + ' · ' +
-                (r.pm25 > LIMITS.pm25Poor ? 'particles high' : 'particles raised'));
+            add('pm25', r.pm25 > LIMITS.pm25Poor ? 'poor' : 'fair', place + ' PM2.5 ' + micrograms(r.pm25),
+                r.pm25 > LIMITS.pm25Poor ? 'particles high' : 'particles raised');
         }
-        if (isNumber(r.humidity) && r.humidity < LIMITS.humidityLow) add('humidity', 'fair', place + ' humidity ' + percent(r.humidity) + ' · air is dry');
-        if (isNumber(r.humidity) && r.humidity > LIMITS.humidityHigh) add('humidity', 'fair', place + ' humidity ' + percent(r.humidity) + ' · ventilate against damp');
-        if (isNumber(r.battery) && r.battery <= LIMITS.batteryLow) add('battery', 'fair', device.name + ' battery ' + percent(r.battery) + ' · replace soon');
+        if (isNumber(r.humidity) && r.humidity < LIMITS.humidityLow) add('humidity', 'fair', place + ' humidity ' + percent(r.humidity), 'air is dry');
+        if (isNumber(r.humidity) && r.humidity > LIMITS.humidityHigh) {
+            add('humidity', 'fair', place + ' humidity ' + percent(r.humidity), 'ventilate against damp', true);
+        }
+        if (isNumber(r.battery) && r.battery <= LIMITS.batteryLow) add('battery', 'fair', device.name + ' battery ' + percent(r.battery), 'replace soon');
     });
     return list.filter(item => item.level === 'poor').concat(list.filter(item => item.level !== 'poor'));
 }

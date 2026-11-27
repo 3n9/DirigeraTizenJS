@@ -3,6 +3,7 @@ import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import Forecast from '../forecast.js';
 import Climate from '../climate.js';
+import Advice from '../advice.js';
 import Temperature from '../temperature.js';
 import { Icon, WeatherIcon } from './Icon.jsx';
 import { useNow } from './time.js';
@@ -217,6 +218,7 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, time
     const forecast = weather && weather.forecast;
     const days = forecast ? Weather.daysFrom(forecast, clock.getTime()).slice(0, Weather.FORECAST_DAYS) : [];
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
+    const advice = forecast ? Advice.airing(sensors, Weather.upcomingHours(forecast, clock.getTime(), 12), unit, timeFormat) : null;
     // Without days (no location or no forecast yet) the indoor strip holds the focus, as in Nav.
     focusedDay = days.length ? Math.min(focusedDay, days.length - 1) : -1;
     return (
@@ -227,6 +229,7 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, time
             </div>
             <div class="forecast-expanded-body" ref={forecastRef}>
                 {sensors.length ? <IndoorStrip sensors={sensors} unit={unit} focused={focusedDay < 0} onSelect={() => onSelectDay(-1)} /> : null}
+                {advice ? <p class={'airing ' + advice.kind}><Icon name="window" />{advice.text}</p> : null}
                 {focusedDay < 0 && sensors.length ? <IndoorDetails sensors={sensors} trends={trends} unit={unit} />
                     : days.length ? <DayPanel forecast={forecast} day={days[Math.max(0, Math.min(focusedDay, days.length - 1))]}
                     index={Math.max(0, Math.min(focusedDay, days.length - 1))} now={clock.getTime()} unit={unit} timeFormat={timeFormat} /> : null}
