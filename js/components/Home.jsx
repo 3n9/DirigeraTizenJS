@@ -80,20 +80,26 @@ function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
     useEffect(() => {
         if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
     }, [focused]);
+    // Redrawn every minute, so the hours that have passed drop out even when no new forecast arrives.
+    const clock = useNow();
     const className = 'weather' + (focused ? ' focused' : '');
     const forecast = weather && weather.forecast;
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
     const current = forecast && forecast.current;
     const now = current && Weather.describe(current.code, current.isDay);
-    const hours = forecast && forecast.hourly || [];
-    const today = forecast && forecast.daily[0];
-    const updated = current && current.time ? hourLabel(current.time)
-        : weather && weather.fetchedAt ? format(new Date(weather.fetchedAt), { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    const hours = forecast ? Weather.upcomingHours(forecast, clock.getTime()) : [];
+    const today = forecast && Weather.daysFrom(forecast, clock.getTime())[0];
+    const fetched = weather && weather.fetchedAt ? new Date(weather.fetchedAt) : null;
+    const fetchedText = fetched ? format(fetched, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    // A failed refresh keeps the last forecast on screen; say so, and how old it is.
+    const stale = !!(current && weather.error);
     return (
         <section ref={element} class={className} role="button" aria-labelledby="weather-title" onClick={onClick}>
             <div class="weather__head">
                 <h2 class="section-title" id="weather-title">{place || 'Weather'}</h2>
-                {updated ? <p class="weather__updated">Updated <time dateTime={current && current.time || undefined}>{updated}</time></p> : null}
+                {fetchedText ? <p class={'weather__updated' + (stale ? ' stale' : '')}>
+                    {stale ? 'Update failed · from ' : 'Updated '}<time dateTime={fetched.toISOString()}>{fetchedText}</time>
+                </p> : null}
             </div>
             {current ? <>
                 <div class="weather__now">
@@ -154,7 +160,8 @@ function IndoorDetails({ sensors, trends, unit }) {
 }
 
 function ForecastDetails({ weather, location, sensors, trends, unit, forecastRef, style }) {
-    const days = weather && weather.forecast ? weather.forecast.daily.slice(0, Weather.FORECAST_DAYS) : [];
+    const clock = useNow();
+    const days = weather && weather.forecast ? Weather.daysFrom(weather.forecast, clock.getTime()).slice(0, Weather.FORECAST_DAYS) : [];
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
     return (
         <div class="forecast-expanded" style={style}>

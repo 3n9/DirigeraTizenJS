@@ -7,9 +7,12 @@ const Temperature = require('./temperature.js');
 const REFRESH_MS = 20 * 60 * 1000;   // how often the forecast is renewed
 // Stored with cached forecasts; bump it whenever parseForecast's output changes, so older
 // caches are fetched again once instead of being shown with missing fields.
-const FORMAT = 3;
+const FORMAT = 4;
 const FORECAST_DAYS = 14;            // expanded view: today plus thirteen days
-const COMPACT_HOURS = 6;
+const COMPACT_HOURS = 6;             // Home card: the next six hours
+// Hours kept from each forecast, so an old forecast (the TV offline) can still show the hours
+// that are yet to come instead of hours already past.
+const KEPT_HOURS = 48;
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 
@@ -80,7 +83,7 @@ function forecastUrl(place) {
 
 const number = value => (typeof value === 'number' && isFinite(value) ? value : null);
 
-// Returns { current, hourly, daily } or throws when the response lacks the current conditions.
+// Returns { current, utcOffset, hourly, daily } or throws when the response lacks the current conditions.
 function parseForecast(response) {
     const current = response && response.current;
     if (!current || number(current.temperature_2m) === null) throw new Error('Weather response has no current conditions.');
@@ -99,8 +102,11 @@ function parseForecast(response) {
             wind: number(current.wind_speed_10m),
             humidity: number(current.relative_humidity_2m)
         },
-        hourly: hours.filter(time => typeof time === 'string' && (!currentTime || time > currentTime))
-            .slice(0, COMPACT_HOURS).map(time => {
+        // Offset of the place's local time (the times above) from UTC, to compare them with now.
+        utcOffset: number(response.utc_offset_seconds),
+        // From the hour in progress on; upcomingHours() picks the ones still ahead when shown.
+        hourly: hours.filter(time => typeof time === 'string' && (!currentTime || time.slice(0, 13) >= currentTime.slice(0, 13)))
+            .slice(0, KEPT_HOURS).map(time => {
                 const index = hours.indexOf(time);
                 return { time, temperature: number((hourly.temperature_2m || [])[index]),
                     code: number((hourly.weather_code || [])[index]),
@@ -120,5 +126,32 @@ function parseForecast(response) {
 
 const degrees = (value, unit) => Temperature.format(value, unit);
 
+// Milliseconds since the epoch of a place-local "2026-11-26T07:00" or "2026-11-26".
+function placeTime(text, utcOffset) {
+    const parts = String(text).split(/[-T:]/).map(Number);
+    return Date.UTC(parts[0], parts[1] - 1, parts[2], parts[3] || 0, parts[4] || 0) - utcOffset * 1000;
+}
+const hasOffset = forecast => typeof forecast.utcOffset === 'number';
+
+// The next `count` hours (default COMPACT_HOURS) that start after `nowMs`. The forecast is
+// fetched every 20 minutes but may be hours old when the TV is offline, so this is worked out
+// when the card is drawn, not when the forecast arrives.
+function upcomingHours(forecast, nowMs, count) {
+    const hours = (forecast && forecast.hourly) || [];
+    const ahead = hasOffset(forecast)
+        ? hours.filter(hour => placeTime(hour.time, forecast.utcOffset) > nowMs)
+        : hours.filter(hour => !forecast.current.time || hour.time > forecast.current.time);
+    return ahead.slice(0, count || COMPACT_HOURS);
+}
+
+// The daily forecast from the place's today on (an old forecast starts with days already past).
+function daysFrom(forecast, nowMs) {
+    const days = (forecast && forecast.daily) || [];
+    if (!hasOffset(forecast)) return days;
+    const today = new Date(nowMs + forecast.utcOffset * 1000).toISOString().slice(0, 10);
+    const index = days.map(day => day.date).indexOf(today);
+    return index > 0 ? days.slice(index) : days;
+}
+
 module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_HOURS, describe, iconName, splitLocation, geocodeUrl, pickPlace,
-    forecastUrl, parseForecast, degrees };
+    forecastUrl, parseForecast, upcomingHours, daysFrom, degrees };

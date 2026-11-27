@@ -61,7 +61,7 @@ const sampleDates = Array.from({ length: Weather.FORECAST_DAYS }, (_, offset) =>
 const sampleTime = date => [date.getFullYear(), ('0' + (date.getMonth() + 1)).slice(-2),
     ('0' + date.getDate()).slice(-2)].join('-') + 'T' + [('0' + date.getHours()).slice(-2),
     ('0' + date.getMinutes()).slice(-2)].join(':');
-const sampleHours = Array.from({ length: Weather.COMPACT_HOURS }, (_, offset) => {
+const sampleHours = Array.from({ length: 24 }, (_, offset) => {
     const date = new Date();
     date.setHours(date.getHours() + offset + 1, 0, 0, 0);
     return sampleTime(date);
@@ -69,9 +69,10 @@ const sampleHours = Array.from({ length: Weather.COMPACT_HOURS }, (_, offset) =>
 const SAMPLE_FORECAST = {
     current: { time: sampleTime(new Date()), temperature_2m: 3.4, apparent_temperature: -0.6,
         relative_humidity_2m: 87, weather_code: 3, is_day: 1, wind_speed_10m: 4.0 },
-    hourly: { time: sampleHours, temperature_2m: [3, 3, 4, 5, 5, 4],
-        weather_code: [3, 3, 2, 2, 3, 61], is_day: [1, 1, 1, 1, 1, 1],
-        precipitation_probability: [20, 20, 15, 10, 15, 40] },
+    utc_offset_seconds: -new Date().getTimezoneOffset() * 60, // sample times are the browser's local time
+    hourly: { time: sampleHours, temperature_2m: sampleHours.map((_, index) => [3, 3, 4, 5, 5, 4][index % 6]),
+        weather_code: sampleHours.map((_, index) => [3, 3, 2, 2, 3, 61][index % 6]), is_day: sampleHours.map(() => 1),
+        precipitation_probability: sampleHours.map((_, index) => [20, 20, 15, 10, 15, 40][index % 6]) },
     daily: {
         time: sampleDates,
         weather_code: sampleDates.map((_, index) => [3, 61, 71, 0, 2, 63, 1][index % 7]),

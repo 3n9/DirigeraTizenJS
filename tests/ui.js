@@ -61,6 +61,29 @@ assert.strictEqual(Weather.degrees(-0.4), '0°C');
 assert.strictEqual(Weather.degrees(0, 'F'), '32°F');
 assert.strictEqual(Weather.pickPlace('X', { results: [{ name: 'X' }] }), null, 'places without coordinates are rejected');
 assert.throws(() => Weather.parseForecast({}), /no current conditions/);
+{
+    // Place-local times two hours ahead of UTC; the forecast was fetched at 07:15 local.
+    const parsed = Weather.parseForecast({
+        utc_offset_seconds: 7200,
+        current: { time: '2026-11-26T07:15', temperature_2m: 1 },
+        hourly: { time: Array.from({ length: 30 }, (_, index) => new Date(Date.UTC(2026, 10, 26, 6 + index)).toISOString().slice(0, 16)) },
+        daily: { time: ['2026-11-26', '2026-11-27', '2026-11-28'] }
+    });
+    assert.strictEqual(parsed.utcOffset, 7200);
+    assert.strictEqual(parsed.hourly[0].time, '2026-11-26T07:00', 'kept from the hour in progress on');
+    assert.strictEqual(parsed.hourly.length, 29);
+    const at = (day, hour, minute) => Date.UTC(2026, 10, day, hour - 2, minute); // place-local time
+    assert.deepStrictEqual(Weather.upcomingHours(parsed, at(26, 7, 20)).map(hour => hour.time.slice(11)),
+        ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00'], 'the next six hours');
+    assert.deepStrictEqual(Weather.upcomingHours(parsed, at(26, 12, 5)).map(hour => hour.time.slice(11)),
+        ['13:00', '14:00', '15:00', '16:00', '17:00', '18:00'], 'hours that passed while offline drop out');
+    assert.strictEqual(Weather.upcomingHours(parsed, at(28, 0, 0)).length, 0, 'none left once the kept hours have passed');
+    assert.strictEqual(Weather.daysFrom(parsed, at(26, 23, 0))[0].date, '2026-11-26');
+    assert.strictEqual(Weather.daysFrom(parsed, at(27, 0, 30))[0].date, '2026-11-27', 'an old forecast starts at the place\'s today');
+    const noOffset = Object.assign({}, parsed, { utcOffset: null });
+    assert.strictEqual(Weather.upcomingHours(noOffset, 0)[0].time, '2026-11-26T08:00', 'without an offset: after the current conditions');
+    assert.strictEqual(Weather.daysFrom(noOffset, at(27, 12, 0))[0].date, '2026-11-26');
+}
 
 // ---------- navigation ----------
 let view = Nav.initialView();

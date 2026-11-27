@@ -59,6 +59,31 @@ assert.strictEqual(show({ settings: { token: 'token', location: '', timeFormat: 
 // Not paired: nothing from the hub.
 assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, location: '', timeFormat: '24', showSeconds: false } }), '.devices-empty')));
 
+// Weather: hours that have passed drop out, and a failed refresh is flagged on the old forecast.
+{
+    const iso = ms => new Date(ms).toISOString().slice(0, 16);
+    const hour = 3600 * 1000;
+    const start = Math.floor(Date.now() / hour) * hour - 5 * hour; // fetched five hours ago (UTC place)
+    const forecast = {
+        current: { time: iso(start), temperature: 3, apparent: 1, code: 3, isDay: true, wind: 4, humidity: 80 },
+        utcOffset: 0,
+        hourly: Array.from({ length: 24 }, (_, index) => ({ time: iso(start + index * hour), temperature: index, code: 3, isDay: true,
+            precipitationProbability: 10 })),
+        daily: [{ date: iso(start).slice(0, 10), code: 3, max: 5, min: -1 }]
+    };
+    const settings = { token: 'token', location: 'Vilnius', timeFormat: '24', showSeconds: false };
+    const card = weather => show({ settings, weather: Object.assign({ location: 'Vilnius', place: { name: 'Vilnius' }, forecast,
+        fetchedAt: start, loading: false, error: null }, weather) });
+    const fresh = card({});
+    const shown = Array.from(fresh.querySelectorAll('.hourly .hourly__temp')).map(node => node.textContent);
+    assert.deepStrictEqual(shown, ['6°C', '7°C', '8°C', '9°C', '10°C', '11°C'], 'only hours still ahead');
+    assert(/^Updated /.test(text(fresh, '.weather__updated')));
+    assert.strictEqual(fresh.querySelector('.weather__updated.stale'), null);
+    const failed = card({ error: 'No internet connection.' });
+    assert(/^Update failed · from \d\d:\d\d$/.test(text(failed, '.weather__updated.stale')), 'an old forecast is flagged');
+    assert.strictEqual(text(failed, '.weather__temp'), '3°C', 'and still shown');
+}
+
 // Synthetic geometry checks the fit/resize decisions; real font/layout sizing still needs TV verification.
 async function checkFit() {
     const container = show({});
