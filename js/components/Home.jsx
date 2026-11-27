@@ -1,4 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useNow, format } from './time.js';
+import { ForecastDetails } from './Forecast.jsx';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import { Icon, WeatherIcon } from './Icon.jsx';
@@ -10,27 +12,6 @@ import Temperature from '../temperature.js';
 // css/style.css pads .home and .forecast-expanded by more than the largest shift, or the edges clip.
 export const SHIFTS = [[0, 0], [14, 8], [-10, 16], [10, -12], [-16, -6], [6, 12]];
 const SHIFT_EVERY_MS = 3 * 60 * 1000;
-
-const locale = () => (typeof navigator !== 'undefined' && navigator.language) || 'en';
-
-function format(date, options) {
-    try { return new Intl.DateTimeFormat(locale(), options).format(date); }
-    catch (error) { return date.toString(); }
-}
-
-// Re-renders just after every minute boundary, or every `everyMs` boundary when given.
-function useNow(everyMs) {
-    const [now, setNow] = useState(() => new Date());
-    useEffect(() => {
-        let timer = null;
-        const schedule = () => {
-            timer = setTimeout(() => { setNow(new Date()); schedule(); }, ClockText.nextTickDelay(Date.now(), everyMs));
-        };
-        schedule();
-        return () => clearTimeout(timer);
-    }, [everyMs]);
-    return now;
-}
 
 function Clock({ timeFormat, showSeconds }) {
     const now = useNow(showSeconds ? 1000 : null);
@@ -126,77 +107,6 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
                 : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading weather for ' + location + '…'}</p>}
             <Indoor indoor={indoor} unit={unit} />
         </section>
-    );
-}
-
-// Indoor readings in the expanded forecast: every reading of every sensor, one card each.
-function IndoorDetails({ sensors, trends, unit }) {
-    if (!sensors.length) return null;
-    // Cards are named by room; the sensor's own name only tells two sensors in one room apart.
-    const shared = sensor => sensors.filter(other => other.roomName === sensor.roomName).length > 1;
-    return (
-        <section class="indoor-details">
-            <h2 class="section-title">Indoors</h2>
-            <div class="indoor-cards">
-                {sensors.map(sensor => (
-                    <div key={sensor.id} class={'indoor-card' + (sensor.reachable ? '' : ' dim')}>
-                        <div class="indoor-card-head">
-                            <span class="indoor-card-name">{sensor.roomName || sensor.name}</span>
-                            {sensor.roomName && shared(sensor) ? <span class="indoor-card-room">{sensor.name}</span> : null}
-                            {sensor.reachable ? null : <span class="indoor-card-room">Unreachable</span>}
-                        </div>
-                        <dl class="indoor-rows">
-                            {Climate.details(sensor, trends[sensor.id] && trends[sensor.id].trend, unit).map(row => [
-                                <dt key={row.label + '-label'}>{row.label}</dt>,
-                                <dd key={row.label + '-value'}>{row.value}{row.note ? <span class="indoor-note">{row.note}</span> : null}</dd>
-                            ])}
-                        </dl>
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}
-
-function ForecastDetails({ weather, location, sensors, trends, unit, forecastRef, style }) {
-    const clock = useNow();
-    const days = weather && weather.forecast ? Weather.daysFrom(weather.forecast, clock.getTime()).slice(0, Weather.FORECAST_DAYS) : [];
-    const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
-    return (
-        <div class="forecast-expanded" style={style}>
-            <div class="forecast-expanded-head">
-                <h1>{place || 'Weather forecast'}</h1>
-            </div>
-            <div class="forecast-expanded-body" ref={forecastRef}>
-            <IndoorDetails sensors={sensors} trends={trends} unit={unit} />
-            {days.length ? <h2 class="section-title">Forecast</h2> : null}
-            {days.length ? (
-                <div class="forecast-expanded-grid">
-                    {days.map((day, index) => {
-                        const weekday = new Date(day.date + 'T12:00:00').getDay();
-                        const weekend = weekday === 0 || weekday === 6;
-                        const condition = Weather.describe(day.code, true);
-                        const amount = day.precipitation === null || day.precipitation === undefined
-                            ? '–' : day.precipitation.toFixed(1) + ' mm';
-                        const chance = day.precipitationProbability === null || day.precipitationProbability === undefined
-                            ? '–' : Math.round(day.precipitationProbability) + '%';
-                        return (
-                            <div class={'forecast-expanded-day' + (weekend ? ' weekend' : '')} key={day.date}>
-                                <div class="forecast-expanded-date">{index === 0 ? 'Today'
-                                    : format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
-                                <div class="forecast-expanded-symbol"><WeatherIcon name={Weather.iconName(day.code, true)} /></div>
-                                <div class="forecast-expanded-condition">{condition.text}</div>
-                                <div class="forecast-expanded-temp">{Weather.degrees(day.max, unit)} / {Weather.degrees(day.min, unit)}</div>
-                                <div class="forecast-expanded-precip">Precip. {chance} · {amount}</div>
-                            </div>
-                        );
-                    })}
-                </div>
-            ) : <p class="muted">{!location ? 'Set a location in Settings to see the forecast.'
-                : weather && weather.error ? 'Weather unavailable: ' + weather.error : 'Loading forecast…'}</p>}
-            <p class="forecast-credit">Weather data by Open-Meteo.com</p>
-            </div>
-        </div>
     );
 }
 

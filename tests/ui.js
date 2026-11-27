@@ -644,7 +644,8 @@ async function run() {
   assert.strictEqual(text('.weather__temp'), '38°F');
   assert(/Temperature70\.5°F/.test(text('.weather__inside .weather__stats')));
   await press(K.DOWN); await press(K.ENTER);
-  assert.strictEqual(text('.forecast-expanded-temp'), '39°F / 31°F');
+  assert.deepStrictEqual([text('.day-row .day-low'), text('.day-row .day-high')], ['31°', '39°'], 'unit in the heading, not on every number');
+  assert.strictEqual(text('.caption-unit'), '°F');
   assert(/70\.5°F/.test(text('.indoor-card .indoor-rows')));
   await press(K.BACK);
   document.querySelectorAll('.tab')[1].click();
@@ -794,21 +795,24 @@ async function run() {
   assert($('.weather.focused'), 'Down from Home menu focuses weather even without paired devices');
   assert.strictEqual($('.weather-hint'), null, 'focusing weather does not add a forecast hint');
   await press(K.ENTER);
-  assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
+  assert.strictEqual(document.querySelectorAll('.day-row').length, 14);
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.day-column .caption')).map(node => node.firstChild.textContent),
+    ['Next 7 days', 'The week after']);
   assert.strictEqual($('.weather-details'), null, 'expanded forecast does not repeat current outdoor conditions');
   assert.strictEqual($('.indoor-details'), null, 'indoor details disappear after forgetting the hub');
-  assert.strictEqual(text('.forecast-expanded-body > .section-title'), 'Forecast');
-  assert.strictEqual(document.querySelectorAll('.forecast-expanded-day.weekend').length, 4,
+  assert.strictEqual(document.querySelectorAll('.weekend-band .day-row.weekend').length, 4,
     'two full weeks include four weekend cards');
-  assert.strictEqual(text('.forecast-expanded-date'), 'Today', 'the first day is labelled Today');
-  assert.strictEqual($('.forecast-expanded-day.today'), null, 'but not highlighted: no day looks selected');
+  assert.strictEqual(text('.day-date'), 'Today', 'the first day is labelled Today');
+  assert(document.querySelectorAll('.weekend-label').length >= 2, 'weekend bands are labelled');
+  assert($('.day-row.today .day-now'), 'today\'s bar marks the current temperature');
   assert.strictEqual(text('.forecast-expanded-head h1'), 'Test city');
   assert(/translate\(/.test($('.forecast-expanded').style.transform), 'expanded forecast shifts against burn-in');
   assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com');
   assert.strictEqual($('.forecast-expanded-head button'), null);
-  assert(document.querySelectorAll('.forecast-expanded-symbol .wx-weatherSnow').length > 0, 'days use the drawn icons in their condition colour');
-  assert(!/[☀☾⛅☁☂❄⚡]/.test(text('.forecast-expanded-grid')), 'no font symbols left');
-  assert(/Precip\. 25% · 0\.2 mm/.test(text('.forecast-expanded-grid')), 'peak chance and amount on one line');
+  assert(document.querySelectorAll('.day-row .wx-weatherSnow').length > 0, 'days use the drawn icons in their condition colour');
+  assert(!/[☀☾⛅☁☂❄⚡]/.test(text('.day-list')), 'no font symbols left');
+  assert.strictEqual(text('.day-row.today .day-rain'), '25%', 'chance shown from 20%, amount only from 1 mm');
+  assert(/80% · 4\.5 mm/.test(text('.day-list')));
   const expandedGrid = $('.forecast-expanded-body');
   let forecastScroll = 0;
   Object.defineProperty(expandedGrid, 'clientHeight', { value: 200 });
@@ -821,7 +825,7 @@ async function run() {
   assert($('.weather.focused'), 'Back returns to the weather card');
   $('.weather').click();
   await settle();
-  assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14, 'weather is clickable in preview');
+  assert.strictEqual(document.querySelectorAll('.day-row').length, 14, 'weather is clickable in preview');
   await press(K.BACK);
   assert($('.weather.focused'));
 

@@ -9,4 +9,9 @@ function format(value, unit, precision) {
     return number + '°' + (fahrenheit ? 'F' : 'C');
 }
 
-module.exports = { format };
+// "4°" without the unit letter, for lists whose heading names the unit.
+function short(value, unit) {
+    return format(value, unit).replace(/[CF]$/, '');
+}
+
+module.exports = { format, short };
