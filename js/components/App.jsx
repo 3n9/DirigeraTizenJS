@@ -316,7 +316,7 @@ export function App({ store, platform }) {
             {view.page !== 'home' ? <TopClock settings={settings} /> : null}
             <div id="mode" class={'mode ' + mode[1]}><span class="dot" />{mode[0]}</div>
         </header>,
-        <main key="main" id="main" aria-live="polite">
+        <main key="main" id="main" class={view.page === 'home' ? 'home-page' : ''} aria-live="polite">
             {heading ? <div id="page-heading"><h1>{heading[0]}</h1><p>{heading[1]}</p></div> : null}
             <div id="content">
                 {view.page === 'home' ? <Home state={state} tiles={rows}

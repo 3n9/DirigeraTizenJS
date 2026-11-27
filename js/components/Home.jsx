@@ -66,6 +66,10 @@ function Indoor({ indoor, unit }) {
 }
 
 function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
+    const element = useRef(null);
+    useEffect(() => {
+        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
+    }, [focused]);
     const className = 'weather' + (focused ? ' focused' : '');
     const forecast = weather && weather.forecast;
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
@@ -76,7 +80,7 @@ function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
     const updated = current && current.time ? hourLabel(current.time)
         : weather && weather.fetchedAt ? format(new Date(weather.fetchedAt), { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     return (
-        <section class={className} role="button" aria-labelledby="weather-title" onClick={onClick}>
+        <section ref={element} class={className} role="button" aria-labelledby="weather-title" onClick={onClick}>
             <div class="weather__head">
                 <h2 class="section-title" id="weather-title">{place || 'Weather'}</h2>
                 {updated ? <p class="weather__updated">Updated <time dateTime={current && current.time || undefined}>{updated}</time></p> : null}

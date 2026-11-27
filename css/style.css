@@ -16,8 +16,8 @@ body {
 * { box-sizing: border-box; }
 button, input { font: inherit; }
 button { cursor: pointer; }
-#app { min-height: 100vh; display: flex; flex-direction: column; }
-.topbar { display: flex; align-items: center; padding: 2.4vh 4vw 1.8vh; background: var(--theme-surface); }
+#app { height: 100vh; min-height: 100vh; display: flex; flex-direction: column; }
+.topbar { flex-shrink: 0; display: flex; align-items: center; padding: 2.4vh 4vw 1.8vh; background: var(--theme-surface); }
 .top-clock { margin-right: 1.4rem; font-size: 1.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .icon { width: 1em; height: 1em; fill: currentColor; }
 .dot { display: inline-block; flex: 0 0 auto; width: .7rem; height: .7rem; margin-right: .55rem; border-radius: 50%; background: var(--theme-muted); }
@@ -38,8 +38,18 @@ button { cursor: pointer; }
 main { flex: 1; min-height: 0; padding: 3.5vh 4vw 2vh; }
 #page-heading h1 { margin: 0 0 .3rem; font-size: 2.25rem; font-weight: 600; }
 #page-heading p { margin: 0 0 1.2rem; color: var(--theme-muted); font-size: 1rem; }
-.home { display: flex; padding: 2vh 1vw; }
-.home-info { flex: 0 0 auto; width: 27rem; max-width: 100%; min-height: 65vh; display: flex; flex-direction: column; justify-content: space-between; margin-right: 3vw; }
+/* Give Home the space left by the real header/footer, rather than an independent vh budget. */
+.home-page { display: flex; flex-direction: column; }
+.home-page > #content { flex: 1; min-height: 0; }
+.home { display: flex; height: 100%; min-height: 0; padding: 2vh 1vw; }
+/* Padding protects the focus ring inside the scroller on shorter TV/browser viewports. */
+.home-info { flex: 0 0 auto; width: 27rem; max-width: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; margin-right: 3vw; padding: 4px; overflow-y: auto; }
+.home-info > .clock, .home-info > .weather { flex-shrink: 0; }
+/* Explicit margin works on Chrome 63 and remains even when there is no spare flex space. */
+.home-info > .weather { margin-top: 2rem; }
+.home .devices { display: flex; flex-direction: column; min-height: 0; }
+.home .devices > :not(.device-sections) { flex-shrink: 0; }
+.home .device-sections { flex: 1; min-height: 0; max-height: none; }
 .devices, .devices-empty { flex: 1; min-width: 0; }
 .devices-empty { padding-top: 2vh; color: var(--theme-muted); font-size: 1.1rem; }
 .devices-warning { margin-bottom: .7rem; color: var(--theme-danger); font-size: .85rem; }
@@ -59,7 +69,8 @@ main { flex: 1; min-height: 0; padding: 3.5vh 4vw 2vh; }
 .tile.on { color: var(--theme-tile-on-text); }
 .tile.on { background: var(--theme-tile-on); }
 .tile.disabled { opacity: .5; }
-.tile.focused, .weather.focused, .theme-card.focused { transform: var(--lift); }
+/* The large weather card keeps its focus border/shadow without growing towards the clock. */
+.tile.focused, .theme-card.focused { transform: var(--lift); }
 .tile-title { margin: 0 0 .2rem; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
 .tile-detail { color: var(--theme-muted); font-size: .9rem; }
 .tile-level { position: absolute; left: 1rem; right: 1rem; bottom: .5rem; height: 4px; background: var(--theme-raised); border-radius: 2px; }
@@ -156,7 +167,7 @@ main { flex: 1; min-height: 0; padding: 3.5vh 4vw 2vh; }
 .log li { margin-bottom: .35rem; word-break: break-word; overflow-wrap: anywhere; }
 .log li.error { color: var(--theme-danger); }
 .log li.ok { color: var(--theme-success); }
-footer { display: flex; justify-content: space-between; padding: 1.3vh 4vw 2.2vh; color: var(--theme-muted); font-size: .88rem; }
+footer { flex-shrink: 0; display: flex; justify-content: space-between; padding: 1.3vh 4vw 2.2vh; color: var(--theme-muted); font-size: .88rem; }
 #hint { margin-right: 1rem; }
 #toast { color: var(--theme-accent); text-align: right; }
 
@@ -298,6 +309,9 @@ footer { display: flex; justify-content: space-between; padding: 1.3vh 4vw 2.2vh
     #page-heading h1 { font-size: 1.7rem; }
     .clock-time { font-size: 4.5rem; }
     .clock-time.with-seconds { font-size: 3.2rem; }
-    .home { display: block; } /* tiles keep 3 columns: remote navigation assumes TILE_COLUMNS */
-    .home-info { margin-right: 0; }
+    .home-page > #content { overflow-y: auto; }
+    .home { display: block; height: auto; min-height: 100%; } /* tiles keep 3 columns: remote navigation assumes TILE_COLUMNS */
+    .home-info { margin-right: 0; overflow-y: visible; }
+    .home .devices { margin-top: 2rem; }
+    .home .device-sections { flex: none; max-height: 60vh; }
 }
