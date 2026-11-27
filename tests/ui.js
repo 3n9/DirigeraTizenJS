@@ -767,7 +767,7 @@ async function run() {
   await settle();
   assert(/Pair with your DIRIGERA hub/.test(text('.devices-empty')), 'no tiles after forgetting the pairing');
   assert.strictEqual(text('.weather__temp'), '3°C', 'current temperature');
-  assert.strictEqual(text('#weather-title'), 'Sample city');
+  assert.strictEqual(text('#weather-title'), 'Test city', 'the preview names the weather after the location typed in Settings');
   assert.strictEqual(document.querySelectorAll('.weather > .weather__stats > div').length, 3);
   assert.strictEqual(document.querySelectorAll('.hourly li').length, 6, 'six upcoming hours');
   assert.strictEqual($('#hourly-title'), null, 'hourly forecast has no visible heading');
@@ -788,7 +788,7 @@ async function run() {
     'two full weeks include four weekend cards');
   assert.strictEqual(text('.forecast-expanded-date'), 'Today', 'the first day is labelled Today');
   assert.strictEqual($('.forecast-expanded-day.today'), null, 'but not highlighted: no day looks selected');
-  assert.strictEqual(text('.forecast-expanded-head h1'), 'Sample city');
+  assert.strictEqual(text('.forecast-expanded-head h1'), 'Test city');
   assert(/translate\(/.test($('.forecast-expanded').style.transform), 'expanded forecast shifts against burn-in');
   assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com');
   assert.strictEqual($('.forecast-expanded-head button'), null);

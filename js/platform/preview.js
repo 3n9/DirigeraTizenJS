@@ -52,7 +52,14 @@ const SAMPLE_INVENTORY = {
 };
 const REPLY_DELAY_MS = 150;
 const CACHE_PREFIX = 'dirigerajs.preview.cache.';
-const SAMPLE_PLACE = { results: [{ name: 'Sample city', country: 'Sample country', country_code: 'XX', latitude: 54.69, longitude: 25.28 }] };
+const SAMPLE_PLACE = { name: 'Sample city', country: 'Sample country', country_code: 'XX', latitude: 54.69, longitude: 25.28 };
+// The place search answers with the city that was searched for (the location text before the
+// comma), so the weather card shows the name typed in Settings; the forecast stays sample data.
+function samplePlaces(url) {
+    const match = /[?&]name=([^&]*)/.exec(url);
+    const name = match ? decodeURIComponent(match[1]).trim() : '';
+    return { results: [Object.assign({}, SAMPLE_PLACE, name ? { name } : {})] };
+}
 const sampleDates = Array.from({ length: Weather.FORECAST_DAYS }, (_, offset) => {
     const date = new Date();
     date.setDate(date.getDate() + offset);
@@ -136,9 +143,9 @@ function create(env) {
             },
             save(name, value) { storage.setItem(CACHE_PREFIX + name, JSON.stringify(value)); }
         },
-        // Sample weather for any location; no network request.
+        // Sample weather for any location, under the searched name; no network request.
         getJson(url, timeoutMs, callback) {
-            later(() => callback(null, url.indexOf('geocoding') >= 0 ? SAMPLE_PLACE : SAMPLE_FORECAST), REPLY_DELAY_MS);
+            later(() => callback(null, url.indexOf('geocoding') >= 0 ? samplePlaces(url) : SAMPLE_FORECAST), REPLY_DELAY_MS);
         },
         keepScreenOn: () => null,
         directHttpsTest(address, callback) {
