@@ -7,6 +7,7 @@ import ClockText from '../clock.js';
 import NavigationSound from '../navigation-sound.js';
 import Weather from '../weather.js';
 import Climate from '../climate.js';
+import Hints from '../hints.js';
 import { useStore } from './useStore.js';
 import { useHomeMenu } from './useHomeMenu.js';
 import { TabBar } from './TabBar.jsx';
@@ -36,14 +37,6 @@ const lightRows = device => (device
     ? ['power'].concat(device.canDim ? ['brightness'] : [], device.canWarmth ? ['warmth'] : [],
         device.canColor ? ['colour', 'hue', 'saturation'] : []) : []);
 
-// The connection state as a chip in the top bar: text plus a coloured dot ('ok', 'busy', 'off').
-function modeText(platform, state) {
-    if (platform.preview) return ['Sample data · browser preview', 'busy'];
-    if (state.pairing.phase !== 'idle') return ['Pairing', 'busy'];
-    if (state.settings.token && state.deviceSync.error) return ['Hub unavailable', 'off'];
-    return state.settings.token ? ['Hub connected', 'ok'] : ['Not paired', 'off'];
-}
-
 // A small clock in the top bar on pages other than Home.
 function TopClock({ settings }) {
     const [now, setNow] = useState(() => new Date());
@@ -53,28 +46,6 @@ function TopClock({ settings }) {
     }, []);
     const clock = ClockText.display(now, settings.timeFormat, false);
     return <div class="top-clock">{clock.time + (clock.period ? ' ' + clock.period : '')}</div>;
-}
-
-function hintText(view, hasTree, settingsSection) {
-    if (view.editing) return 'OK: save · Back: cancel';
-    if (view.page === 'home' && view.region === 'forecast') return 'Arrows: choose a day · Back/OK: weather card';
-    if (view.page === 'home' && view.region === 'weather') return 'OK: 14-day forecast · Right: devices · Up/Back: menu';
-    if (view.page === 'home' && view.region === 'light') return 'Up/Down: choose · Left/Right: adjust · OK: on/off · Back: close';
-    if (view.page === 'home' && view.region === 'content') return 'Arrows: move · OK: on/off or run scene · hold OK or ▶❚❚: light settings · CH▲/▼: brightness · Back: menu';
-    if (view.region === 'panel' && hasTree) return view.page === 'settings'
-        ? settingsSection === 'clock'
-            ? 'Up/Down: move · OK: change · Left/Back: choices'
-            : 'Arrows: move · OK: use this theme · CH▲/▼: jump · Left/Back: choices'
-        : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
-    if (view.region === 'panel') return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
-    if (view.region === 'content') {
-        const details = view.page === 'diagnostics' ? 'Right: log' : view.page === 'dirigera' ? 'Right: rooms and devices' : view.page === 'settings'
-            ? settingsSection ? 'Right: options' : '' : 'Right: details';
-        return 'Up/Down: move · CH▲/▼: page · OK: select' + (details ? ' · ' + details : '') +
-            ' · Back: ' + (view.page === 'diagnostics' ? 'Dirigera' : 'menu');
-    }
-    if (view.page === 'home') return 'Left/Right: menu · Down: weather · OK: hide menu · Back: exit';
-    return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
 }
 
 // Arrows scroll a few lines; Channel Up/Down scroll most of the visible height, with a little
@@ -383,7 +354,7 @@ export function App({ store, platform }) {
     const lightDevice = view.page === 'home' && view.region === 'light' ? findDevice(view.lightId) : null;
 
     const heading = HEADINGS[view.page];
-    const mode = modeText(platform, state);
+    const mode = Hints.modeText(platform, state);
     return [
         <header key="top" class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')} aria-hidden={homeMenu.hidden ? 'true' : undefined}>
             <div class="brand">{settings.title.toUpperCase()}</div>
@@ -424,7 +395,7 @@ export function App({ store, platform }) {
                 onToggle={() => { feedback('action'); store.toggleDevice(lightDevice.id); }} /> : null}
         </main>,
         <footer key="footer">
-            <span id="hint">{hintText(view, tree.length > 0, section)}</span>
+            <span id="hint">{Hints.hintText(view, tree.length > 0, section)}</span>
             <span id="toast" role="status">{latestNoticeId !== hiddenToastId ? state.lastNotice : ''}</span>
         </footer>
     ];
