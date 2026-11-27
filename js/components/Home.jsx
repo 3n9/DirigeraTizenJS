@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import { Icon } from './Icon.jsx';
@@ -65,6 +65,16 @@ function Indoor({ indoor, unit }) {
     );
 }
 
+function OutdoorStats({ current, hours }) {
+    return (
+        <dl class="weather__stats weather__outdoor">
+            <div><dt>Wind</dt><dd>{reading(current.wind, value => Math.round(value) + ' m/s')}</dd></div>
+            <div><dt>Humidity</dt><dd>{percent(current.humidity)}</dd></div>
+            <div><dt>Rain chance</dt><dd>{percent(hours[0] && hours[0].precipitationProbability)}</dd></div>
+        </dl>
+    );
+}
+
 function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
     const element = useRef(null);
     useEffect(() => {
@@ -94,13 +104,8 @@ function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
                         <p class="weather__feels">Feels like {Weather.degrees(current.apparent, unit)} · H {Weather.degrees(today && today.max, unit)} L {Weather.degrees(today && today.min, unit)}</p>
                     </div>
                 </div>
-                <dl class="weather__stats">
-                    <div><dt>Wind</dt><dd>{reading(current.wind, value => Math.round(value) + ' m/s')}</dd></div>
-                    <div><dt>Humidity</dt><dd>{percent(current.humidity)}</dd></div>
-                    <div><dt>Rain chance</dt><dd>{percent(hours[0] && hours[0].precipitationProbability)}</dd></div>
-                </dl>
-                <section class="weather__hourly" aria-labelledby="hourly-title">
-                    <h3 class="weather__eyebrow" id="hourly-title">Next hours</h3>
+                <OutdoorStats current={current} hours={hours} />
+                <section class="weather__hourly" aria-label="Hourly forecast">
                     {hours.length ? <ol class="hourly">
                         {hours.map(hour => <li key={hour.time}>
                             <time dateTime={hour.time}>{hourLabel(hour.time)}</time>
@@ -287,6 +292,32 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
 }
 
 export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, forecastRef, onClickWeather, onClickTile }) {
+    const info = useRef(null);
+    const [density, setDensity] = useState('full');
+    // Fit against the space left by the actual header/footer and TV font metrics. No flex gap
+    // or ResizeObserver dependency: Chrome 63 supports resize events and these measurements.
+    const fitInfo = () => {
+        const column = info.current;
+        if (!column || !column.clientHeight) return;
+        const previous = column.getAttribute('data-density');
+        let chosen = 'full';
+        if (window.innerWidth > 650) {
+            const modes = ['full', 'compact', 'tight'];
+            const weather = column.querySelector('.weather');
+            for (let i = 0; i < modes.length; i++) {
+                chosen = modes[i];
+                column.setAttribute('data-density', chosen);
+                if (weather.getBoundingClientRect().bottom - column.getBoundingClientRect().top + 10 <= column.clientHeight) break;
+            }
+        }
+        column.setAttribute('data-density', previous);
+        setDensity(chosen);
+    };
+    useLayoutEffect(fitInfo);
+    useEffect(() => {
+        window.addEventListener('resize', fitInfo);
+        return () => window.removeEventListener('resize', fitInfo);
+    }, []);
     const shiftTime = useNow(SHIFT_EVERY_MS);
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
     const style = state.settings.screenMovement === false ? {} :
@@ -297,7 +328,7 @@ export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, for
         sensors={sensors} trends={state.vocTrends || {}} unit={state.settings.temperatureUnit} forecastRef={forecastRef} style={style} />;
     return (
         <div class="home" style={style}>
-            <div class="home-info">
+            <div class="home-info" ref={info} data-density={density}>
                 <Clock timeFormat={state.settings.timeFormat} showSeconds={state.settings.showSeconds} />
                 <WeatherCard weather={state.weather} location={state.settings.location} indoor={Climate.summary(sensors)}
                     unit={state.settings.temperatureUnit} focused={weatherFocused}

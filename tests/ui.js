@@ -740,6 +740,8 @@ async function run() {
   assert.strictEqual(text('#weather-title'), 'Sample city');
   assert.strictEqual(document.querySelectorAll('.weather > .weather__stats > div').length, 3);
   assert.strictEqual(document.querySelectorAll('.hourly li').length, 6, 'six upcoming hours');
+  assert.strictEqual($('#hourly-title'), null, 'hourly forecast has no visible heading');
+  assert.strictEqual($('.weather__hourly').getAttribute('aria-label'), 'Hourly forecast');
   assert.strictEqual($('.weather__hourly').nextElementSibling.className, 'weather__inside',
     'Inside follows the hourly forecast');
   assert(/H 4°C L -1°C/.test(text('.weather__feels')));
@@ -749,6 +751,7 @@ async function run() {
   assert.strictEqual($('.weather-hint'), null, 'focusing weather does not add a forecast hint');
   await press(K.ENTER);
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day').length, 14);
+  assert.strictEqual($('.weather-details'), null, 'expanded forecast does not repeat current outdoor conditions');
   assert.strictEqual($('.indoor-details'), null, 'indoor details disappear after forgetting the hub');
   assert.strictEqual(text('.forecast-expanded-body > .section-title'), 'Forecast');
   assert.strictEqual(document.querySelectorAll('.forecast-expanded-day.weekend').length, 4,

@@ -59,5 +59,30 @@ assert.strictEqual(show({ settings: { token: 'token', location: '', timeFormat: 
 // Not paired: nothing from the hub.
 assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, location: '', timeFormat: '24', showSeconds: false } }), '.devices-empty')));
 
-window.close();
-console.log('Home component tests passed');
+// Synthetic geometry checks the fit/resize decisions; real font/layout sizing still needs TV verification.
+async function checkFit() {
+    const container = show({});
+    const column = container.querySelector('.home-info');
+    const weather = column.querySelector('.weather');
+    let available = 800;
+    Object.defineProperty(column, 'clientHeight', { get: () => available });
+    column.getBoundingClientRect = () => ({ top: 100 });
+    weather.getBoundingClientRect = () => ({ bottom: 100 + ({ full: 900, compact: 700, tight: 450 })[column.getAttribute('data-density')] });
+    await new Promise(resolve => setTimeout(resolve, 120)); // install the resize listener
+    const resize = async () => {
+        window.dispatchEvent(new window.Event('resize'));
+        await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    await resize();
+    assert.strictEqual(column.getAttribute('data-density'), 'compact', 'choose the least compact mode that fits');
+    available = 500;
+    await resize();
+    assert.strictEqual(column.getAttribute('data-density'), 'tight', 'short viewports use the tighter arrangement');
+    available = 1200;
+    await resize();
+    assert.strictEqual(column.getAttribute('data-density'), 'full', 'restore details when space becomes available');
+    assert(column.querySelector('.clock') && column.querySelector('.weather__inside'), 'clock and indoor summary remain present');
+    window.close();
+    console.log('Home component tests passed');
+}
+checkFit().catch(error => { window.close(); console.error(error); process.exitCode = 1; });
