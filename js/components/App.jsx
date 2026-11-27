@@ -15,6 +15,7 @@ import { useStore } from './useStore.js';
 import { useHomeMenu } from './useHomeMenu.js';
 import { useForecastIdle } from './useForecastIdle.js';
 import { useLongPress } from './useLongPress.js';
+import { useLatestView, useRemoteKeys } from './useRemoteKeys.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
@@ -57,15 +58,7 @@ function scrollPanel(element, effect) {
 export function App({ store, platform }) {
     const state = useStore(store);
     const settings = state.settings;
-    const [view, setView] = useState(Nav.initialView);
-    // Keys pressed faster than the TV redraws must see the view the previous key produced,
-    // not the one from the last render: commitView updates both.
-    const latestView = useRef(view);
-    latestView.current = view;
-    const commitView = next => {
-        latestView.current = next;
-        setView(next);
-    };
+    const { view, latestView, commitView, setView } = useLatestView(Nav.initialView);
     const forecastIdle = useForecastIdle(view, latestView, commitView);
     const homeMenu = useHomeMenu(view);
     const [hiddenToastId, setHiddenToastId] = useState(0);
@@ -264,37 +257,36 @@ export function App({ store, platform }) {
         pageDown: scroll
     };
 
-    const onKey = useRef(null);
-    onKey.current = event => {
-        if (homeMenu.onKeyDown(event, latestView.current)) return;
-        const current = latestView.current;
-        forecastIdle.touch(); // any key keeps the forecast open
-        // OK held on a device tile. While a hold is under way every OK press belongs to it (key
-        // repeats, or press/release pairs), including after the settings have opened.
-        if (event.keyCode === Nav.KEY.ENTER && longPress.active()) {
-            event.preventDefault();
+    // OK on a device tile starts a hold: a long press opens the light's settings, a short one
+    // switches the device on release. While a hold is under way every OK press belongs to it (key
+    // repeats, or press/release pairs), including after the settings have opened.
+    function handleHold(event, current) {
+        if (event.keyCode !== Nav.KEY.ENTER) return false;
+        if (longPress.active()) {
             longPress.repeat();
-            return;
+            return true;
         }
-        if (View.inHomeContent(current) && event.keyCode === Nav.KEY.ENTER) {
-            const tile = rows[Math.min(current.rowIndex, rows.length - 1)];
-            if (tile && tile.id === 'device') {
-                event.preventDefault();
-                // Acknowledge the press immediately; the device action still waits to distinguish a hold.
-                if (!tile.disabled) feedback('action');
-                longPress.start(tile);
-                return;
-            }
-        }
+        const tile = View.inHomeContent(current) ? rows[Math.min(current.rowIndex, rows.length - 1)] : null;
+        if (!tile || tile.id !== 'device') return false;
+        // Acknowledge the press immediately; the device action still waits to distinguish a hold.
+        if (!tile.disabled) feedback('action');
+        longPress.start(tile);
+        return true;
+    }
+
+    // Keys stopped before navigation: true when handled.
+    function handleGuards(event, current) {
         if (View.inLight(current) && !findDevice(current.lightId)) { // the light left the inventory
             commitView({ ...current, region: REGION.CONTENT });
-            return;
+            return true;
         }
-        if (current.page === PAGE.SETTINGS && View.inContent(current) && event.keyCode === Nav.KEY.RIGHT &&
-            !settingsSection(current)) {
-            event.preventDefault();
-            return;
-        }
+        // A Settings row without a section has no panel to move into.
+        return current.page === PAGE.SETTINGS && View.inContent(current) && event.keyCode === Nav.KEY.RIGHT &&
+            !settingsSection(current);
+    }
+
+    // Nav.handleKey with this page's rows and panel, then the sound and the effect or move.
+    function navigate(event, current) {
         const layout = View.onHome(current) ? rows : null; // tiles carry their { line, x }
         const panelNodes = View.inLight(current) ? lightRows(findDevice(current.lightId))
             : View.inForecast(current) ? forecastNodes() : treeFor(current);
@@ -304,32 +296,30 @@ export function App({ store, platform }) {
         event.preventDefault();
         const nextFocus = current.page === PAGE.SETTINGS && View.inContent(current) && View.inPanel(result.view)
             ? openSection(current) : result.view;
-        const moved = Nav.focusChanged(current, nextFocus);
         // Activations and light-settings shortcuts play in their shared action handlers.
-        if (result.effect !== 'activate' && result.effect !== 'settings' && (moved || result.effect)) {
+        const ownSound = result.effect === 'activate' || result.effect === 'settings';
+        if (!ownSound && (result.effect || Nav.focusChanged(current, nextFocus))) {
             const back = event.keyCode === Nav.KEY.BACK || event.keyCode === Nav.KEY.ESC;
             feedback(back ? 'back' : event.keyCode === Nav.KEY.ENTER ? 'action' : 'move', event.repeat);
         }
         if (result.effect) effects[result.effect](result, current);
         else commitView(nextFocus);
-    };
-    // OK released: a short press switches the device; after a long press (settings already open)
-    // the release does nothing.
-    const onKeyUp = useRef(null);
-    onKeyUp.current = event => {
+    }
+
+    useRemoteKeys(event => {
+        if (homeMenu.onKeyDown(event, latestView.current)) return;
+        const current = latestView.current;
+        forecastIdle.touch(); // any key keeps the forecast open
+        if (handleHold(event, current) || handleGuards(event, current)) {
+            event.preventDefault();
+            return;
+        }
+        navigate(event, current);
+    }, event => {
         if (homeMenu.onKeyUp(event, latestView.current)) return;
+        // OK released: a short press switches the device once the release is confirmed.
         if (event.keyCode === Nav.KEY.ENTER && longPress.release()) event.preventDefault();
-    };
-    useLayoutEffect(() => {
-        const listener = event => onKey.current(event);
-        const upListener = event => onKeyUp.current(event);
-        document.addEventListener('keydown', listener);
-        document.addEventListener('keyup', upListener);
-        return () => {
-            document.removeEventListener('keydown', listener);
-            document.removeEventListener('keyup', upListener);
-        };
-    }, []);
+    });
     const lightDevice = View.inLight(view) ? findDevice(view.lightId) : null;
 
     const heading = HEADINGS[view.page];
