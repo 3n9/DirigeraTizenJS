@@ -12,20 +12,18 @@ const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS_PER_COLUMN = 7; // Nav.FORECAST_COLUMN
 
-// Indoor readings in the expanded forecast: every reading of every sensor, one card each.
+// Indoor readings when the strip is focused: every reading of every sensor, one card each.
+const shared = (sensors, sensor) => sensors.filter(other => other.roomName === sensor.roomName).length > 1;
+
 function IndoorDetails({ sensors, trends, unit }) {
-    if (!sensors.length) return null;
-    // Cards are named by room; the sensor's own name only tells two sensors in one room apart.
-    const shared = sensor => sensors.filter(other => other.roomName === sensor.roomName).length > 1;
     return (
-        <section class="indoor-details">
-            <h2 class="section-title">Indoors</h2>
+        <section class="indoor-details" aria-label="Indoor readings">
             <div class="indoor-cards">
                 {sensors.map(sensor => (
                     <div key={sensor.id} class={'indoor-card' + (sensor.reachable ? '' : ' dim')}>
                         <div class="indoor-card-head">
                             <span class="indoor-card-name">{sensor.roomName || sensor.name}</span>
-                            {sensor.roomName && shared(sensor) ? <span class="indoor-card-room">{sensor.name}</span> : null}
+                            {sensor.roomName && shared(sensors, sensor) ? <span class="indoor-card-room">{sensor.name}</span> : null}
                             {sensor.reachable ? null : <span class="indoor-card-room">Unreachable</span>}
                         </div>
                         <dl class="indoor-rows">
@@ -35,6 +33,33 @@ function IndoorDetails({ sensors, trends, unit }) {
                             ])}
                         </dl>
                     </div>
+                ))}
+            </div>
+        </section>
+    );
+}
+
+// Inside, in one line: each sensor's room with its readings as icons, coloured only when a
+// reading needs attention. Focus it (Up from the first days) for every reading.
+function IndoorStrip({ sensors, unit, focused, onSelect }) {
+    const element = useRef(null);
+    useLayoutEffect(() => {
+        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
+    }, [focused]);
+    return (
+        <section ref={element} class={'indoor-strip' + (focused ? ' focused' : '')} role="button" aria-label="Inside" onClick={onSelect}>
+            <h2 class="caption">Inside</h2>
+            <div class="indoor-rooms">
+                {sensors.map(sensor => (
+                    <span key={sensor.id} class={'indoor-room' + (sensor.reachable ? '' : ' dim')}>
+                        <span class="indoor-room-name">{sensor.roomName || sensor.name}
+                            {sensor.roomName && shared(sensors, sensor) ? ' · ' + sensor.name : ''}</span>
+                        {Climate.chips(sensor, unit).map(chip => (
+                            <span key={chip.key} class={'indoor-chip' + (chip.level ? ' ' + chip.level : '')}>
+                                <Icon name={chip.icon} />{chip.text}
+                            </span>
+                        ))}
+                    </span>
                 ))}
             </div>
         </section>
@@ -192,6 +217,8 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, time
     const forecast = weather && weather.forecast;
     const days = forecast ? Weather.daysFrom(forecast, clock.getTime()).slice(0, Weather.FORECAST_DAYS) : [];
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
+    // Without days (no location or no forecast yet) the indoor strip holds the focus, as in Nav.
+    focusedDay = days.length ? Math.min(focusedDay, days.length - 1) : -1;
     return (
         <div class="forecast-expanded" style={style}>
             <div class="forecast-expanded-head">
@@ -199,8 +226,9 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, time
                 {days.length ? <p class="forecast-summary">{Forecast.summary(days, unit)}</p> : null}
             </div>
             <div class="forecast-expanded-body" ref={forecastRef}>
-                <IndoorDetails sensors={sensors} trends={trends} unit={unit} />
-                {days.length ? <DayPanel forecast={forecast} day={days[Math.max(0, Math.min(focusedDay, days.length - 1))]}
+                {sensors.length ? <IndoorStrip sensors={sensors} unit={unit} focused={focusedDay < 0} onSelect={() => onSelectDay(-1)} /> : null}
+                {focusedDay < 0 && sensors.length ? <IndoorDetails sensors={sensors} trends={trends} unit={unit} />
+                    : days.length ? <DayPanel forecast={forecast} day={days[Math.max(0, Math.min(focusedDay, days.length - 1))]}
                     index={Math.max(0, Math.min(focusedDay, days.length - 1))} now={clock.getTime()} unit={unit} timeFormat={timeFormat} /> : null}
                 {days.length ? <DayList days={days} current={forecast.current.temperature} unit={unit}
                     focusedDay={focusedDay} onSelect={onSelectDay} />

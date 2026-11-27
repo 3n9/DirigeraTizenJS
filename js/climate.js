@@ -164,6 +164,27 @@ function details(device, trend, unit) {
     return rows;
 }
 
+// A sensor's readings for the expanded forecast's indoor strip, each with an icon and how much
+// attention it needs: [{ key, icon, text, level: '' | 'fair' | 'poor' }]. Air quality shows as
+// "Good" until a reading needs attention, then as that reading ("CO₂ 1180").
+function chips(device, unit) {
+    const r = device.sensor;
+    const list = [];
+    if (isNumber(r.temperature)) list.push({ key: 'temperature', icon: 'sensor', text: temperature(r.temperature, unit).replace(/[CF]$/, ''), level: '' });
+    if (isNumber(r.humidity)) {
+        list.push({ key: 'humidity', icon: 'drop', text: percent(r.humidity),
+            level: r.humidity < LIMITS.humidityLow || r.humidity > LIMITS.humidityHigh ? 'fair' : '' });
+    }
+    const air = airLevel(r);
+    if (air === 0) list.push({ key: 'air', icon: 'leaf', text: 'Good', level: '' });
+    if (air > 0) {
+        const co2 = isNumber(r.co2) && r.co2 > LIMITS.co2Fair;
+        list.push({ key: 'air', icon: 'leaf', text: co2 ? 'CO₂ ' + Math.round(r.co2) : 'PM2.5 ' + Math.round(r.pm25),
+            level: air === 2 ? 'poor' : 'fair' });
+    }
+    return list;
+}
+
 // Short readings for a sensor's line in the inventory tree: "21.4°C · 45% · PM2.5 4".
 function shortText(device, unit) {
     const r = device.sensor;
@@ -193,4 +214,4 @@ function updateTrends(previous, inventory, now) {
     return next;
 }
 
-module.exports = { LIMITS, combineDevices, sensorsOf, median, summary, climateText, warnings, details, shortText, updateTrends, airLevel };
+module.exports = { LIMITS, combineDevices, sensorsOf, median, summary, climateText, warnings, details, chips, shortText, updateTrends, airLevel };

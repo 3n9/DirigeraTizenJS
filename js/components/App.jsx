@@ -6,6 +6,7 @@ import Themes from '../themes.js';
 import ClockText from '../clock.js';
 import NavigationSound from '../navigation-sound.js';
 import Weather from '../weather.js';
+import Climate from '../climate.js';
 import { useStore } from './useStore.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
@@ -210,11 +211,12 @@ export function App({ store, platform }) {
         }
     }
 
-    // What the expanded forecast's keys move between: the days shown (and, later, an indoor strip).
+    // What the expanded forecast's keys move between: the days shown and the indoor strip.
     const forecastNodes = () => {
         const forecast = state.weather && state.weather.forecast;
         const days = forecast ? Math.min(Weather.daysFrom(forecast, Date.now()).length, Weather.FORECAST_DAYS) : 0;
-        return { days, indoor: false };
+        const indoor = !!settings.token && Climate.sensorsOf(state.inventory).length > 0;
+        return { days, indoor };
     };
 
     const findDevice = id => (state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] || null : null);

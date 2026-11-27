@@ -99,4 +99,12 @@ assert.strictEqual(Climate.sensorsOf(split).length, 1);
 assert.deepStrictEqual(Climate.details(Climate.sensorsOf(split)[0]).map(row => row.label), ['Temperature', 'Humidity'],
   'one card with both readings');
 
+// indoor strip chips: icons, and colour only when a reading needs attention
+const chipText = sensor => Climate.chips({ sensor }).map(chip => chip.text + (chip.level ? '!' + chip.level : '')).join(' ');
+assert.strictEqual(chipText({ temperature: 21.44, humidity: 45, pm25: 4 }), '21.4° 45% Good');
+assert.strictEqual(chipText({ temperature: 21, humidity: 25 }), '21.0° 25%!fair', 'dry air needs attention');
+assert.strictEqual(chipText({ co2: 1180, pm25: 6 }), 'CO₂ 1180!fair', 'air shows the reading that needs attention');
+assert.strictEqual(chipText({ co2: 800, pm25: 150 }), 'PM2.5 150!poor');
+assert.strictEqual(Climate.chips({ sensor: { temperature: 0 } }, 'F')[0].text, '32.0°');
+
 console.log('Climate tests passed');

@@ -371,7 +371,11 @@ async function run() {
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.climate-warnings li')).map(node => node.textContent),
     ['Kitchen CO₂ 1180 ppm · ventilate', 'TIMMERFLOTTE battery 12% · replace soon']);
   await press(K.DOWN); await press(K.ENTER); // expanded forecast
-  assert.strictEqual(text('.indoor-details .section-title'), 'Indoors');
+  assert.strictEqual(text('.indoor-strip .caption'), 'Inside');
+  assert.strictEqual(text('.indoor-room'), 'Living room21.4°45%Good', 'one line per room with icon readings');
+  assert.strictEqual(text('.indoor-chip.fair'), 'CO₂ 1180', 'only readings needing attention are coloured, as the reading');
+  await press(K.UP);
+  assert($('.indoor-strip.focused'), 'Up focuses the indoor strip');
   assert.strictEqual(document.querySelectorAll('.indoor-card').length, 3, 'Indoors: one card per sensor');
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.indoor-card-name')).map(node => node.textContent),
     ['Living room', 'Kitchen', 'Bedroom'], 'cards are named by room');
@@ -657,7 +661,9 @@ async function run() {
   await press(K.DOWN); await press(K.ENTER);
   assert.deepStrictEqual([text('.day-row .day-low'), text('.day-row .day-high')], ['31°', '39°'], 'unit in the heading, not on every number');
   assert.strictEqual(text('.caption-unit'), '°F');
-  assert(/70\.5°F/.test(text('.indoor-card .indoor-rows')));
+  assert(/70\.5°/.test(text('.indoor-strip')));
+  await press(K.UP);
+  assert(/70\.5°F/.test(text('.indoor-card .indoor-rows')), 'the focused strip shows every reading');
   await press(K.BACK);
   document.querySelectorAll('.tab')[1].click();
   await settle();
