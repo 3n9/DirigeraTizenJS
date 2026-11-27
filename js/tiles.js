@@ -76,4 +76,11 @@ function buildTiles(state) {
     return tiles;
 }
 
-module.exports = { TILE_COLUMNS, buildTiles, deviceDetail, deviceIcon };
+// The rows of a light's settings sheet, in order, for what the light supports. None without a device.
+function lightRows(device) {
+    if (!device) return [];
+    return ['power'].concat(device.canDim ? ['brightness'] : [], device.canWarmth ? ['warmth'] : [],
+        device.canColor ? ['colour', 'hue', 'saturation'] : []);
+}
+
+module.exports = { TILE_COLUMNS, buildTiles, deviceDetail, deviceIcon, lightRows };

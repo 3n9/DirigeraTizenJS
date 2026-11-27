@@ -12,7 +12,8 @@ const Model = require('../js/model.js');
 const ClockText = require('../js/clock.js');
 const Themes = require('../js/themes.js');
 const Nav = require('../js/nav.js');
-const { buildRows, settingsSection } = require('../js/rows.js');
+const { buildRows, settingsSection, panelTree, sectionStart } = require('../js/rows.js');
+const { lightRows } = require('../js/tiles.js');
 
 const root = path.join(__dirname, '..');
 const K = Nav.KEY;
@@ -175,6 +176,22 @@ assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6, 9].map(index => settingsSection(bas
 assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[6].toggle, false);
 assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[5].value, '°C');
 assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[4].toggle, true);
+// The details panel's nodes: a Settings section's options or theme cards, the Dirigera tree.
+const nodesView = (page, region, rowIndex) => ({ ...Nav.initialView(), page, region, rowIndex });
+assert.deepStrictEqual(panelTree(baseState, nodesView('settings', 'panel', 2)).map(node => node.clockOption), ['timeFormat', 'showSeconds']);
+assert.strictEqual(panelTree(baseState, nodesView('settings', 'panel', 1)).length, 24, 'the theme section lists every theme');
+assert.deepStrictEqual(panelTree(baseState, nodesView('settings', 'content', 2)), [], 'a closed section has no nodes');
+assert.deepStrictEqual(panelTree(baseState, nodesView('settings', 'panel', 0)), [], 'a row without a section has none');
+assert.strictEqual(panelTree(baseState, nodesView('dirigera', 'content', 0))[0].kind, 'group', 'Dirigera lists rooms as groups');
+assert.deepStrictEqual(panelTree(baseState, nodesView('diagnostics', 'panel', 0)), []);
+assert.strictEqual(sectionStart(baseState, nodesView('settings', 'content', 2)), 0, 'the clock section opens on its first option');
+assert.strictEqual(sectionStart({ ...baseState, settings: { ...baseState.settings, theme: 'fox-nordfox' } }, nodesView('settings', 'content', 1)), 15,
+  'the theme section opens on the current theme');
+// A light's settings rows follow what it supports.
+assert.deepStrictEqual(lightRows(null), []);
+assert.deepStrictEqual(lightRows({}), ['power']);
+assert.deepStrictEqual(lightRows({ canDim: true, canWarmth: true }), ['power', 'brightness', 'warmth']);
+assert.deepStrictEqual(lightRows({ canDim: true, canColor: true }), ['power', 'brightness', 'colour', 'hue', 'saturation']);
 assert(rowIds(baseState).indexOf('pairCancel') < 0);
 assert(rowIds({ ...baseState, pairing: { phase: 'waiting' } }).indexOf('pairCancel') >= 0);
 const keys = buildRows('dirigera', baseState, Nav.initialView(), 0).map(row => row.key);

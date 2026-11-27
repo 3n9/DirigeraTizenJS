@@ -1,10 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import * as Nav from '../nav.js';
-import { buildRows, settingsSection as sectionAt } from '../rows.js';
-import { buildTree } from '../tree.js';
+import { buildRows, settingsSection as sectionAt, panelTree, sectionStart } from '../rows.js';
+import { lightRows } from '../tiles.js';
 import Themes from '../themes.js';
 import ClockText from '../clock.js';
-import NavigationSound from '../navigation-sound.js';
 import Weather from '../weather.js';
 import Climate from '../climate.js';
 import Hints from '../hints.js';
@@ -16,6 +15,7 @@ import { useHomeMenu } from './useHomeMenu.js';
 import { useForecastIdle } from './useForecastIdle.js';
 import { useLongPress } from './useLongPress.js';
 import { useLatestView, useRemoteKeys } from './useRemoteKeys.js';
+import { useNavigationSound } from './useNavigationSound.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
@@ -28,11 +28,6 @@ const HEADINGS = {
 };
 const FORGET_CONFIRM_MS = 5000;
 const TOAST_DURATION_MS = 6000;
-
-// The rows of a light's settings, in order.
-const lightRows = device => (device
-    ? ['power'].concat(device.canDim ? ['brightness'] : [], device.canWarmth ? ['warmth'] : [],
-        device.canColor ? ['colour', 'hue', 'saturation'] : []) : []);
 
 // A small clock in the top bar on pages other than Home.
 function TopClock({ settings }) {
@@ -63,42 +58,16 @@ export function App({ store, platform }) {
     const homeMenu = useHomeMenu(view);
     const [hiddenToastId, setHiddenToastId] = useState(0);
     const latestNoticeId = state.logs.length ? state.logs[0].id : 0;
-    const navigationSound = useRef(null);
-    if (!navigationSound.current) navigationSound.current = NavigationSound.create(window, message => store.notice('Navigation audio: ' + message, 'error'));
-    useLayoutEffect(() => {
-        navigationSound.current.configure(settings.navigationSounds, settings.navigationSoundLevel);
-    }, [settings.navigationSounds, settings.navigationSoundLevel]);
-    useEffect(() => {
-        const audio = navigationSound.current;
-        const visibility = () => audio.setVisible(!document.hidden);
-        visibility();
-        document.addEventListener('visibilitychange', visibility);
-        return () => { document.removeEventListener('visibilitychange', visibility); audio.dispose(); };
-    }, []);
-    const feedback = (kind, repeat) => navigationSound.current.play(kind || 'move', repeat);
+    const sound = useNavigationSound(settings, message => store.notice('Navigation audio: ' + message, 'error'));
+    const feedback = (kind, repeat) => sound.play(kind || 'move', repeat);
     const [, setTick] = useState(0); // redraw for timed text (forget confirmation, pairing countdown)
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
     const settingsSection = current => (current.page === PAGE.SETTINGS ? sectionAt(state, current.rowIndex) : null);
     const section = settingsSection(view);
-    const treeFor = current => {
-        if (current.page === PAGE.DIRIGERA) return buildTree(state.inventory, current.expanded, settings.temperatureUnit);
-        const shown = View.inPanel(current) ? settingsSection(current) : null;
-        if (!shown) return [];
-        if (shown === 'theme') return Themes.buildCards(settings.theme);
-        return [
-            { key: 'clock-timeFormat', kind: 'option', clockOption: 'timeFormat', title: 'Time format',
-                choices: [{ label: '12-hour', active: settings.timeFormat !== '24' }, { label: '24-hour', active: settings.timeFormat === '24' }] },
-            { key: 'clock-showSeconds', kind: 'option', clockOption: 'showSeconds', title: 'Show seconds', toggle: settings.showSeconds }
-        ];
-    };
-    // Entering a Settings section starts on its first option, or on the current theme.
-    const openSection = current => {
-        const next = { ...Nav.focusPanel(current), panelIndex: 0 };
-        if (settingsSection(current) !== 'theme') return next;
-        return { ...next, panelIndex: Themes.cardIndex(settings.theme) };
-    };
+    const treeFor = current => panelTree(state, current);
+    const openSection = current => ({ ...Nav.focusPanel(current), panelIndex: sectionStart(state, current) });
     const tree = treeFor(view);
     const panelIndex = Math.min(view.panelIndex, Math.max(tree.length - 1, 0));
 
@@ -149,18 +118,18 @@ export function App({ store, platform }) {
         temperatureUnit: () => store.setTemperatureUnit(settings.temperatureUnit === 'F' ? 'C' : 'F'),
         navigationSounds: () => {
             const enabled = !settings.navigationSounds;
-            navigationSound.current.configure(enabled, settings.navigationSoundLevel);
+            sound.configure(enabled, settings.navigationSoundLevel);
             store.setNavigationSounds(enabled);
             if (enabled) feedback('action');
         },
         soundLevel: () => {
             const levels = ['low', 'medium', 'high'];
             const level = levels[(levels.indexOf(settings.navigationSoundLevel || 'medium') + 1) % levels.length];
-            navigationSound.current.configure(settings.navigationSounds, level);
+            sound.configure(settings.navigationSounds, level);
             store.setNavigationSoundLevel(level);
-            navigationSound.current.test();
+            sound.test();
         },
-        testSound: () => navigationSound.current.test(),
+        testSound: () => sound.test(),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),
         status: store.checkStatus,

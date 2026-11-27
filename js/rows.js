@@ -3,6 +3,7 @@
 
 const Tiles = require('./tiles.js');
 const Themes = require('./themes.js');
+const { buildTree } = require('./tree.js');
 
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
 const groupedFingerprint = pin => (pin ? pin.match(/.{1,4}/g).join(' ') : 'Not trusted');
@@ -101,4 +102,24 @@ function buildRows(page, state, view, now) {
     });
 }
 
-module.exports = { buildRows, settingsSection, capitalize, groupedFingerprint };
+// What the details panel lists for keys to move through: the Dirigera inventory tree, or in an
+// open Settings section its theme cards or clock options. Empty when the panel just scrolls.
+function panelTree(state, view) {
+    const settings = state.settings;
+    if (view.page === 'dirigera') return buildTree(state.inventory, view.expanded, settings.temperatureUnit);
+    const section = view.page === 'settings' && view.region === 'panel' ? settingsSection(state, view.rowIndex) : null;
+    if (section === 'theme') return Themes.buildCards(settings.theme);
+    if (section !== 'clock') return [];
+    return [
+        { key: 'clock-timeFormat', kind: 'option', clockOption: 'timeFormat', title: 'Time format',
+            choices: [{ label: '12-hour', active: settings.timeFormat !== '24' }, { label: '24-hour', active: settings.timeFormat === '24' }] },
+        { key: 'clock-showSeconds', kind: 'option', clockOption: 'showSeconds', title: 'Show seconds', toggle: settings.showSeconds }
+    ];
+}
+
+// Where the focus starts when a Settings section opens: its first option, or the current theme.
+function sectionStart(state, view) {
+    return settingsSection(state, view.rowIndex) === 'theme' ? Themes.cardIndex(state.settings.theme) : 0;
+}
+
+module.exports = { buildRows, settingsSection, panelTree, sectionStart, capitalize, groupedFingerprint };
