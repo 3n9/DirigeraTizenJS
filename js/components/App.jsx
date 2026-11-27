@@ -230,6 +230,40 @@ export function App({ store, platform }) {
     // OK held on a device tile: a long press opens its settings, a short one switches it.
     const longPress = useLongPress({ onLong: tile => openLightSettings(tile, true), onShort: tile => activate(tile, true) });
 
+    // Left/Right in a light's settings step the focused row's value.
+    const lightSteps = {
+        brightness: store.dimDevice, warmth: store.shiftWarmth, colour: store.colourPreset,
+        hue: store.shiftHue, saturation: store.shiftSaturation
+    };
+    const adjustLight = (current, direction) => {
+        const step = lightSteps[lightRows(findDevice(current.lightId))[current.lightRow]];
+        if (step) step(current.lightId, direction);
+    };
+    // Channel Up/Down on a Home tile dim the light.
+    const adjustTile = (tile, direction) => {
+        if (tile && tile.canDim) store.dimDevice(tile.deviceId, direction);
+    };
+    const scroll = result => scrollPanel(panel.current, result.effect);
+    // What each Nav.handleKey effect does: (result, view before the key) => void.
+    const effects = {
+        activate: result => activate(rows[result.view.rowIndex]),
+        activateNode: (result, current) => applyNode(treeFor(current)[result.view.panelIndex]),
+        quit: () => store.quit(),
+        settings: result => {
+            const tile = rows[result.view.rowIndex];
+            if (tile && tile.id === 'device') openLightSettings(tile, false);
+        },
+        lightToggle: (result, current) => store.toggleDevice(current.lightId),
+        lightUp: (result, current) => adjustLight(current, 1),
+        lightDown: (result, current) => adjustLight(current, -1),
+        adjustUp: result => adjustTile(rows[result.view.rowIndex], 1),
+        adjustDown: result => adjustTile(rows[result.view.rowIndex], -1),
+        scrollUp: scroll,
+        scrollDown: scroll,
+        pageUp: scroll,
+        pageDown: scroll
+    };
+
     const onKey = useRef(null);
     onKey.current = event => {
         if (homeMenu.onKeyDown(event, latestView.current)) return;
@@ -276,28 +310,7 @@ export function App({ store, platform }) {
             const back = event.keyCode === Nav.KEY.BACK || event.keyCode === Nav.KEY.ESC;
             feedback(back ? 'back' : event.keyCode === Nav.KEY.ENTER ? 'action' : 'move', event.repeat);
         }
-        if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
-        else if (result.effect === 'activateNode') applyNode(treeFor(current)[result.view.panelIndex]);
-        else if (result.effect === 'quit') store.quit();
-        else if (result.effect === 'settings') {
-            const tile = rows[result.view.rowIndex];
-            if (tile && tile.id === 'device') openLightSettings(tile, false);
-        }
-        else if (result.effect === 'lightToggle') store.toggleDevice(current.lightId);
-        else if (result.effect === 'lightUp' || result.effect === 'lightDown') {
-            const row = lightRows(findDevice(current.lightId))[current.lightRow];
-            const direction = result.effect === 'lightUp' ? 1 : -1;
-            if (row === 'brightness') store.dimDevice(current.lightId, direction);
-            if (row === 'warmth') store.shiftWarmth(current.lightId, direction);
-            if (row === 'colour') store.colourPreset(current.lightId, direction);
-            if (row === 'hue') store.shiftHue(current.lightId, direction);
-            if (row === 'saturation') store.shiftSaturation(current.lightId, direction);
-        }
-        else if (result.effect === 'adjustUp' || result.effect === 'adjustDown') {
-            const tile = rows[result.view.rowIndex];
-            if (tile && tile.canDim) store.dimDevice(tile.deviceId, result.effect === 'adjustUp' ? 1 : -1);
-        }
-        else if (SCROLL_FRACTION[result.effect]) scrollPanel(panel.current, result.effect);
+        if (result.effect) effects[result.effect](result, current);
         else commitView(nextFocus);
     };
     // OK released: a short press switches the device; after a long press (settings already open)
