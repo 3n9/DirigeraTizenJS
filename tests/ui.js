@@ -923,14 +923,16 @@ async function run() {
   // The focused day fills the panel; arrows move between days.
   const focusedDay = () => Number($('.day-row.focused').getAttribute('data-index'));
   assert.strictEqual(focusedDay(), 0, 'the expanded forecast opens on today');
-  assert.strictEqual(text('.day-panel-title'), 'Today');
+  assert.strictEqual(text('.day-panel-title'), 'Today · Now');
+  assert(/% lit/.test(text('.fact-moon')), 'the selected day shows its moon phase and illumination');
+  assert.strictEqual(document.querySelectorAll('.day-row .wx-weatherMoon').length, 0, 'whole-day summaries do not use current-night icons');
   assert(/feels like -1°/.test(text('.day-panel-sub')), 'today shows feels-like when it differs by 3° or more');
   assert($('.day-chart .chart-line'), 'the panel charts the hours');
   assert(document.querySelectorAll('.day-chart .chart-hour').length >= 7, 'with a time label every three hours');
   assert(/of daylight/.test(text('.day-facts')) && /than yesterday/.test(text('.day-facts')));
   await press(K.DOWN);
   assert.strictEqual(focusedDay(), 1, 'Down moves to tomorrow');
-  assert.notStrictEqual(text('.day-panel-title'), 'Today', 'the panel follows the focus');
+  assert.notStrictEqual(text('.day-panel-title'), 'Today · Now', 'the panel follows the focus');
   assert(/, \d+ [A-Z][a-z]+$/.test(text('.day-panel-title')), 'other days are named in full');
   assert(/than the day before/.test(text('.day-facts')));
   await press(K.RIGHT);

@@ -5,6 +5,7 @@ import Forecast from '../forecast.js';
 import Climate from '../climate.js';
 import Advice from '../advice.js';
 import Temperature from '../temperature.js';
+import Moon from '../moon.js';
 import { Icon, WeatherIcon } from './Icon.jsx';
 import { useNow } from './time.js';
 
@@ -153,13 +154,14 @@ function DayChart({ hours, unit, timeFormat }) {
 }
 
 // The focused day: its look and temperatures, the hours as a chart, then rain, wind and sun.
-function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts }) {
+function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts, latitude }) {
     const today = index === 0;
     const hours = today ? Weather.upcomingHours(forecast, now, 24) : Weather.hoursOf(forecast, day.date);
     const current = forecast.current;
     const condition = Weather.describe(today ? current.code : day.code).text;
-    const title = today ? 'Today' : LONG_WEEKDAYS[Forecast.weekday(day.date)] + ', ' + Number(day.date.slice(8, 10)) + ' ' +
+    const title = today ? 'Today · Now' : LONG_WEEKDAYS[Forecast.weekday(day.date)] + ', ' + Number(day.date.slice(8, 10)) + ' ' +
         MONTHS[Number(day.date.slice(5, 7)) - 1];
+    const moon = today ? Moon.at(now, latitude) : Moon.forTime(forecast, day.date + 'T12:00', latitude);
     const rain = Forecast.rain(day);
     const change = Forecast.daylightChange(day, Weather.dayBefore(forecast, day.date), today);
     const windTowards = typeof day.windDirection === 'number' ? day.windDirection + 180 : null;
@@ -168,7 +170,7 @@ function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts }) {
             <div class="day-panel-look">
                 <h2 class="day-panel-title">{title}</h2>
                 <div class="day-panel-now">
-                    <WeatherIcon name={Weather.iconName(today ? current.code : day.code, today ? current.isDay : true)} className="day-panel-icon" />
+                    <WeatherIcon name={Weather.iconName(today ? current.code : day.code, today ? current.isDay : true)} className="day-panel-icon" moon={moon} />
                     <div>
                         <div class="day-panel-temp">{today ? Weather.degrees(current.temperature, unit)
                             : Temperature.short(day.max, unit) + ' / ' + Temperature.short(day.min, unit)}</div>
@@ -195,6 +197,8 @@ function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts }) {
                 </li>
                 <li><Icon name="sunrise" className="fact-sun" />{placeClock(day.sunrise, timeFormat)}
                     <Icon name="sunset" className="fact-sun fact-gap" />{placeClock(day.sunset, timeFormat)}</li>
+                <li class="fact-moon"><WeatherIcon name="weatherMoon" moon={moon} />
+                    {moon ? moon.name + ' · ' + Math.round(moon.fraction * 100) + '% lit' : 'Moon phase unavailable'}</li>
                 <li class="fact-daylight">{typeof day.daylight === 'number' ? Forecast.duration(day.daylight) + ' of daylight' : ''}
                     {change ? <span class="muted">{change}</span> : null}</li>
             </ul>
@@ -236,7 +240,7 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, time
                 {advice ? <p class={'airing ' + advice.kind}><Icon name="window" />{advice.text}</p> : null}
                 {focusedDay < 0 && sensors.length ? <IndoorDetails sensors={sensors} trends={trends} unit={unit} />
                     : days.length ? <DayPanel forecast={forecast} day={days[Math.max(0, focusedDay)]} index={Math.max(0, focusedDay)}
-                        now={clock.getTime()} unit={unit} timeFormat={timeFormat}
+                        now={clock.getTime()} unit={unit} timeFormat={timeFormat} latitude={weather && weather.place && weather.place.latitude}
                         alerts={Forecast.dayAlerts(forecast, days, Math.max(0, focusedDay), unit)} /> : null}
                 {days.length ? <DayList forecast={forecast} days={days} current={forecast.current.temperature} unit={unit}
                     focusedDay={focusedDay} onSelect={onSelectDay} />

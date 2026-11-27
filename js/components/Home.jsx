@@ -8,6 +8,7 @@ import Climate from '../climate.js';
 import Advice from '../advice.js';
 import Forecast from '../forecast.js';
 import Temperature from '../temperature.js';
+import Moon from '../moon.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
 // OLED panels or leave retention on LCDs.
@@ -72,6 +73,8 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
     const current = forecast && forecast.current;
     const now = current && Weather.describe(current.code, current.isDay);
+    const latitude = weather && weather.place && weather.place.latitude;
+    const moon = Moon.at(clock.getTime(), latitude);
     const hours = forecast ? Weather.upcomingHours(forecast, clock.getTime()) : [];
     const today = forecast && Weather.daysFrom(forecast, clock.getTime())[0];
     const fetched = weather && weather.fetchedAt ? new Date(weather.fetchedAt) : null;
@@ -88,7 +91,7 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
             </div>
             {current ? <>
                 <div class="weather__now">
-                    <WeatherIcon name={Weather.iconName(current.code, current.isDay)} className="weather__icon" />
+                    <WeatherIcon name={Weather.iconName(current.code, current.isDay)} className="weather__icon" moon={moon} />
                     <div class="weather__summary">
                         <p class="weather__temp">{Weather.degrees(current.temperature, unit)}</p>
                         <p class="weather__cond">{now.text}</p>
@@ -101,7 +104,7 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
                     {hours.length ? <ol class="hourly">
                         {hours.map(hour => <li key={hour.time}>
                             <time dateTime={hour.time}>{hourLabel(hour.time, timeFormat)}</time>
-                            <WeatherIcon name={Weather.iconName(hour.code, hour.isDay)} />
+                            <WeatherIcon name={Weather.iconName(hour.code, hour.isDay)} moon={Moon.forTime(forecast, hour.time, latitude)} />
                             <span class="hourly__temp">{Weather.degrees(hour.temperature, unit)}</span>
                         </li>)}
                     </ol> : <p class="weather__unavailable">Hourly forecast unavailable.</p>}

@@ -12,7 +12,7 @@ const buildDir = path.join(root, 'build');
 const outDir = path.join(buildDir, 'app');
 const WGT = path.join(buildDir, 'DirigeraJS.wgt');
 // Everything the WGT needs besides the bundle. The service and shared code ship as source.
-const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'shared'];
+const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'shared', 'licenses'];
 
 function bundleOptions(overrides) {
   return Object.assign({

@@ -43,7 +43,7 @@ function describe(code) {
 // The Icon.jsx name for a condition.
 function iconName(code, isDay) {
     if (code === 0 || code === 1) return isDay === false ? 'weatherMoon' : 'weatherSun';
-    if (code === 2) return 'weatherPartly';
+    if (code === 2) return isDay === false ? 'weatherPartlyNight' : 'weatherPartly';
     if (code === 45 || code === 48) return 'weatherFog';
     if (code === 3) return 'weatherCloud';
     if (code >= 71 && code <= 77 || code === 85 || code === 86) return 'weatherSnow';

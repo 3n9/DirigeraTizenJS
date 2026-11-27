@@ -1,5 +1,7 @@
 // A few Material Icons (Google, Apache License 2.0) as inline SVG paths: no icon font to load,
 // and they take the text colour (fill: currentColor), so every theme colours them.
+import Moon from '../moon.js';
+
 const PATHS = {
     light: 'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z',
     outlet: 'M16.01 7L16 3h-2v4h-4V3H8v4h-.01C7 6.99 6 7.99 6 8.99v5.49L9.5 18v3h5v-3l3.5-3.51v-5.5c0-1-1-2-1.99-1.99z',
@@ -11,7 +13,7 @@ const PATHS = {
     battery: 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z',
     batteryLow: 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM13 18h-2v-2h2v2zm0-4h-2V9h2v5z',
     weatherSun: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1-3h2v2h-2zm0 20h2v2h-2zM1 11h2v2H1zm20 0h2v2h-2zM4.2 2.8l1.4-1.4L7 2.8 5.6 4.2zm14.2 17 1.4-1.4 1.4 1.4-1.4 1.4zM2.8 18.4l1.4 1.4-1.4 1.4-1.4-1.4zM19.8 2.8l1.4 1.4-1.4 1.4-1.4-1.4z',
-    weatherMoon: 'M20.8 15.2A8.5 8.5 0 0 1 8.8 3.2 8.5 8.5 0 1 0 20.8 15.2z',
+    weatherMoon: Moon.litPath(0.25), // fuller generic crescent when no timestamp is available
     weatherCloud: 'M19 18H6a4 4 0 0 1-.2-8A6.5 6.5 0 0 1 18 8a5 5 0 0 1 1 10z',
     weatherPartly: 'M12 3a5 5 0 0 0-5 5 5 5 0 0 0-4 5h3a6 6 0 0 1 11-4 6 6 0 0 0-5-6zm7 16H8a4 4 0 0 1-.2-8A5 5 0 0 1 17 9a5 5 0 0 1 2 10z',
     weatherRain: 'M19 15H6a4 4 0 0 1-.2-8A6.5 6.5 0 0 1 18 5a5 5 0 0 1 1 10zM7 17h2l-1 4H6zm5 0h2l-1 4h-2zm5 0h2l-1 4h-2z',
@@ -29,7 +31,24 @@ const PATHS = {
 };
 
 // A weather condition (WMO code) as an icon in its condition colour (css: .wx-*).
-export function WeatherIcon({ name, className }) {
+function MoonDisc({ moon }) {
+    const phase = moon || { fraction: 0.25, mirror: false };
+    return <g transform={phase.mirror ? 'translate(24 0) scale(-1 1)' : undefined}>
+        <circle class="moon-disc" cx="12" cy="12" r="9" />
+        <path class="moon-lit" d={Moon.litPath(phase.fraction)} />
+    </g>;
+}
+
+export function WeatherIcon({ name, className, moon }) {
+    const style = 'icon wx wx-' + name + (className ? ' ' + className : '');
+    if (name === 'weatherMoon' || name === 'weatherPartlyNight') {
+        return <svg class={style} viewBox="0 0 24 24" aria-hidden="true" data-moon-phase={moon ? moon.phase : undefined}>
+            {name === 'weatherPartlyNight' ? <>
+                <g transform="translate(-1 -1) scale(.75)"><MoonDisc moon={moon} /></g>
+                <path class="moon-cloud" d={PATHS.weatherCloud} transform="translate(2 6) scale(.9)" />
+            </> : <MoonDisc moon={moon} />}
+        </svg>;
+    }
     return <Icon name={name} className={'wx wx-' + name + (className ? ' ' + className : '')} />;
 }
 

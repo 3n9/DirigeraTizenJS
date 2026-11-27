@@ -118,7 +118,10 @@ body { --wx-sun: #f0b750; --wx-moon: #c9cfe0; --wx-rain: #6fa8ec; --wx-snow: #d7
 body.light { --wx-sun: #b7790a; --wx-moon: #5d6680; --wx-rain: #2d6db5; --wx-snow: #4f86b3; --wx-storm: #7650c2; }
 .wx { color: var(--theme-muted); }
 .wx-weatherSun { color: var(--wx-sun); }
-.wx-weatherMoon { color: var(--wx-moon); }
+.wx-weatherMoon, .wx-weatherPartlyNight, .day-facts .fact-moon .icon { color: var(--wx-moon); }
+.moon-disc { fill: var(--theme-raised); stroke: currentColor; stroke-width: .7; }
+.moon-lit { fill: currentColor; }
+.moon-cloud { fill: var(--theme-muted); }
 .wx-weatherPartly { color: var(--wx-sun); }
 .wx-weatherRain { color: var(--wx-rain); }
 .wx-weatherSnow { color: var(--wx-snow); }
