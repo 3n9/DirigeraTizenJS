@@ -293,11 +293,11 @@ async function run() {
     ['Scenes', 'Kitchen', 'Living room'], 'scenes, then a section per room');
   assert(/1 on/.test(text('.device-section.room .section-detail')));
   assert.strictEqual(document.querySelectorAll('.tile .icon').length, 6, 'every tile and chip has an icon');
-  // Indoor climate from the sample sensors: medians inside, the room's climate in its heading,
-  // and warnings only for readings that need attention.
+  // Indoor climate stays in the weather card and warnings; room headings show names and counts.
   assert.strictEqual(text('.weather__inside .weather__stats'), 'Temperature21.4°CHumidity45%AirFair',
     'Inside shows median temperature, humidity and the worst air rating in three boxes');
-  assert.deepStrictEqual(Array.from(document.querySelectorAll('.section-climate')).map(node => node.textContent), ['22.3°C · 41%', '21.4°C · 45%']);
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('.device-section.room .section-title')).map(node => node.textContent),
+    ['Kitchen1 on', 'Living room1 on']);
   assert.deepStrictEqual(Array.from(document.querySelectorAll('.climate-warnings li')).map(node => node.textContent),
     ['Kitchen CO₂ 1180 ppm · ventilate', 'TIMMERFLOTTE battery 12% · replace soon']);
   await press(K.DOWN); await press(K.ENTER); // expanded forecast
@@ -552,7 +552,6 @@ async function run() {
   await settle(400); // preview geocoding and forecast each reply after 150 ms
   assert.strictEqual(text('.weather__temp'), '38°F');
   assert(/Temperature70\.5°F/.test(text('.weather__inside .weather__stats')));
-  assert(/72\.1°F/.test(text('.section-climate')));
   await press(K.DOWN); await press(K.ENTER);
   assert.strictEqual(text('.forecast-expanded-temp'), '39°F / 31°F');
   assert(/70\.5°F/.test(text('.indoor-card .indoor-rows')));

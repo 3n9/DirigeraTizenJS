@@ -271,7 +271,6 @@ function Devices({ state, tiles, focusedIndex, onClickTile }) {
                     <section key={section.info.key} class={'device-section ' + section.info.kind}>
                         <h2 class="section-title">
                             {section.info.title}
-                            {section.info.climate ? <span class="section-climate">{section.info.climate}</span> : null}
                             {section.info.detail ? <span class="section-detail">{section.info.detail}</span> : null}
                         </h2>
                         <div class={section.info.kind === 'scenes' ? 'chips' : 'tiles'}>

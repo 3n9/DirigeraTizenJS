@@ -171,11 +171,10 @@ footer { flex-shrink: 0; display: flex; justify-content: space-between; padding:
 #hint { margin-right: 1rem; }
 #toast { color: var(--theme-accent); text-align: right; }
 
-/* Indoor climate: the weather card, room headings, warnings, indoor details */
+/* Indoor climate: the weather card, warnings, indoor details */
 .climate-warnings .ok .dot { background: var(--theme-success); }
 .climate-warnings .fair .dot { background: var(--theme-accent); }
 .climate-warnings .poor .dot { background: var(--theme-danger); }
-.section-climate { margin-left: .9rem; font-size: 1rem; font-weight: normal; font-variant-numeric: tabular-nums; }
 .climate-warnings { margin: 0 0 1.2rem; padding: .7rem 1rem; list-style: none; background: var(--theme-raised); border-radius: var(--radius-small); }
 .climate-warnings li { display: flex; align-items: center; font-size: 1rem; }
 .climate-warnings li + li { margin-top: .35rem; }
