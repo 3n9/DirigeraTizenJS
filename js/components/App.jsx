@@ -291,47 +291,74 @@ export function App({ store, platform }) {
     });
     const lightDevice = View.inLight(view) ? findDevice(view.lightId) : null;
 
+    // Mouse and pointer handlers (the remote goes through the key pipeline above).
+    const clicks = {
+        tab: index => {
+            feedback('move');
+            setView(current => Nav.selectTab(current, index));
+        },
+        weather: () => {
+            feedback('action');
+            setView(current => ({ ...current, region: REGION.FORECAST, forecastIndex: 0 }));
+        },
+        day: index => {
+            feedback('move');
+            setView(current => ({ ...current, forecastIndex: index }));
+        },
+        row: (row, index) => {
+            setView(current => Nav.focusRow(current, index));
+            activate(row);
+        },
+        panel: () => setView(current => Nav.focusPanel(current)),
+        node: (node, index) => {
+            feedback('action');
+            setView(current => (node.kind === 'group'
+                ? Nav.toggleGroup(current, node.groupId, index)
+                : { ...current, region: REGION.PANEL, panelIndex: index }));
+            applyNode(node);
+        },
+        closeLight: () => {
+            feedback('back');
+            setView(current => ({ ...current, region: REGION.CONTENT }));
+        },
+        toggleLight: () => {
+            feedback('action');
+            store.toggleDevice(lightDevice.id);
+        }
+    };
+
     const heading = HEADINGS[view.page];
     const mode = Hints.modeText(platform, state);
+    const showPanel = view.page !== PAGE.SETTINGS || View.inPanel(view);
+    const page = View.onHome(view) ? (
+        <Home state={state} tiles={rows} focusedIndex={View.inContent(view) || View.inLight(view) ? rowIndex : -1}
+            weatherFocused={View.inWeather(view)} expanded={View.inForecast(view)} forecastRef={panel}
+            forecastIndex={view.forecastIndex} onClickWeather={clicks.weather} onSelectDay={clicks.day}
+            onClickTile={clicks.row} />
+    ) : (
+        <div class={'layout' + (view.page === PAGE.SETTINGS && !View.inPanel(view) ? ' settings-idle' : '')}>
+            <RowList rows={rows} focusedIndex={View.inContent(view) ? rowIndex : -1} editing={view.editing}
+                settings={settings} onFinishEdit={finishEdit} onClickRow={clicks.row} />
+            {showPanel ? (
+                <Panel page={view.page} state={state} settingsSection={section} panelRef={panel} focused={View.inPanel(view)}
+                    onClick={clicks.panel} tree={tree} focusedNode={panelIndex} onClickNode={clicks.node} />
+            ) : null}
+        </div>
+    );
     return [
         <header key="top" class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')} aria-hidden={homeMenu.hidden ? 'true' : undefined}>
             <div class="brand">{settings.title.toUpperCase()}</div>
-            <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={View.inTabs(view)}
-                onSelect={index => { feedback('move'); setView(current => Nav.selectTab(current, index)); }} />
+            <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={View.inTabs(view)} onSelect={clicks.tab} />
             {view.page !== PAGE.HOME ? <TopClock settings={settings} /> : null}
             <div id="mode" class={'mode ' + mode[1]}><span class="dot" />{mode[0]}</div>
         </header>,
         <main key="main" id="main" class={View.onHome(view) ? 'home-page' : ''} aria-live="polite">
             {heading ? <div id="page-heading"><h1>{heading[0]}</h1><p>{heading[1]}</p></div> : null}
-            <div id="content">
-                {View.onHome(view) ? <Home state={state} tiles={rows}
-                    focusedIndex={View.inContent(view) || View.inLight(view) ? rowIndex : -1}
-                    weatherFocused={View.inWeather(view)} expanded={View.inForecast(view)} forecastRef={panel}
-                    onClickWeather={() => { feedback('action'); setView(current => ({ ...current, region: REGION.FORECAST, forecastIndex: 0 })); }}
-                    forecastIndex={view.forecastIndex}
-                    onSelectDay={index => { feedback('move'); setView(current => ({ ...current, forecastIndex: index })); }}
-                    onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
-                    <div class={'layout' + (view.page === PAGE.SETTINGS && !View.inPanel(view) ? ' settings-idle' : '')}>
-                        <RowList rows={rows} focusedIndex={View.inContent(view) ? rowIndex : -1} editing={view.editing}
-                            settings={settings} onFinishEdit={finishEdit}
-                            onClickRow={(row, index) => { setView(current => Nav.focusRow(current, index)); activate(row); }} />
-                        {view.page !== PAGE.SETTINGS || View.inPanel(view) ? <Panel page={view.page} state={state}
-                            settingsSection={section} panelRef={panel} focused={View.inPanel(view)}
-                            onClick={() => setView(current => Nav.focusPanel(current))}
-                            tree={tree} focusedNode={panelIndex}
-                            onClickNode={(node, index) => {
-                                feedback('action');
-                                setView(current => (node.kind === 'group'
-                                    ? Nav.toggleGroup(current, node.groupId, index)
-                                    : { ...current, region: REGION.PANEL, panelIndex: index }));
-                                applyNode(node);
-                            }} /> : null}
-                    </div>
-                )}
-            </div>
-            {lightDevice ? <LightSettings device={lightDevice} rows={lightRows(lightDevice)} focusedRow={view.lightRow}
-                onClose={() => { feedback('back'); setView(current => ({ ...current, region: REGION.CONTENT })); }}
-                onToggle={() => { feedback('action'); store.toggleDevice(lightDevice.id); }} /> : null}
+            <div id="content">{page}</div>
+            {lightDevice ? (
+                <LightSettings device={lightDevice} rows={lightRows(lightDevice)} focusedRow={view.lightRow}
+                    onClose={clicks.closeLight} onToggle={clicks.toggleLight} />
+            ) : null}
         </main>,
         <footer key="footer">
             <span id="hint">{Hints.hintText(view, tree.length > 0, section)}</span>

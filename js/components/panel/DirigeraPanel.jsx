@@ -41,12 +41,31 @@ function InventoryTree({ nodes, focusedIndex, onClickNode }) {
     );
 }
 
+// The pairing state as a status line: [text, 'ok' | 'busy' | 'off'].
+function connectionOf(settings) {
+    if (settings.token) return ['Paired', 'ok'];
+    return settings.fingerprint ? ['Certificate trusted · pair next', 'busy'] : ['Not paired', 'off'];
+}
+
+// What to do next to pair, or null once paired.
+function nextStep(settings) {
+    if (!settings.address) return 'Find the hub or enter its address.';
+    if (!settings.fingerprint) return 'Check the hub, then trust its certificate.';
+    return settings.token ? null : 'Start pairing, then press the action button on the hub.';
+}
+
+// "3 rooms · 7 devices · 2 scenes · 1 low battery"
+function inventoryText(inventory) {
+    const counts = deviceCounts(inventory);
+    return inventory.rooms.length + ' rooms · ' + counts.devices + ' devices · ' + inventory.scenes.length + ' scenes' +
+        (counts.lowBattery ? ' · ' + counts.lowBattery + ' low battery' : '');
+}
+
+// Dirigera's details: the pairing status card, then the rooms and devices as a tree.
 export function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
     const { settings, proposed, inventory } = state;
-    const connection = settings.token ? ['Paired', 'ok'] : settings.fingerprint ? ['Certificate trusted · pair next', 'busy'] : ['Not paired', 'off'];
-    const step = !settings.address ? 'Find the hub or enter its address.'
-        : !settings.fingerprint ? 'Check the hub, then trust its certificate.'
-            : !settings.token ? 'Start pairing, then press the action button on the hub.' : null;
+    const connection = connectionOf(settings);
+    const step = nextStep(settings);
     return (
         <>
             <div class="status-card">
@@ -62,9 +81,7 @@ export function DirigeraPanel({ state, tree, focusedNode, onClickNode }) {
                 {proposed ? <p class="fingerprint">Seen certificate: {groupedFingerprint(proposed.fingerprint)}</p> : null}
             </div>
             {inventory ? [
-                <h2 key="heading">Rooms and devices<span class="section-detail">
-                    {inventory.rooms.length + ' rooms · ' + deviceCounts(inventory).devices + ' devices · ' + inventory.scenes.length + ' scenes' +
-                        (deviceCounts(inventory).lowBattery ? ' · ' + deviceCounts(inventory).lowBattery + ' low battery' : '')}</span></h2>,
+                <h2 key="heading">Rooms and devices<span class="section-detail">{inventoryText(inventory)}</span></h2>,
                 <InventoryTree key="tree" nodes={tree} focusedIndex={focusedNode} onClickNode={onClickNode} />
             ] : null}
         </>
