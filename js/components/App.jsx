@@ -216,6 +216,14 @@ export function App({ store, platform }) {
         }
     }
 
+    // A choice in the Settings panel (a theme card or a clock option), chosen by OK or a click.
+    function applyNode(node) {
+        if (!node) return;
+        if (node.themeId) store.setTheme(node.themeId);
+        if (node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
+        if (node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
+    }
+
     // What the expanded forecast's keys move between: the days shown and the indoor strip.
     const forecastNodes = () => {
         const forecast = state.weather && state.weather.forecast;
@@ -321,12 +329,7 @@ export function App({ store, platform }) {
             feedback(back ? 'back' : event.keyCode === Nav.KEY.ENTER ? 'action' : 'move', event.repeat);
         }
         if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
-        else if (result.effect === 'activateNode') {
-            const node = treeFor(current)[result.view.panelIndex];
-            if (node && node.themeId) store.setTheme(node.themeId);
-            if (node && node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
-            if (node && node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
-        }
+        else if (result.effect === 'activateNode') applyNode(treeFor(current)[result.view.panelIndex]);
         else if (result.effect === 'quit') store.quit();
         else if (result.effect === 'settings') {
             const tile = rows[result.view.rowIndex];
@@ -411,9 +414,7 @@ export function App({ store, platform }) {
                                 feedback('action');
                                 setView(current => (node.kind === 'group'
                                     ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: 'panel', panelIndex: index }));
-                                if (node.themeId) store.setTheme(node.themeId);
-                                if (node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
-                                if (node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
+                                applyNode(node);
                             }} /> : null}
                     </div>
                 )}
