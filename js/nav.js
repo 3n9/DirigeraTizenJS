@@ -1,6 +1,9 @@
 /* Remote-control navigation as a pure function of the view state (no DOM). */
 'use strict';
 
+const View = require('./view.js');
+const { PAGE, REGION } = View;
+
 const KEY = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27, IME_DONE: 65376, IME_CANCEL: 65385,
     CHANNEL_UP: 427, CHANNEL_DOWN: 428, PAGE_UP: 33, PAGE_DOWN: 34,
@@ -15,14 +18,14 @@ const isSettingsKey = code => code === KEY.PLAY_PAUSE || code === KEY.PLAY || co
 const ROWS_PER_PAGE = 5;
 const isPageUp = code => code === KEY.CHANNEL_UP || code === KEY.PAGE_UP;
 const isPageDown = code => code === KEY.CHANNEL_DOWN || code === KEY.PAGE_DOWN;
-const TABS = ['home', 'settings', 'dirigera'];
+const TABS = [PAGE.HOME, PAGE.SETTINGS, PAGE.DIRIGERA];
 const FORECAST_COLUMN = 7; // days per column of the expanded forecast (Forecast.jsx)
 
 function initialView() {
     // positions: the last focused row of each page, restored when the page is shown again
     // panelIndex/expanded: focused node and open groups of a tree in the details panel
     return {
-        page: 'home', region: 'tabs', tabIndex: 0, rowIndex: 0, positions: {}, panelIndex: 0, expanded: {},
+        page: PAGE.HOME, region: REGION.TABS, tabIndex: 0, rowIndex: 0, positions: {}, panelIndex: 0, expanded: {},
         editing: null, forgetArmedUntil: 0, forecastIndex: 0
     };
 }
@@ -36,25 +39,25 @@ function withPage(view, page, region) {
 const wrap = (index, direction, count) => (count ? (index + direction + count) % count : 0);
 
 function selectTab(view, index) {
-    return { ...withPage(view, TABS[index], 'tabs'), tabIndex: index };
+    return { ...withPage(view, TABS[index], REGION.TABS), tabIndex: index };
 }
 
 function showPage(view, page) {
-    return withPage(view, page, 'content');
+    return withPage(view, page, REGION.CONTENT);
 }
 
 function focusRow(view, index) {
-    return { ...view, region: 'content', rowIndex: index };
+    return { ...view, region: REGION.CONTENT, rowIndex: index };
 }
 
 function focusPanel(view) {
-    return { ...view, region: 'panel' };
+    return { ...view, region: REGION.PANEL };
 }
 
 // The settings of one light (Home, opened by holding OK on its tile). rows: the row names it
 // has, from 'power', 'brightness', 'warmth'; it opens on brightness when there is one.
 function openLight(view, deviceId, rows) {
-    return { ...view, region: 'light', lightId: deviceId, lightRow: Math.max(0, rows.indexOf('brightness')) };
+    return { ...view, region: REGION.LIGHT, lightId: deviceId, lightRow: Math.max(0, rows.indexOf('brightness')) };
 }
 
 // Focus regions: 'tabs', Home 'weather' / 'content' / 'forecast', and list 'content' / 'panel'.
@@ -68,7 +71,7 @@ function toggleGroup(view, groupId, index) {
     const expanded = { ...view.expanded };
     if (expanded[groupId]) delete expanded[groupId];
     else expanded[groupId] = true;
-    return { ...view, region: 'panel', expanded, panelIndex: index };
+    return { ...view, region: REGION.PANEL, expanded, panelIndex: index };
 }
 
 // A tree in the details panel: Up/Down move, OK opens or closes a group or selects a theme,
@@ -95,8 +98,8 @@ function handleTreeKey(view, code, nodes, result) {
     }
     if (code === KEY.LEFT) {
         if (node.kind === 'group' && node.expanded) return result(toggleGroup(view, node.groupId, index));
-        if (node.kind !== 'group') return parent() < 0 ? result({ ...view, region: 'content' }) : move(parent());
-        return result({ ...view, region: 'content' });
+        if (node.kind !== 'group') return parent() < 0 ? result({ ...view, region: REGION.CONTENT }) : move(parent());
+        return result({ ...view, region: REGION.CONTENT });
     }
     return null;
 }
@@ -143,8 +146,8 @@ function handleGridKey(view, code, layout, result) {
     if (arrow) {
         const next = gridMove(layout, index, code);
         if (next >= 0) return result({ ...view, rowIndex: next });
-        if (code === KEY.UP) return result({ ...view, region: 'tabs' });
-        if (code === KEY.LEFT) return result({ ...view, region: 'weather' });
+        if (code === KEY.UP) return result({ ...view, region: REGION.TABS });
+        if (code === KEY.LEFT) return result({ ...view, region: REGION.WEATHER });
         return result();
     }
     if (isPageUp(code)) return result(null, 'adjustUp');
@@ -162,7 +165,7 @@ function handlePanelGridKey(view, code, nodes, result) {
     if (code === KEY.UP || code === KEY.DOWN || code === KEY.LEFT || code === KEY.RIGHT) {
         const next = gridMove(layout, index, code);
         if (next >= 0) return result({ ...view, panelIndex: next });
-        return code === KEY.LEFT ? result({ ...view, region: 'content' }) : result();
+        return code === KEY.LEFT ? result({ ...view, region: REGION.CONTENT }) : result();
     }
     if (isPageUp(code)) return result({ ...view, panelIndex: gridPage(layout, index, KEY.UP, ROWS_PER_PAGE - 2) });
     if (isPageDown(code)) return result({ ...view, panelIndex: gridPage(layout, index, KEY.DOWN, ROWS_PER_PAGE - 2) });
@@ -182,8 +185,8 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     // Expanded forecast: the days are two columns of FORECAST_COLUMN rows; arrows move between
     // them and the focused day fills the panel above. Index -1 is the indoor strip, above the days.
     // panelNodes: { days, indoor } (how many days are shown, and whether there is an indoor strip).
-    if (view.page === 'home' && view.region === 'forecast') {
-        if (back || code === KEY.ENTER) return result({ ...view, region: 'weather' });
+    if (View.inForecast(view)) {
+        if (back || code === KEY.ENTER) return result({ ...view, region: REGION.WEATHER });
         const info = panelNodes && typeof panelNodes.days === 'number' ? panelNodes : { days: 0, indoor: false };
         const index = Math.min(typeof view.forecastIndex === 'number' ? view.forecastIndex : 0, info.days - 1);
         const go = next => result({ ...view, forecastIndex: next });
@@ -202,10 +205,10 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
     }
     // Light settings: Up/Down choose a row, Left/Right (or Channel Up/Down) adjust it, OK switches
     // the light on or off from any row, Back closes. panelNodes: the row names.
-    if (view.page === 'home' && view.region === 'light') {
+    if (View.inLight(view)) {
         const rows = panelNodes || [];
         const row = rows[Math.min(view.lightRow || 0, rows.length - 1)];
-        if (back) return result({ ...view, region: 'content' });
+        if (back) return result({ ...view, region: REGION.CONTENT });
         if (code === KEY.UP || code === KEY.DOWN) {
             const next = Math.max(0, Math.min(rows.length - 1, (view.lightRow || 0) + (code === KEY.UP ? -1 : 1)));
             return result({ ...view, lightRow: next });
@@ -217,19 +220,19 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
         if (code === KEY.ENTER) return result(null, 'lightToggle');
         return null;
     }
-    if (view.page === 'home' && view.region === 'weather') {
-        if (back || code === KEY.UP) return result({ ...view, region: 'tabs' });
+    if (View.inWeather(view)) {
+        if (back || code === KEY.UP) return result({ ...view, region: REGION.TABS });
         if (code === KEY.RIGHT && rowCount) return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
-        if (code === KEY.ENTER) return result({ ...view, region: 'forecast', forecastIndex: 0 });
+        if (code === KEY.ENTER) return result({ ...view, region: REGION.FORECAST, forecastIndex: 0 });
         if (code === KEY.LEFT || code === KEY.DOWN) return result();
         return null;
     }
 
-    if (view.region === 'panel') {
-        if (back) return result({ ...view, region: 'content' });
+    if (View.inPanel(view)) {
+        if (back) return result({ ...view, region: REGION.CONTENT });
         if (panelNodes && panelNodes.length && panelNodes[0].line !== undefined) return handlePanelGridKey(view, code, panelNodes, result);
         if (panelNodes && panelNodes.length) return handleTreeKey(view, code, panelNodes, result);
-        if (code === KEY.LEFT) return result({ ...view, region: 'content' });
+        if (code === KEY.LEFT) return result({ ...view, region: REGION.CONTENT });
         if (code === KEY.UP) return result(null, 'scrollUp');
         if (code === KEY.DOWN) return result(null, 'scrollDown');
         if (isPageUp(code)) return result(null, 'pageUp');
@@ -238,14 +241,14 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
         return null;
     }
     if (back) {
-        if (view.page === 'diagnostics') return result(showPage(view, 'dirigera'));
-        if (view.region === 'content') return result({ ...view, region: 'tabs' });
+        if (view.page === PAGE.DIAGNOSTICS) return result(showPage(view, PAGE.DIRIGERA));
+        if (View.inContent(view)) return result({ ...view, region: REGION.TABS });
         return result(null, 'quit');
     }
-    if (view.region === 'tabs') {
+    if (View.inTabs(view)) {
         if (code === KEY.LEFT) return result(selectTab(view, wrap(view.tabIndex, -1, TABS.length)));
         if (code === KEY.RIGHT) return result(selectTab(view, wrap(view.tabIndex, 1, TABS.length)));
-        if (code === KEY.DOWN && view.page === 'home') return result({ ...view, region: 'weather' });
+        if (code === KEY.DOWN && View.onHome(view)) return result({ ...view, region: REGION.WEATHER });
         if (code === KEY.DOWN && rowCount) {
             return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
         }
@@ -253,11 +256,11 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
         return null;
     }
     if (Array.isArray(layout)) return handleGridKey(view, code, layout, result);
-    if (code === KEY.UP) return result(view.rowIndex > 0 ? { ...view, rowIndex: view.rowIndex - 1 } : { ...view, region: 'tabs' });
+    if (code === KEY.UP) return result(view.rowIndex > 0 ? { ...view, rowIndex: view.rowIndex - 1 } : { ...view, region: REGION.TABS });
     if (code === KEY.DOWN) return result({ ...view, rowIndex: Math.min(view.rowIndex + 1, Math.max(rowCount - 1, 0)) });
     if (isPageUp(code)) return result({ ...view, rowIndex: Math.max(view.rowIndex - ROWS_PER_PAGE, 0) });
     if (isPageDown(code)) return result({ ...view, rowIndex: Math.min(view.rowIndex + ROWS_PER_PAGE, Math.max(rowCount - 1, 0)) });
-    if (code === KEY.LEFT) return result({ ...view, region: 'tabs' });
+    if (code === KEY.LEFT) return result({ ...view, region: REGION.TABS });
     if (code === KEY.RIGHT) return result(focusPanel(view));
     if (code === KEY.ENTER) return result(null, 'activate');
     return null;

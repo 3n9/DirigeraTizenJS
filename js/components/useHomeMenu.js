@@ -1,8 +1,9 @@
 import { useState, useRef, useLayoutEffect, useEffect } from 'preact/hooks';
 import { KEY } from '../nav.js';
+import View from '../view.js';
 
 const IDLE_MS = 60 * 1000;
-const eligible = view => view.page === 'home' && view.region !== 'forecast' && view.region !== 'light' && !view.editing;
+const eligible = view => View.onHome(view) && !View.inForecast(view) && !View.inLight(view) && !view.editing;
 
 // Visibility is separate from navigation: waking the menu never changes focus or runs an action.
 export function useHomeMenu(view) {
@@ -65,8 +66,7 @@ export function useHomeMenu(view) {
                 arm();
                 return consume();
             }
-            const atHomeTab = current.current.page === 'home' && current.current.region === 'tabs' && current.current.tabIndex === 0;
-            if (atHomeTab && event.keyCode === KEY.ENTER) {
+            if (View.atHomeTab(current.current) && event.keyCode === KEY.ENTER) {
                 blockedKey.current = event.keyCode;
                 hide();
                 return consume();
