@@ -92,7 +92,8 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
                     <div class="weather__summary">
                         <p class="weather__temp">{Weather.degrees(current.temperature, unit)}</p>
                         <p class="weather__cond">{now.text}</p>
-                        <p class="weather__feels">Feels like {Weather.degrees(current.apparent, unit)} · H {Weather.degrees(today && today.max, unit)} L {Weather.degrees(today && today.min, unit)}</p>
+                        <p class="weather__feels">{Forecast.feelsDifferent(current.temperature, current.apparent)
+                            ? 'Feels like ' + Weather.degrees(current.apparent, unit) + ' · ' : ''}H {Weather.degrees(today && today.max, unit)} L {Weather.degrees(today && today.min, unit)}</p>
                     </div>
                 </div>
                 <OutdoorStats current={current} hours={hours} unit={unit} />

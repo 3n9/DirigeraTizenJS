@@ -26,6 +26,9 @@ const LONG_PRESS_MS = 600;
 // key as repeated press/release pairs, which must not read as many short presses.
 const RELEASE_GRACE_MS = 250;
 const TOAST_DURATION_MS = 6000;
+// The expanded forecast closes after this long without a key press, so an always-on screen
+// returns to the dashboard (and its moving clock) instead of keeping one view for hours.
+const FORECAST_IDLE_MS = 10 * 60 * 1000;
 
 // The rows of a light's settings, in order.
 const lightRows = device => (device
@@ -245,9 +248,26 @@ export function App({ store, platform }) {
     // not the one from the last render.
     const latestView = useRef(view);
     latestView.current = view;
+    const forecastIdle = useRef(null);
+    const armForecastIdle = () => {
+        clearTimeout(forecastIdle.current);
+        forecastIdle.current = setTimeout(() => {
+            if (latestView.current.region !== 'forecast') return;
+            const next = { ...latestView.current, region: 'weather' };
+            latestView.current = next;
+            setView(next);
+        }, FORECAST_IDLE_MS);
+    };
+    useEffect(() => {
+        if (view.region === 'forecast') armForecastIdle();
+        else clearTimeout(forecastIdle.current);
+    }, [view.region]);
+    useEffect(() => () => clearTimeout(forecastIdle.current), []);
+
     const onKey = useRef(null);
     onKey.current = event => {
         const current = latestView.current;
+        if (current.region === 'forecast') armForecastIdle(); // any key keeps the forecast open
         // OK held on a device tile. While a hold is under way every OK press belongs to it (key
         // repeats, or press/release pairs), including after the settings have opened.
         if (event.keyCode === Nav.KEY.ENTER && hold.current) {

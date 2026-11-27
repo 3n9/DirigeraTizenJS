@@ -91,6 +91,7 @@ assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, l
     const shown = Array.from(fresh.querySelectorAll('.hourly .hourly__temp')).map(node => node.textContent);
     assert.deepStrictEqual(shown, ['6°C', '7°C', '8°C', '9°C', '10°C', '11°C'], 'only hours still ahead');
     assert(/^Updated /.test(text(fresh, '.weather__updated')));
+    assert.strictEqual(text(fresh, '.weather__feels'), 'H 5°C L -1°C', 'feels-like is left out when within 3°');
     assert.strictEqual(fresh.querySelector('.weather__updated.stale'), null);
     const failed = card({ error: 'No internet connection.' });
     assert(/^Update failed · from \d\d:\d\d$/.test(text(failed, '.weather__updated.stale')), 'an old forecast is flagged');

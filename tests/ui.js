@@ -806,7 +806,7 @@ async function run() {
   assert.strictEqual($('.weather__hourly').getAttribute('aria-label'), 'Hourly forecast');
   assert.strictEqual($('.weather__hourly').nextElementSibling.className, 'weather__inside',
     'Inside follows the hourly forecast');
-  assert(/H 4°C L -1°C/.test(text('.weather__feels')));
+  assert.strictEqual(text('.weather__feels'), 'Feels like -1°C · H 4°C L -1°C', 'feels-like shows when 3° or more off');
   assert.strictEqual($('.weather-hint'), null, 'the weather card has no forecast hint');
   await press(K.DOWN);
   assert($('.weather.focused'), 'Down from Home menu focuses weather even without paired devices');
@@ -855,6 +855,22 @@ async function run() {
   document.querySelectorAll('.day-row')[5].click();
   await settle();
   assert.strictEqual(focusedDay(), 5, 'a click chooses a day');
+  // Ten minutes without a key close the forecast; each key starts the ten minutes again. The
+  // timer is captured rather than waited for.
+  const realTimeout = window.setTimeout;
+  const idle = [];
+  window.setTimeout = (callback, delay) => {
+    if (delay === 10 * 60 * 1000) { idle.push(callback); return 0; }
+    return realTimeout(callback, delay);
+  };
+  await press(K.DOWN);
+  window.setTimeout = realTimeout;
+  assert.strictEqual(idle.length, 1, 'a key in the forecast restarts the idle timer');
+  idle[0]();
+  await settle();
+  assert($('.weather.focused') && !$('.day-row'), 'after ten idle minutes the dashboard returns');
+  await press(K.ENTER);
+  assert($('.day-row'), 'open again');
   await press(K.BACK);
   assert($('.weather.focused'), 'Back returns to the weather card');
   $('.weather').click();
