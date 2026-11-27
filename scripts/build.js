@@ -14,6 +14,8 @@ const WGT = path.join(buildDir, 'DirigeraJS.wgt');
 // Everything the WGT needs besides the bundle. The service and shared code ship as source.
 const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'shared', 'licenses'];
 
+const PREVIEW_DEBUG = path.join(root, 'js', 'components', 'preview-debug.js');
+
 function bundleOptions(overrides) {
   return Object.assign({
     entryPoints: [path.join(root, 'js', 'main.jsx')],
@@ -52,7 +54,9 @@ function packageWgt() {
 
 async function serve() {
   // index.html and css come straight from the project; app.js is rebuilt in memory per request.
-  const context = await esbuild.context(bundleOptions({ outfile: path.join(root, 'app.js'), sourcemap: 'inline', write: false }));
+  // The preview also loads Preact's development checks (warnings in the browser console).
+  const context = await esbuild.context(bundleOptions({ outfile: path.join(root, 'app.js'), sourcemap: 'inline', write: false,
+    inject: [PREVIEW_DEBUG] }));
   const server = await context.serve({ servedir: root, host: '127.0.0.1', port: 8000 });
   console.log('Browser preview (sample data): http://' + server.hosts[0] + ':' + server.port + '/');
 }
@@ -73,4 +77,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { bundleOptions };
+module.exports = { bundleOptions, PREVIEW_DEBUG };

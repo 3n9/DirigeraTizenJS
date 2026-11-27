@@ -160,6 +160,8 @@ Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVI
 
 The layout fills the viewport and adapts to narrower browser windows.
 
+The preview also loads `preact/debug`, so Preact reports mistakes (bad keys, hook misuse, invalid nesting) in the browser console. The TV build leaves it out; `tests/ui.js` checks that.
+
 ## Build and install
 
 ```sh
@@ -218,6 +220,8 @@ Both sides use **trusted** message ports, so only apps signed with the same cert
 npm install   # once
 npm test      # lint + all test files below
 ```
+
+The lint also checks hooks (`eslint-plugin-react-hooks`: the rules of hooks and effect dependencies).
 
 `tests/store.js` drives the store against a scripted fake platform: token restore and orphan removal, address changes and reset, certificate trust and change, rejected tokens, one-operation-at-a-time, every pairing phase including cancellation and storage failure, and heartbeat reporting. `tests/tizen-platform.js` checks the Tizen wiring with a fake `tizen` object: trusted ports only, service launch on first call, reply matching, timeouts, quit, and that the token never reaches `localStorage`. `tests/nav.js` checks remote navigation region by region (tabs and lists, theme gallery, Home tiles, light settings, weather card, expanded forecast) and its edge cases; `tests/view.js` the page and region helpers and `focusChanged`; `tests/hints.js` the footer hints and connection chip; `tests/long-press.js` the OK hold with a fake clock (short and long presses, key repeats, press/release pairs); `tests/engine.js` the browser-engine estimate; `tests/moon.js` the moon phases and icons. `tests/ui.js` checks row building and the details pane's nodes directly, then runs the real esbuild bundle in jsdom (browser-preview mode) with remote key codes: tabs, text entry save/cancel, theme tree and persistence, mouse clicks, Diagnostics, sample pairing, and two-step Forget. It also checks that the bundle parses as ES2018. `tests/climate.js` checks the indoor-climate summaries, sensor merging, warnings, detail rows, strip readings and VOC trends. `tests/forecast.js` checks the expanded forecast's scale, bars, rain display, summary sentences, alerts and chart geometry; `tests/advice.js` the airing advice. `tests/themes.js` checks the contrast rules of every theme (`node tests/themes.js --report` prints each theme's margin). `tests/credentials.js` checks KeyManager loading, replacement, and removal without a plaintext fallback. `tests/pairing.js` checks pairing retry, cancellation, and expiry without a network socket. `tests/smoke.js` starts a fake HTTPS hub and covers certificate pinning before request bytes, PKCE pairing, inventory, HTTP parsing, and mDNS packet parsing; it needs `openssl` and permission to listen on `127.0.0.1`.
 

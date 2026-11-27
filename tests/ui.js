@@ -230,6 +230,7 @@ assert.strictEqual(treeKey(3, K.BACK).view.region, 'content');
 // ---------- bundle ----------
 const bundle = esbuild.buildSync(bundleOptions({ write: false })).outputFiles[0].text;
 espree.parse(bundle, { ecmaVersion: 2018, sourceType: 'script' }); // Chrome 63 parses ES2018 syntax
+assert(!bundle.includes('Invalid type passed to createElement'), 'preact/debug is for the browser preview only, not the TV build');
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<script src="app.js"></script>', '');
 const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
