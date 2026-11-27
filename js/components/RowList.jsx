@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useKeepInView } from './useKeepInView.js';
 import { KEY } from '../nav.js';
 import Model from '../model.js';
 
@@ -41,10 +42,7 @@ function TextEntry({ field, initial, onFinish }) {
 }
 
 function Row({ row, focused, editing, initialValue, onClick, onFinishEdit }) {
-    const element = useRef(null);
-    useEffect(() => {
-        if (focused && !editing && element.current && element.current.scrollIntoView) element.current.scrollIntoView(false);
-    }, [focused, editing]);
+    const element = useKeepInView(focused, { alignToTop: false, when: !editing });
 
     const hasSwitch = typeof row.toggle === 'boolean';
     const className = 'row' + (focused ? ' focused' : '') + (row.busy ? ' busy' : row.disabled ? ' disabled' : '') +

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { groupedFingerprint } from '../rows.js';
 import Themes from '../themes.js';
 import { Icon } from './Icon.jsx';
+import { useKeepInView } from './useKeepInView.js';
 import { deviceCounts } from '../tree.js';
 
 const pad = value => (value < 10 ? '0' : '') + value;
@@ -43,16 +44,8 @@ function browserEngine() {
     ].filter(Boolean).join(' · ');
 }
 
-// Keeps a focused element of the panel in view.
-function useKeepInView(focused) {
-    const element = useRef(null);
-    useEffect(() => {
-        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
-    return element;
-}
-
 // A miniature of the theme: page, top bar with accent, a tile that is on and one that is off.
+// Not useKeepInView: the card scrolls its whole group (or the panel top) into view instead.
 function ThemeCard({ card, focused, onClick }) {
     const element = useRef(null);
     useLayoutEffect(() => { // before paint, so the panel does not jump

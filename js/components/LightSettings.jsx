@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useKeepInView } from './useKeepInView.js';
 import { Icon } from './Icon.jsx';
 import Colors from '../colors.js';
 
@@ -10,10 +10,7 @@ function warmthWord(kelvin, range) {
 }
 
 function SettingRow({ focused, adjustable, label, value, onClick, children }) {
-    const element = useRef(null);
-    useLayoutEffect(() => {
-        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
+    const element = useKeepInView(focused, { layout: true });
     return (
         <div ref={element} class={'light-row' + (focused ? ' focused' : '') + (adjustable ? ' adjustable' : '')} role="button" onClick={onClick}>
             <div class="light-row-head">

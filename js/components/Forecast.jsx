@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import Forecast from '../forecast.js';
@@ -8,6 +7,7 @@ import Temperature from '../temperature.js';
 import Moon from '../moon.js';
 import { Icon, WeatherIcon } from './Icon.jsx';
 import { useNow } from './time.js';
+import { useKeepInView } from './useKeepInView.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -44,10 +44,7 @@ function IndoorDetails({ sensors, trends, unit }) {
 // Inside, in one line: each sensor's room with its readings as icons, coloured only when a
 // reading needs attention. Focus it (Up from the first days) for every reading.
 function IndoorStrip({ sensors, unit, focused, onSelect }) {
-    const element = useRef(null);
-    useLayoutEffect(() => {
-        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
+    const element = useKeepInView(focused, { layout: true });
     return (
         <section ref={element} class={'indoor-strip' + (focused ? ' focused' : '')} role="button" aria-label="Inside" onClick={onSelect}>
             <h2 class="caption">Inside</h2>
@@ -72,10 +69,7 @@ function IndoorStrip({ sensors, unit, focused, onSelect }) {
 const barColour = celsius => 'hsl(' + Forecast.hue(celsius) + ', 70%, var(--wx-bar-l))';
 
 function DayRow({ day, index, range, current, unit, alerts, focused, onSelect }) {
-    const element = useRef(null);
-    useLayoutEffect(() => {
-        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
+    const element = useKeepInView(focused, { layout: true });
     const span = Forecast.bar(day, range);
     const rain = Forecast.rain(day);
     const weekend = Forecast.isWeekend(day.date);

@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { useNow, format } from './time.js';
+import { useKeepInView } from './useKeepInView.js';
 import { ForecastDetails } from './Forecast.jsx';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
@@ -62,10 +63,7 @@ function OutdoorStats({ current, hours, unit }) {
 }
 
 function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onClick }) {
-    const element = useRef(null);
-    useEffect(() => {
-        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
+    const element = useKeepInView(focused);
     // Redrawn every minute, so the hours that have passed drop out even when no new forecast arrives.
     const clock = useNow();
     const className = 'weather' + (focused ? ' focused' : '');
@@ -117,10 +115,7 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
 }
 
 function Tile({ tile, focused, onClick }) {
-    const element = useRef(null);
-    useEffect(() => {
-        if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
+    const element = useKeepInView(focused);
     const kind = tile.id === 'scene' ? ' chip' : '';
     const className = 'tile tile-' + tile.id + kind + (tile.on ? ' on' : '') + (tile.disabled ? ' disabled' : '') + (focused ? ' focused' : '');
     if (tile.id === 'scene') {
