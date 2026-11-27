@@ -793,8 +793,7 @@ async function run() {
   assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com');
   assert.strictEqual($('.forecast-expanded-head button'), null);
   assert(document.querySelectorAll('.forecast-expanded-symbol.snow').length > 0, 'snow symbols use the larger icon sizing');
-  assert(/Precipitation 0\.2 mm/.test(text('.forecast-expanded-grid')));
-  assert(/Peak chance 25%/.test(text('.forecast-expanded-grid')));
+  assert(/Precip\. 25% · 0\.2 mm/.test(text('.forecast-expanded-grid')), 'peak chance and amount on one line');
   const expandedGrid = $('.forecast-expanded-body');
   let forecastScroll = 0;
   Object.defineProperty(expandedGrid, 'clientHeight', { value: 200 });

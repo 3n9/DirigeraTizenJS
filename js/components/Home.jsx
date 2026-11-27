@@ -140,12 +140,9 @@ function IndoorDetails({ sensors, trends, unit }) {
                 {sensors.map(sensor => (
                     <div key={sensor.id} class={'indoor-card' + (sensor.reachable ? '' : ' dim')}>
                         <div class="indoor-card-head">
-                            <span class="tile-icon"><Icon name="sensor" /></span>
-                            <div>
-                                <div class="indoor-card-name">{sensor.roomName || sensor.name}</div>
-                                {sensor.roomName && shared(sensor) ? <div class="indoor-card-room">{sensor.name}</div> : null}
-                                {sensor.reachable ? null : <div class="indoor-card-room">Unreachable</div>}
-                            </div>
+                            <span class="indoor-card-name">{sensor.roomName || sensor.name}</span>
+                            {sensor.roomName && shared(sensor) ? <span class="indoor-card-room">{sensor.name}</span> : null}
+                            {sensor.reachable ? null : <span class="indoor-card-room">Unreachable</span>}
                         </div>
                         <dl class="indoor-rows">
                             {Climate.details(sensor, trends[sensor.id] && trends[sensor.id].trend, unit).map(row => [
@@ -190,8 +187,7 @@ function ForecastDetails({ weather, location, sensors, trends, unit, forecastRef
                                     title={condition.text}>{condition.symbol}</div>
                                 <div class="forecast-expanded-condition">{condition.text}</div>
                                 <div class="forecast-expanded-temp">{Weather.degrees(day.max, unit)} / {Weather.degrees(day.min, unit)}</div>
-                                <div class="forecast-expanded-precip">Precipitation {amount}</div>
-                                <div class="forecast-expanded-chance">Peak chance {chance}</div>
+                                <div class="forecast-expanded-precip">Precip. {chance} · {amount}</div>
                             </div>
                         );
                     })}

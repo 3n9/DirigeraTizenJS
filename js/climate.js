@@ -150,7 +150,8 @@ function warnings(inventory) {
 
 const ARROWS = { up: ' ↑', down: ' ↓', steady: '' };
 
-// Rows for the expanded forecast's "Indoors" cards: [{ label, value, note }].
+// Rows for the expanded forecast's "Indoors" cards: [{ label, value, note }]. Battery levels are left
+// out (the Dirigera tab lists them, and a low one shows as a warning on Home).
 function details(device, trend, unit) {
     const r = device.sensor;
     const rows = [];
@@ -160,7 +161,6 @@ function details(device, trend, unit) {
     if (isNumber(r.pm25)) rows.push({ label: 'PM2.5', value: micrograms(r.pm25), note: level({ pm25: r.pm25 }) });
     if (isNumber(r.co2)) rows.push({ label: 'CO₂', value: ppm(r.co2), note: level({ co2: r.co2 }) });
     if (isNumber(r.voc)) rows.push({ label: 'VOC index', value: Math.round(r.voc) + (ARROWS[trend] || ''), note: '100 = usual' });
-    if (isNumber(r.battery)) rows.push({ label: 'Battery', value: percent(r.battery), note: r.battery <= LIMITS.batteryLow ? 'Low' : '' });
     return rows;
 }
 

@@ -47,7 +47,7 @@ assert.deepStrictEqual(Climate.details(sensors[0], 'up'), [
   { label: 'PM2.5', value: '4 µg/m³', note: 'Good' },
   { label: 'VOC index', value: '102 ↑', note: '100 = usual' }
 ]);
-assert.deepStrictEqual(Climate.details(sensors[2]).map(row => row.label + ' ' + row.note), ['Temperature ', 'Humidity Comfortable', 'Battery Low']);
+assert.deepStrictEqual(Climate.details(sensors[2]).map(row => row.label + ' ' + row.note), ['Temperature ', 'Humidity Comfortable'], 'no battery row: the Dirigera tab shows battery levels');
 assert.strictEqual(Climate.shortText(sensors[1]), '22.3°C · 41% · PM2.5 6 · CO₂ 1180');
 assert.strictEqual(Climate.shortText(sensors[1], 'F'), '72.1°F · 41% · PM2.5 6 · CO₂ 1180');
 
@@ -96,7 +96,7 @@ assert.deepStrictEqual([combined[0].battery, combined[0].sensor.battery], [80, 8
 const split = { devices: [part('a', 'TIMMERFLOTTE', { temperature: 19.6, battery: 12 }, { relationId: 'x' }),
   part('b', 'TIMMERFLOTTE', { humidity: 52 }, { relationId: 'x' })] };
 assert.strictEqual(Climate.sensorsOf(split).length, 1);
-assert.deepStrictEqual(Climate.details(Climate.sensorsOf(split)[0]).map(row => row.label), ['Temperature', 'Humidity', 'Battery'],
+assert.deepStrictEqual(Climate.details(Climate.sensorsOf(split)[0]).map(row => row.label), ['Temperature', 'Humidity'],
   'one card with both readings');
 
 console.log('Climate tests passed');
