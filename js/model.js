@@ -23,6 +23,7 @@ function normalize(saved) {
         timeFormat: saved.timeFormat === '24' ? '24' : '12',
         showSeconds: saved.showSeconds === true,
         navigationSounds: saved.navigationSounds === true,
+        navigationSoundLevel: ['low', 'medium', 'high'].indexOf(saved.navigationSoundLevel) >= 0 ? saved.navigationSoundLevel : 'medium',
         screenMovement: saved.screenMovement !== false
     };
 }
@@ -32,6 +33,7 @@ function publicState(settings) {
     return { address: settings.address, fingerprint: settings.fingerprint, title: normalizeTitle(settings.title),
         location: settings.location, theme: settings.theme, temperatureUnit: settings.temperatureUnit,
         timeFormat: settings.timeFormat, showSeconds: settings.showSeconds, navigationSounds: settings.navigationSounds,
+        navigationSoundLevel: settings.navigationSoundLevel,
         screenMovement: settings.screenMovement };
 }
 

@@ -36,7 +36,7 @@ function fakePlatform(options) {
       }
     },
     loadSettings: () => Object.assign({ address: '', fingerprint: null, token: null, title: 'DIRIGERA', location: '', theme: 'midnight',
-      temperatureUnit: 'C', timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true }, opts.settings),
+      temperatureUnit: 'C', timeFormat: '12', showSeconds: false, navigationSounds: false, navigationSoundLevel: 'medium', screenMovement: true }, opts.settings),
     saveSettings: settings => platform.saved.push(JSON.parse(JSON.stringify(settings))),
     directHttpsTest: (address, callback) => callback(null, { status: 200 }),
     cached: Object.assign({}, opts.cached),
@@ -270,6 +270,15 @@ test('navigation sounds stay off by default and persist when enabled', () => {
   assert.strictEqual(platform.saved[platform.saved.length - 1].navigationSounds, true);
   store.setNavigationSounds('true');
   assert.strictEqual(state.settings.navigationSounds, true);
+});
+
+test('navigation sound level persists and rejects invalid levels', () => {
+  const { platform, store, state } = setup({});
+  assert.strictEqual(state.settings.navigationSoundLevel, 'medium');
+  store.setNavigationSoundLevel('high');
+  assert.strictEqual(platform.saved[platform.saved.length - 1].navigationSoundLevel, 'high');
+  store.setNavigationSoundLevel('invalid');
+  assert.strictEqual(state.settings.navigationSoundLevel, 'high');
 });
 
 test('screen movement preference persists and rejects non-booleans', () => {

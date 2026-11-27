@@ -21,7 +21,11 @@ function settingsRows(state) {
         { key: 'temperatureUnit', id: 'temperatureUnit', section: 'App', title: 'Temperature unit',
             detail: 'Applies to weather and indoor sensors', value: settings.temperatureUnit === 'F' ? '°F' : '°C' },
         { key: 'accessibility', id: 'accessibility', section: 'Accessibility', title: 'Navigation sounds',
-            toggle: settings.navigationSounds, detail: 'Plays a quiet tick when remote focus moves' },
+            toggle: settings.navigationSounds, detail: 'Plays feedback for navigation and actions' },
+        { key: 'soundLevel', id: 'soundLevel', section: 'Accessibility', title: 'Sound level',
+            detail: 'Changes app sounds without changing TV volume', value: capitalize(settings.navigationSoundLevel || 'medium') },
+        { key: 'testSound', id: 'testSound', section: 'Accessibility', title: 'Test sound',
+            detail: 'Preview the selected level, even when navigation sounds are off' },
         { key: 'rooms', id: 'placeholder', section: 'Coming later', title: 'Room preferences', detail: 'Coming in a later release', disabled: true },
         { key: 'accessories', id: 'placeholder', section: 'Coming later', title: 'Accessory preferences', detail: 'Coming in a later release', disabled: true }
     ];

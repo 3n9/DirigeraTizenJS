@@ -19,7 +19,7 @@ const K = Nav.KEY;
 
 // ---------- model ----------
 assert.deepStrictEqual(Model.normalize({}), { address: '', fingerprint: null, token: null, title: 'DIRIGERA', location: '', theme: 'midnight',
-  temperatureUnit: 'C', timeFormat: '12', showSeconds: false, navigationSounds: false, screenMovement: true });
+  temperatureUnit: 'C', timeFormat: '12', showSeconds: false, navigationSounds: false, navigationSoundLevel: 'medium', screenMovement: true });
 assert.strictEqual(Model.normalize({ temperatureUnit: 'F' }).temperatureUnit, 'F');
 assert.strictEqual(Model.normalize({ temperatureUnit: 'fahrenheit' }).temperatureUnit, 'C');
 assert.strictEqual(Model.normalize({ screenMovement: false }).screenMovement, false);
@@ -122,7 +122,7 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'movement', 'temperatureUnit', 'accessibility', 'placeholder', 'placeholder']);
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'movement', 'temperatureUnit', 'accessibility', 'soundLevel', 'testSound', 'placeholder', 'placeholder']);
 assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6, 9].map(index => settingsSection(baseState, index)),
   [null, 'theme', 'clock', null, null, null, null, null]);
 assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[6].toggle, false);
@@ -253,6 +253,21 @@ const { window } = dom;
 const { document } = window;
 window.console.log = () => {};
 window.XMLHttpRequest = function () { throw new Error('Preview must not open a hub request'); };
+const audioTicks = [];
+window.AudioContext = class {
+  constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+  createOscillator() {
+    const source = { frequency: { setValueAtTime(value) { source.pitch = value; } },
+      connect() {}, disconnect() {}, start() { audioTicks.push(source.pitch); },
+      stop() { if (source.onended) source.onended(); } };
+    return source;
+  }
+  createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    connect() {}, disconnect() {} }; }
+  suspend() { this.state = 'suspended'; return Promise.resolve(); }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  close() { this.state = 'closed'; return Promise.resolve(); }
+};
 window.eval(bundle);
 
 const settle = (ms) => new Promise(resolve => setTimeout(resolve, ms || 0));
@@ -508,16 +523,48 @@ async function run() {
 
   document.querySelectorAll('.tab')[1].click();
   await settle();
+  assert.strictEqual(audioTicks.length, 0, 'sounds are off by default');
   row('Navigation sounds').click();
   await settle();
   assert.strictEqual($('.panel'), null, 'Navigation sounds does not open a pane');
-  assert(/quiet tick/.test(row('Navigation sounds').textContent));
+  assert(/feedback/.test(row('Navigation sounds').textContent));
   assert.strictEqual(row('Navigation sounds').querySelector('.switch-label').textContent, 'On');
   assert.strictEqual(row('Navigation sounds').getAttribute('aria-pressed'), 'true');
   assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, true);
+  assert.deepStrictEqual(audioTicks, [1040], 'enabling sounds plays confirmation');
+  document.querySelectorAll('.tab')[0].click();
+  await settle();
+  await press(K.DOWN); await press(K.RIGHT); await press(K.DOWN);
+  assert.strictEqual(text('.tile.focused .tile-title'), 'Coffee machine');
+  let beforeDevicePress = audioTicks.length;
+  key('keydown', K.ENTER);
+  assert.strictEqual(audioTicks.length, beforeDevicePress + 1, 'device feedback is immediate on keydown');
+  key('keyup', K.ENTER);
+  await settle(300);
+  assert.strictEqual(audioTicks.length, beforeDevicePress + 1, 'delayed device action does not duplicate the sound');
+  // Restore the outlet so later tests see the original sample state.
+  await press(K.ENTER); await settle(300);
+  document.querySelectorAll('.tab')[1].click();
+  await settle();
+  await press(K.DOWN);
+  assert.strictEqual(focusedTitle(), 'Navigation sounds');
+  await press(K.DOWN);
+  assert.strictEqual(audioTicks[audioTicks.length - 1], 780, 'remote focus movement plays feedback');
+  await press(K.UP);
+  const ticksBeforeDisable = audioTicks.length;
   await press(K.ENTER);
+  assert.strictEqual(audioTicks.length, ticksBeforeDisable, 'disabling sounds stays silent');
   assert.strictEqual(row('Navigation sounds').querySelector('.switch-label').textContent, 'Off');
   assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, false);
+  row('Sound level').click();
+  await settle();
+  assert.strictEqual(saved('dirigerajs.preview.settings').navigationSoundLevel, 'high');
+  assert.strictEqual(row('Sound level').querySelector('.row-value').textContent, 'High');
+  const beforeTestSound = audioTicks.length;
+  row('Test sound').click();
+  await settle();
+  assert.strictEqual(audioTicks.length, beforeTestSound + 1, 'test sound plays once while feedback is off');
+  assert.strictEqual(saved('dirigerajs.preview.settings').navigationSounds, false, 'preview does not enable navigation sounds');
 
   row('Screen movement').click();
   await settle();

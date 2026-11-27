@@ -88,7 +88,18 @@ export function App({ store, platform }) {
     const [hiddenToastId, setHiddenToastId] = useState(0);
     const latestNoticeId = state.logs.length ? state.logs[0].id : 0;
     const navigationSound = useRef(null);
-    if (!navigationSound.current) navigationSound.current = NavigationSound.create(window);
+    if (!navigationSound.current) navigationSound.current = NavigationSound.create(window, message => store.notice('Navigation audio: ' + message, 'error'));
+    useLayoutEffect(() => {
+        navigationSound.current.configure(settings.navigationSounds, settings.navigationSoundLevel);
+    }, [settings.navigationSounds, settings.navigationSoundLevel]);
+    useEffect(() => {
+        const audio = navigationSound.current;
+        const visibility = () => audio.setVisible(!document.hidden);
+        visibility();
+        document.addEventListener('visibilitychange', visibility);
+        return () => { document.removeEventListener('visibilitychange', visibility); audio.dispose(); };
+    }, []);
+    const feedback = (kind, repeat) => navigationSound.current.play(kind || 'move', repeat);
     const [, setTick] = useState(0); // redraw for timed text (forget confirmation, pairing countdown)
 
     const rows = buildRows(view.page, state, view, Date.now());
@@ -145,6 +156,7 @@ export function App({ store, platform }) {
 
     function finishEdit(field, commit, value) {
         setView(current => ({ ...current, editing: null }));
+        feedback(commit ? 'action' : 'back');
         if (!commit) return;
         if (field === 'address') store.setAddress(value);
         else if (field === 'title') store.setTitle(value);
@@ -159,7 +171,20 @@ export function App({ store, platform }) {
         clock: () => setView(openSection),
         movement: () => store.setScreenMovement(!settings.screenMovement),
         temperatureUnit: () => store.setTemperatureUnit(settings.temperatureUnit === 'F' ? 'C' : 'F'),
-        accessibility: () => store.setNavigationSounds(!settings.navigationSounds),
+        accessibility: () => {
+            const enabled = !settings.navigationSounds;
+            navigationSound.current.configure(enabled, settings.navigationSoundLevel);
+            store.setNavigationSounds(enabled);
+            if (enabled) feedback('action');
+        },
+        soundLevel: () => {
+            const levels = ['low', 'medium', 'high'];
+            const level = levels[(levels.indexOf(settings.navigationSoundLevel || 'medium') + 1) % levels.length];
+            navigationSound.current.configure(settings.navigationSounds, level);
+            store.setNavigationSoundLevel(level);
+            navigationSound.current.test();
+        },
+        testSound: () => navigationSound.current.test(),
         scan: store.scan,
         pick: row => store.pickHub(row.hub),
         status: store.checkStatus,
@@ -176,9 +201,12 @@ export function App({ store, platform }) {
         direct: store.directHttpsTest
     };
 
-    function activate(row) {
+    function activate(row, silent) {
         const action = row && !row.disabled && actions[row.id];
-        if (action) action(row);
+        if (action) {
+            if (!silent && ['accessibility', 'soundLevel', 'testSound'].indexOf(row.id) < 0) feedback('action');
+            action(row);
+        }
     }
 
     const findDevice = id => (state.inventory ? state.inventory.devices.filter(device => device.id === id)[0] || null : null);
@@ -190,10 +218,11 @@ export function App({ store, platform }) {
         const device = findDevice(tile.deviceId);
         const rowsOfLight = lightRows(device);
         if (rowsOfLight.length < 2) {
-            if (fromHold) activate(tile);
+            if (fromHold) activate(tile, true);
             else if (device) store.notice(device.name + ' has no brightness or warmth to set.');
             return;
         }
+        if (!fromHold) feedback('action');
         const next = Nav.openLight(latestView.current, device.id, rowsOfLight);
         latestView.current = next;
         setView(next);
@@ -221,6 +250,8 @@ export function App({ store, platform }) {
             const tile = rows[Math.min(current.rowIndex, rows.length - 1)];
             if (tile && tile.id === 'device') {
                 event.preventDefault();
+                // Acknowledge the press immediately; the device action still waits to distinguish a hold.
+                if (!tile.disabled) feedback('action');
                 const pressed = { tile, fired: false, releaseTimer: null, longTimer: null };
                 pressed.longTimer = setTimeout(() => { pressed.fired = true; openLightSettings(tile, true); }, LONG_PRESS_MS);
                 hold.current = pressed;
@@ -245,9 +276,15 @@ export function App({ store, platform }) {
         event.preventDefault();
         const nextFocus = current.page === 'settings' && current.region === 'content' && result.view.region === 'panel'
             ? openSection(current) : result.view;
-        if (settings.navigationSounds && (current.page !== nextFocus.page || current.region !== nextFocus.region ||
+        const moved = current.page !== nextFocus.page || current.region !== nextFocus.region ||
             current.tabIndex !== nextFocus.tabIndex || current.rowIndex !== nextFocus.rowIndex ||
-            current.panelIndex !== nextFocus.panelIndex || current.lightRow !== nextFocus.lightRow)) navigationSound.current.play();
+            current.panelIndex !== nextFocus.panelIndex || current.lightRow !== nextFocus.lightRow ||
+            current.expanded !== nextFocus.expanded;
+        // Activations and light-settings shortcuts play in their shared action handlers.
+        if (result.effect !== 'activate' && result.effect !== 'settings' && (moved || result.effect)) {
+            const back = event.keyCode === Nav.KEY.BACK || event.keyCode === Nav.KEY.ESC;
+            feedback(back ? 'back' : event.keyCode === Nav.KEY.ENTER ? 'action' : 'move', event.repeat);
+        }
         if (result.effect === 'activate') activate(rows[result.view.rowIndex]);
         else if (result.effect === 'activateNode') {
             const node = treeFor(current)[result.view.panelIndex];
@@ -291,7 +328,7 @@ export function App({ store, platform }) {
         pressed.releaseTimer = setTimeout(() => {
             clearTimeout(pressed.longTimer);
             if (hold.current === pressed) hold.current = null;
-            if (!pressed.fired) activate(pressed.tile);
+            if (!pressed.fired) activate(pressed.tile, true);
         }, RELEASE_GRACE_MS);
     };
     useLayoutEffect(() => {
@@ -312,7 +349,7 @@ export function App({ store, platform }) {
         <header key="top" class="topbar">
             <div class="brand">{settings.title.toUpperCase()}</div>
             <TabBar tabs={Nav.TABS} selected={view.tabIndex} focused={view.region === 'tabs'}
-                onSelect={index => setView(current => Nav.selectTab(current, index))} />
+                onSelect={index => { feedback('move'); setView(current => Nav.selectTab(current, index)); }} />
             {view.page !== 'home' ? <TopClock settings={settings} /> : null}
             <div id="mode" class={'mode ' + mode[1]}><span class="dot" />{mode[0]}</div>
         </header>,
@@ -322,7 +359,7 @@ export function App({ store, platform }) {
                 {view.page === 'home' ? <Home state={state} tiles={rows}
                     focusedIndex={view.region === 'content' || view.region === 'light' ? rowIndex : -1}
                     weatherFocused={view.region === 'weather'} expanded={view.region === 'forecast'} forecastRef={panel}
-                    onClickWeather={() => setView(current => ({ ...current, region: 'forecast' }))}
+                    onClickWeather={() => { feedback('action'); setView(current => ({ ...current, region: 'forecast' })); }}
                     onClickTile={(tile, index) => { setView(current => Nav.focusRow(current, index)); activate(tile); }} /> : (
                     <div class={'layout' + (view.page === 'settings' && view.region !== 'panel' ? ' settings-idle' : '')}>
                         <RowList rows={rows} focusedIndex={view.region === 'content' ? rowIndex : -1} editing={view.editing}
@@ -333,6 +370,7 @@ export function App({ store, platform }) {
                             onClick={() => setView(current => Nav.focusPanel(current))}
                             tree={tree} focusedNode={panelIndex}
                             onClickNode={(node, index) => {
+                                feedback('action');
                                 setView(current => (node.kind === 'group'
                                     ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: 'panel', panelIndex: index }));
                                 if (node.themeId) store.setTheme(node.themeId);
@@ -343,8 +381,8 @@ export function App({ store, platform }) {
                 )}
             </div>
             {lightDevice ? <LightSettings device={lightDevice} rows={lightRows(lightDevice)} focusedRow={view.lightRow}
-                onClose={() => setView(current => ({ ...current, region: 'content' }))}
-                onToggle={() => store.toggleDevice(lightDevice.id)} /> : null}
+                onClose={() => { feedback('back'); setView(current => ({ ...current, region: 'content' })); }}
+                onToggle={() => { feedback('action'); store.toggleDevice(lightDevice.id); }} /> : null}
         </main>,
         <footer key="footer">
             <span id="hint">{hintText(view, tree.length > 0, section)}</span>

@@ -293,6 +293,13 @@ function create(platform, options) {
         notice(enabled ? 'Navigation sounds on.' : 'Navigation sounds off.');
     }
 
+    function setNavigationSoundLevel(level) {
+        if (['low', 'medium', 'high'].indexOf(level) < 0) return;
+        state.settings.navigationSoundLevel = level;
+        persist();
+        notice('Navigation sound level: ' + level + '.');
+    }
+
     function setScreenMovement(enabled) {
         if (typeof enabled !== 'boolean') return;
         state.settings.screenMovement = enabled;
@@ -599,6 +606,7 @@ function create(platform, options) {
         setTimeFormat,
         setShowSeconds,
         setNavigationSounds,
+        setNavigationSoundLevel,
         setScreenMovement,
         setTemperatureUnit,
         refreshWeather,

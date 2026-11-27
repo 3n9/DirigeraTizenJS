@@ -127,7 +127,7 @@ function create(env) {
             storage.setItem(PREVIEW_KEY, JSON.stringify({ title: settings.title, location: settings.location, theme: settings.theme,
                 temperatureUnit: settings.temperatureUnit,
                 timeFormat: settings.timeFormat, showSeconds: settings.showSeconds,
-                navigationSounds: settings.navigationSounds, screenMovement: settings.screenMovement }));
+                navigationSounds: settings.navigationSounds, navigationSoundLevel: settings.navigationSoundLevel, screenMovement: settings.screenMovement }));
         },
         cache: {
             load(name) {
