@@ -13,6 +13,7 @@ import View from '../view.js';
 const { PAGE, REGION } = View;
 import { useStore } from './useStore.js';
 import { useHomeMenu } from './useHomeMenu.js';
+import { useForecastIdle } from './useForecastIdle.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
@@ -31,9 +32,6 @@ const LONG_PRESS_MS = 600;
 // key as repeated press/release pairs, which must not read as many short presses.
 const RELEASE_GRACE_MS = 250;
 const TOAST_DURATION_MS = 6000;
-// The expanded forecast closes after this long without a key press, so an always-on screen
-// returns to the dashboard (and its moving clock) instead of keeping one view for hours.
-const FORECAST_IDLE_MS = 10 * 60 * 1000;
 
 // The rows of a light's settings, in order.
 const lightRows = device => (device
@@ -65,6 +63,15 @@ export function App({ store, platform }) {
     const state = useStore(store);
     const settings = state.settings;
     const [view, setView] = useState(Nav.initialView);
+    // Keys pressed faster than the TV redraws must see the view the previous key produced,
+    // not the one from the last render: commitView updates both.
+    const latestView = useRef(view);
+    latestView.current = view;
+    const commitView = next => {
+        latestView.current = next;
+        setView(next);
+    };
+    const forecastIdle = useForecastIdle(view, latestView, commitView);
     const homeMenu = useHomeMenu(view);
     const [hiddenToastId, setHiddenToastId] = useState(0);
     const latestNoticeId = state.logs.length ? state.logs[0].id : 0;
@@ -220,39 +227,18 @@ export function App({ store, platform }) {
             return;
         }
         if (!fromHold) feedback('action');
-        const next = Nav.openLight(latestView.current, device.id, rowsOfLight);
-        latestView.current = next;
-        setView(next);
+        commitView(Nav.openLight(latestView.current, device.id, rowsOfLight));
     }
 
     // The document listener is registered once, right after the first render, and always calls the latest handler.
     const panel = useRef(null);
     const hold = useRef(null); // OK held on a device tile: { tile, fired, timer }
-    // Keys pressed faster than the TV redraws must see the view the previous key produced,
-    // not the one from the last render.
-    const latestView = useRef(view);
-    latestView.current = view;
-    const forecastIdle = useRef(null);
-    const armForecastIdle = () => {
-        clearTimeout(forecastIdle.current);
-        forecastIdle.current = setTimeout(() => {
-            if (!View.inForecast(latestView.current)) return;
-            const next = { ...latestView.current, region: REGION.WEATHER };
-            latestView.current = next;
-            setView(next);
-        }, FORECAST_IDLE_MS);
-    };
-    useEffect(() => {
-        if (View.inForecast(view)) armForecastIdle();
-        else clearTimeout(forecastIdle.current);
-    }, [view.region]);
-    useEffect(() => () => clearTimeout(forecastIdle.current), []);
 
     const onKey = useRef(null);
     onKey.current = event => {
         if (homeMenu.onKeyDown(event, latestView.current)) return;
         const current = latestView.current;
-        if (View.inForecast(current)) armForecastIdle(); // any key keeps the forecast open
+        forecastIdle.touch(); // any key keeps the forecast open
         // OK held on a device tile. While a hold is under way every OK press belongs to it (key
         // repeats, or press/release pairs), including after the settings have opened.
         if (event.keyCode === Nav.KEY.ENTER && hold.current) {
@@ -274,9 +260,7 @@ export function App({ store, platform }) {
             }
         }
         if (View.inLight(current) && !findDevice(current.lightId)) { // the light left the inventory
-            const next = { ...current, region: REGION.CONTENT };
-            latestView.current = next;
-            setView(next);
+            commitView({ ...current, region: REGION.CONTENT });
             return;
         }
         if (current.page === PAGE.SETTINGS && View.inContent(current) && event.keyCode === Nav.KEY.RIGHT &&
@@ -321,10 +305,7 @@ export function App({ store, platform }) {
             if (tile && tile.canDim) store.dimDevice(tile.deviceId, result.effect === 'adjustUp' ? 1 : -1);
         }
         else if (SCROLL_FRACTION[result.effect]) scrollPanel(panel.current, result.effect);
-        else {
-            latestView.current = nextFocus;
-            setView(nextFocus);
-        }
+        else commitView(nextFocus);
     };
     // OK released: a short press switches the device; after a long press (settings already open)
     // the release does nothing.
