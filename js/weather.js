@@ -7,12 +7,12 @@ const Temperature = require('./temperature.js');
 const REFRESH_MS = 20 * 60 * 1000;   // how often the forecast is renewed
 // Stored with cached forecasts; bump it whenever parseForecast's output changes, so older
 // caches are fetched again once instead of being shown with missing fields.
-const FORMAT = 4;
+const FORMAT = 5;
 const FORECAST_DAYS = 14;            // expanded view: today plus thirteen days
 const COMPACT_HOURS = 6;             // Home card: the next six hours
-// Hours kept from each forecast, so an old forecast (the TV offline) can still show the hours
-// that are yet to come instead of hours already past.
-const KEPT_HOURS = 48;
+// Hours kept from each forecast: all of them from the hour in progress on, for the day details
+// in the expanded view, and so an old forecast (the TV offline) still has hours ahead.
+const KEPT_HOURS = FORECAST_DAYS * 24;
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 
@@ -76,14 +76,20 @@ function pickPlace(location, response) {
 function forecastUrl(place) {
     return FORECAST_URL + '?latitude=' + place.latitude + '&longitude=' + place.longitude +
         '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m' +
-        '&hourly=temperature_2m,weather_code,is_day,precipitation_probability' +
-        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max' +
-        '&wind_speed_unit=ms&timezone=auto&forecast_days=' + FORECAST_DAYS;
+        '&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,relative_humidity_2m,' +
+        'wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,' +
+        'sunrise,sunset,daylight_duration,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant' +
+        // Yesterday too, to say how the day length changes.
+        '&wind_speed_unit=ms&timezone=auto&past_days=1&forecast_days=' + FORECAST_DAYS;
 }
 
 const number = value => (typeof value === 'number' && isFinite(value) ? value : null);
 
+const text = value => (typeof value === 'string' ? value : null);
+
 // Returns { current, utcOffset, hourly, daily } or throws when the response lacks the current conditions.
+// Daily entries start with yesterday (past_days=1); daysFrom() starts the list at today.
 function parseForecast(response) {
     const current = response && response.current;
     if (!current || number(current.temperature_2m) === null) throw new Error('Weather response has no current conditions.');
@@ -105,22 +111,33 @@ function parseForecast(response) {
         // Offset of the place's local time (the times above) from UTC, to compare them with now.
         utcOffset: number(response.utc_offset_seconds),
         // From the hour in progress on; upcomingHours() picks the ones still ahead when shown.
-        hourly: hours.filter(time => typeof time === 'string' && (!currentTime || time.slice(0, 13) >= currentTime.slice(0, 13)))
-            .slice(0, KEPT_HOURS).map(time => {
-                const index = hours.indexOf(time);
-                return { time, temperature: number((hourly.temperature_2m || [])[index]),
-                    code: number((hourly.weather_code || [])[index]),
+        hourly: hours.map((time, index) => ({ time, index }))
+            .filter(hour => typeof hour.time === 'string' && (!currentTime || hour.time.slice(0, 13) >= currentTime.slice(0, 13)))
+            .slice(0, KEPT_HOURS).map(({ time, index }) => {
+                const field = name => number((hourly[name] || [])[index]);
+                return { time, temperature: field('temperature_2m'), code: field('weather_code'),
                     isDay: (hourly.is_day || [])[index] !== 0,
-                    precipitationProbability: number((hourly.precipitation_probability || [])[index]) };
+                    precipitationProbability: field('precipitation_probability'), precipitation: field('precipitation'),
+                    humidity: field('relative_humidity_2m'), wind: field('wind_speed_10m'),
+                    windDirection: field('wind_direction_10m'), gusts: field('wind_gusts_10m') };
             }),
-        daily: days.map((date, index) => ({
-            date,
-            code: number((daily.weather_code || [])[index]),
-            max: number((daily.temperature_2m_max || [])[index]),
-            min: number((daily.temperature_2m_min || [])[index]),
-            precipitation: number((daily.precipitation_sum || [])[index]),
-            precipitationProbability: number((daily.precipitation_probability_max || [])[index])
-        }))
+        daily: days.map((date, index) => {
+            const field = name => number((daily[name] || [])[index]);
+            return {
+                date,
+                code: field('weather_code'),
+                max: field('temperature_2m_max'),
+                min: field('temperature_2m_min'),
+                precipitation: field('precipitation_sum'),
+                precipitationProbability: field('precipitation_probability_max'),
+                sunrise: text((daily.sunrise || [])[index]),        // place-local "2026-11-26T08:21"
+                sunset: text((daily.sunset || [])[index]),
+                daylight: field('daylight_duration'),                // seconds
+                windMax: field('wind_speed_10m_max'),
+                gustMax: field('wind_gusts_10m_max'),
+                windDirection: field('wind_direction_10m_dominant') // degrees the wind comes from
+            };
+        })
     };
 }
 
@@ -150,14 +167,31 @@ function upcomingHours(forecast, nowMs, count) {
     return ahead.slice(0, count || COMPACT_HOURS);
 }
 
-// The daily forecast from the place's today on (an old forecast starts with days already past).
+// The place's date today ("2026-11-26"), or the date of the current conditions without an offset.
+function placeToday(forecast, nowMs) {
+    if (hasOffset(forecast)) return new Date(nowMs + forecast.utcOffset * 1000).toISOString().slice(0, 10);
+    return forecast.current && forecast.current.time ? forecast.current.time.slice(0, 10) : '';
+}
+
+// The daily forecast from the place's today on (the list starts with yesterday, and an old
+// forecast starts with more days already past).
 function daysFrom(forecast, nowMs) {
     const days = (forecast && forecast.daily) || [];
-    if (!hasOffset(forecast)) return days;
-    const today = new Date(nowMs + forecast.utcOffset * 1000).toISOString().slice(0, 10);
-    const index = days.map(day => day.date).indexOf(today);
+    const index = days.map(day => day.date).indexOf(placeToday(forecast, nowMs));
     return index > 0 ? days.slice(index) : days;
 }
 
+// The day before `date` in the forecast (for day-length changes), or null.
+function dayBefore(forecast, date) {
+    const days = (forecast && forecast.daily) || [];
+    const index = days.map(day => day.date).indexOf(date);
+    return index > 0 ? days[index - 1] : null;
+}
+
+// The hours of one place-local date.
+function hoursOf(forecast, date) {
+    return ((forecast && forecast.hourly) || []).filter(hour => hour.time.slice(0, 10) === date);
+}
+
 module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_HOURS, describe, iconName, splitLocation, geocodeUrl, pickPlace,
-    forecastUrl, parseForecast, upcomingHours, daysFrom, degrees, wind };
+    forecastUrl, parseForecast, upcomingHours, placeTime, placeToday, daysFrom, dayBefore, hoursOf, degrees, wind };

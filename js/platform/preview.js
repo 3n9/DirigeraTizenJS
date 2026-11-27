@@ -60,34 +60,56 @@ function samplePlaces(url) {
     const name = match ? decodeURIComponent(match[1]).trim() : '';
     return { results: [Object.assign({}, SAMPLE_PLACE, name ? { name } : {})] };
 }
-const sampleDates = Array.from({ length: Weather.FORECAST_DAYS }, (_, offset) => {
+// Sample forecast in the browser's local time: yesterday (past_days=1) plus fourteen days, daily
+// patterns repeating weekly, and hourly values shaped around each day's low and high.
+const pad2 = value => ('0' + value).slice(-2);
+const sampleDay = date => [date.getFullYear(), pad2(date.getMonth() + 1), pad2(date.getDate())].join('-');
+const sampleTime = date => sampleDay(date) + 'T' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+const SAMPLE_OFFSETS = Array.from({ length: Weather.FORECAST_DAYS + 1 }, (_, index) => index - 1);
+const sampleDates = SAMPLE_OFFSETS.map(offset => {
     const date = new Date();
     date.setDate(date.getDate() + offset);
-    return [date.getFullYear(), ('0' + (date.getMonth() + 1)).slice(-2), ('0' + date.getDate()).slice(-2)].join('-');
+    return sampleDay(date);
 });
-const sampleTime = date => [date.getFullYear(), ('0' + (date.getMonth() + 1)).slice(-2),
-    ('0' + date.getDate()).slice(-2)].join('-') + 'T' + [('0' + date.getHours()).slice(-2),
-    ('0' + date.getMinutes()).slice(-2)].join(':');
-const sampleHours = Array.from({ length: 24 }, (_, offset) => {
-    const date = new Date();
-    date.setHours(date.getHours() + offset + 1, 0, 0, 0);
-    return sampleTime(date);
+const weekly = values => SAMPLE_OFFSETS.map(offset => values[((offset % 7) + 7) % 7]); // today is values[0]
+const SAMPLE_DAILY = {
+    time: sampleDates,
+    weather_code: weekly([3, 61, 71, 0, 2, 63, 1]),
+    temperature_2m_max: weekly([4.1, 5.0, 1.2, -0.4, 2.5, 3.0, 4.0]),
+    temperature_2m_min: weekly([-0.8, 1.3, -2.6, -5.1, -1.0, 0.2, 1.1]),
+    precipitation_sum: weekly([0.2, 4.5, 1.0, 0, 0.4, 12.1, 0]),
+    precipitation_probability_max: weekly([25, 80, 55, 5, 20, 90, 10]),
+    wind_speed_10m_max: weekly([5, 9, 6, 3, 4, 12, 5]),
+    wind_gusts_10m_max: weekly([9, 16, 11, 6, 8, 21, 9]),
+    wind_direction_10m_dominant: weekly([220, 250, 320, 10, 180, 230, 200]),
+    sunrise: sampleDates.map((date, index) => date + 'T08:' + pad2(10 + index)),
+    sunset: sampleDates.map((date, index) => date + 'T16:' + pad2(5 - Math.min(index, 5))),
+    daylight_duration: sampleDates.map((date, index) => (16 * 60 + 5 - Math.min(index, 5) - (8 * 60 + 10 + index)) * 60)
+};
+const sampleHours = [];
+sampleDates.forEach((date, day) => {
+    for (let hour = 0; hour < 24; hour++) sampleHours.push({ day, hour, time: date + 'T' + pad2(hour) + ':00' });
 });
+const warmth = hour => (1 - Math.cos((hour - 4) / 24 * 2 * Math.PI)) / 2; // coldest at 04:00, warmest at 16:00
 const SAMPLE_FORECAST = {
     current: { time: sampleTime(new Date()), temperature_2m: 3.4, apparent_temperature: -0.6,
         relative_humidity_2m: 87, weather_code: 3, is_day: 1, wind_speed_10m: 4.0 },
     utc_offset_seconds: -new Date().getTimezoneOffset() * 60, // sample times are the browser's local time
-    hourly: { time: sampleHours, temperature_2m: sampleHours.map((_, index) => [3, 3, 4, 5, 5, 4][index % 6]),
-        weather_code: sampleHours.map((_, index) => [3, 3, 2, 2, 3, 61][index % 6]), is_day: sampleHours.map(() => 1),
-        precipitation_probability: sampleHours.map((_, index) => [20, 20, 15, 10, 15, 40][index % 6]) },
-    daily: {
-        time: sampleDates,
-        weather_code: sampleDates.map((_, index) => [3, 61, 71, 0, 2, 63, 1][index % 7]),
-        temperature_2m_max: sampleDates.map((_, index) => [4.1, 5.0, 1.2, -0.4, 2.5, 3.0, 4.0][index % 7]),
-        temperature_2m_min: sampleDates.map((_, index) => [-0.8, 1.3, -2.6, -5.1, -1.0, 0.2, 1.1][index % 7]),
-        precipitation_sum: sampleDates.map((_, index) => [0.2, 4.5, 1.0, 0, 0.4, 6.1, 0][index % 7]),
-        precipitation_probability_max: sampleDates.map((_, index) => [25, 80, 55, 5, 20, 90, 10][index % 7])
-    }
+    hourly: {
+        time: sampleHours.map(item => item.time),
+        temperature_2m: sampleHours.map(item => Math.round((SAMPLE_DAILY.temperature_2m_min[item.day] +
+            (SAMPLE_DAILY.temperature_2m_max[item.day] - SAMPLE_DAILY.temperature_2m_min[item.day]) * warmth(item.hour)) * 10) / 10),
+        weather_code: sampleHours.map(item => (item.hour % 6 === 1 ? 2 : SAMPLE_DAILY.weather_code[item.day])),
+        is_day: sampleHours.map(item => (item.hour >= 8 && item.hour < 16 ? 1 : 0)),
+        precipitation_probability: sampleHours.map(item => Math.round(SAMPLE_DAILY.precipitation_probability_max[item.day] *
+            (0.4 + 0.6 * warmth((item.hour + 6) % 24)))),
+        precipitation: sampleHours.map(item => Math.round(SAMPLE_DAILY.precipitation_sum[item.day] / 24 * 10) / 10),
+        relative_humidity_2m: sampleHours.map(item => Math.round(92 - 15 * warmth(item.hour))),
+        wind_speed_10m: sampleHours.map(item => Math.round(SAMPLE_DAILY.wind_speed_10m_max[item.day] * (0.5 + 0.5 * warmth(item.hour)) * 10) / 10),
+        wind_direction_10m: sampleHours.map(item => SAMPLE_DAILY.wind_direction_10m_dominant[item.day]),
+        wind_gusts_10m: sampleHours.map(item => Math.round(SAMPLE_DAILY.wind_gusts_10m_max[item.day] * (0.5 + 0.5 * warmth(item.hour))))
+    },
+    daily: SAMPLE_DAILY
 };
 
 function sampleReply(cmd) {

@@ -351,6 +351,9 @@ test('location finds the place, loads the forecast and caches it', () => {
   assert(/forecast_days=14/.test(platform.requests[0].url), 'the expanded forecast requests fourteen days');
   assert(/hourly=temperature_2m,weather_code,is_day,precipitation_probability/.test(platform.requests[0].url));
   assert(/wind_speed_unit=ms/.test(platform.requests[0].url));
+  assert(/past_days=1/.test(platform.requests[0].url), 'yesterday too, for the day-length change');
+  assert(/sunrise,sunset,daylight_duration/.test(platform.requests[0].url));
+  assert(/wind_direction_10m,wind_gusts_10m/.test(platform.requests[0].url));
   assert(/precipitation_sum,precipitation_probability_max/.test(platform.requests[0].url));
   platform.respond(null, FORECAST);
   assert.strictEqual(state.weather.loading, false);

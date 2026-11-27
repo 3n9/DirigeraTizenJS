@@ -87,6 +87,18 @@ assert.throws(() => Weather.parseForecast({}), /no current conditions/);
     assert.strictEqual(Weather.upcomingHours(parsed, at(28, 0, 0)).length, 0, 'none left once the kept hours have passed');
     assert.strictEqual(Weather.daysFrom(parsed, at(26, 23, 0))[0].date, '2026-11-26');
     assert.strictEqual(Weather.daysFrom(parsed, at(27, 0, 30))[0].date, '2026-11-27', 'an old forecast starts at the place\'s today');
+    const full = Weather.parseForecast({
+        utc_offset_seconds: 0, current: { time: '2026-11-26T07:15', temperature_2m: 1 },
+        hourly: { time: ['2026-11-26T07:00', '2026-11-27T07:00'], wind_direction_10m: [200, 210], wind_gusts_10m: [9, 12] },
+        daily: { time: ['2026-11-25', '2026-11-26'], sunrise: ['2026-11-25T08:19', '2026-11-26T08:21'],
+            daylight_duration: [27500, 27380], wind_gusts_10m_max: [10, 14] }
+    });
+    assert.deepStrictEqual([full.hourly[1].windDirection, full.hourly[1].gusts], [210, 12]);
+    assert.deepStrictEqual([full.daily[1].sunrise, full.daily[1].daylight, full.daily[1].gustMax], ['2026-11-26T08:21', 27380, 14]);
+    assert.strictEqual(Weather.daysFrom(full, Date.UTC(2026, 10, 26, 9))[0].date, '2026-11-26', 'yesterday is left out');
+    assert.strictEqual(Weather.dayBefore(full, '2026-11-26').daylight, 27500);
+    assert.strictEqual(Weather.dayBefore(full, '2026-11-25'), null);
+    assert.deepStrictEqual(Weather.hoursOf(full, '2026-11-27').map(hour => hour.time), ['2026-11-27T07:00']);
     const noOffset = Object.assign({}, parsed, { utcOffset: null });
     assert.strictEqual(Weather.upcomingHours(noOffset, 0)[0].time, '2026-11-26T08:00', 'without an offset: after the current conditions');
     assert.strictEqual(Weather.daysFrom(noOffset, at(27, 12, 0))[0].date, '2026-11-26');
