@@ -188,7 +188,9 @@ function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts, latitud
             <DayChart hours={hours} unit={unit} timeFormat={timeFormat} />
             <ul class="day-facts">
                 <li><Icon name="drop" className="fact-rain" />{rain
-                    ? rain.chance + '%' + (rain.amount === null ? '' : ' · ' + Forecast.amount(rain.amount, unit)) : 'Dry'}</li>
+                    ? rain.chance + '%' + (rain.amount === null ? '' : ' · ' + Forecast.amount(rain.amount, unit)) : 'Dry'}
+                    <span class="fact-moon"><WeatherIcon name="weatherMoon" className="fact-gap" moon={moon} />
+                        {moon ? moon.name + ' · ' + Math.round(moon.fraction * 100) + '%' : 'Moon unavailable'}</span></li>
                 <li>
                     {windTowards === null ? <Icon name="wind" /> : <span class="wind-arrow" style={{ transform: 'rotate(' + windTowards + 'deg)' }}>
                         <Icon name="arrow" /></span>}
@@ -197,8 +199,6 @@ function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts, latitud
                 </li>
                 <li><Icon name="sunrise" className="fact-sun" />{placeClock(day.sunrise, timeFormat)}
                     <Icon name="sunset" className="fact-sun fact-gap" />{placeClock(day.sunset, timeFormat)}</li>
-                <li class="fact-moon"><WeatherIcon name="weatherMoon" moon={moon} />
-                    {moon ? moon.name + ' · ' + Math.round(moon.fraction * 100) + '% lit' : 'Moon phase unavailable'}</li>
                 <li class="fact-daylight">{typeof day.daylight === 'number' ? Forecast.duration(day.daylight) + ' of daylight' : ''}
                     {change ? <span class="muted">{change}</span> : null}</li>
             </ul>

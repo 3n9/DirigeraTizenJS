@@ -213,6 +213,7 @@ body.light { --wx-bar-l: 45%; }
 .day-facts .fact-rain { color: var(--wx-rain); }
 .day-facts .fact-sun { color: var(--wx-sun); }
 .day-facts .fact-gap { margin-left: 1rem; }
+.day-facts .fact-moon { display: flex; align-items: center; white-space: nowrap; }
 .wind-arrow { display: inline-flex; margin-right: .45rem; color: var(--theme-muted); }
 .wind-arrow .icon { margin: 0; }
 .fact-daylight .muted { flex-basis: 100%; font-size: .78rem; }

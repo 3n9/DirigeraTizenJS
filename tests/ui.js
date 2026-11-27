@@ -924,7 +924,7 @@ async function run() {
   const focusedDay = () => Number($('.day-row.focused').getAttribute('data-index'));
   assert.strictEqual(focusedDay(), 0, 'the expanded forecast opens on today');
   assert.strictEqual(text('.day-panel-title'), 'Today · Now');
-  assert(/% lit/.test(text('.fact-moon')), 'the selected day shows its moon phase and illumination');
+  assert(/^(New|Full|First|Last|Waxing|Waning) .* · \d+%$/.test(text('.fact-moon')), 'the selected day shows its moon phase and illumination');
   assert.strictEqual(document.querySelectorAll('.day-row .wx-weatherMoon').length, 0, 'whole-day summaries do not use current-night icons');
   assert(/feels like -1°/.test(text('.day-panel-sub')), 'today shows feels-like when it differs by 3° or more');
   assert($('.day-chart .chart-line'), 'the panel charts the hours');
