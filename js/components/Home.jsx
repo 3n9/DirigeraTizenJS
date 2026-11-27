@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { useNow, format } from './time.js';
 import { useKeepInView } from './useKeepInView.js';
-import { ForecastDetails } from './Forecast.jsx';
+import { ForecastDetails } from './forecast/ForecastDetails.jsx';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
 import { Icon, WeatherIcon } from './Icon.jsx';
