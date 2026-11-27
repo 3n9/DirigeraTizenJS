@@ -16,8 +16,22 @@ const PATHS = {
     weatherPartly: 'M12 3a5 5 0 0 0-5 5 5 5 0 0 0-4 5h3a6 6 0 0 1 11-4 6 6 0 0 0-5-6zm7 16H8a4 4 0 0 1-.2-8A5 5 0 0 1 17 9a5 5 0 0 1 2 10z',
     weatherRain: 'M19 15H6a4 4 0 0 1-.2-8A6.5 6.5 0 0 1 18 5a5 5 0 0 1 1 10zM7 17h2l-1 4H6zm5 0h2l-1 4h-2zm5 0h2l-1 4h-2z',
     weatherSnow: 'M19 15H6a4 4 0 0 1-.2-8A6.5 6.5 0 0 1 18 5a5 5 0 0 1 1 10zM7 18h2v2H7zm5 0h2v2h-2zm5 0h2v2h-2z',
-    weatherStorm: 'M19 15H6a4 4 0 0 1-.2-8A6.5 6.5 0 0 1 18 5a5 5 0 0 1 1 10zM12 15h4l-3 4h2l-5 5 1-5H9z'
+    weatherStorm: 'M19 15H6a4 4 0 0 1-.2-8A6.5 6.5 0 0 1 18 5a5 5 0 0 1 1 10zM12 15h4l-3 4h2l-5 5 1-5H9z',
+    weatherFog: 'M19 12H6a4 4 0 0 1-.2-8A6.5 6.5 0 0 1 18 2a5 5 0 0 1 1 10zM3 15h18v2H3zm2 4h14v2H5z',
+    drop: 'M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z',
+    wind: 'M14.5 17c0 1.65-1.35 3-3 3s-3-1.35-3-3h2c0 .55.45 1 1 1s1-.45 1-1-.45-1-1-1H2v-2h9.5c1.65 0 3 1.35 3 3zM19 6.5C19 4.57 17.43 3 15.5 3S12 4.57 12 6.5h2c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S16.33 8 15.5 8H2v2h13.5c1.93 0 3.5-1.57 3.5-3.5zm-.5 4.5H2v2h16.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5v2c1.93 0 3.5-1.57 3.5-3.5S20.43 11 18.5 11z',
+    arrow: 'M12 2l7 18-7-4-7 4z', // points up; rotated to show where the wind blows
+    sunrise: 'M2 19h20v2H2zM6 17a6 6 0 0 1 12 0zM11 5h2v5h-2zM12 1l4 4H8z',
+    sunset: 'M2 19h20v2H2zM6 17a6 6 0 0 1 12 0zM11 1h2v5h-2zM12 10L8 6h8z',
+    leaf: 'M6.05 8.05a7 7 0 0 0-.02 9.88c1.47-3.4 4.09-6.24 7.36-7.93A15.95 15.95 0 0 0 8.1 15.45c2.6 1.23 5.8.78 7.95-1.37C19.53 10.6 20 3 20 3s-7.6.47-11.95 5.05z',
+    warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+    window: 'M4 4v16h16V4H4zm7 14H6v-5h5v5zm0-7H6V6h5v5zm7 7h-5v-5h5v5zm0-7h-5V6h5v5z'
 };
+
+// A weather condition (WMO code) as an icon in its condition colour (css: .wx-*).
+export function WeatherIcon({ name, className }) {
+    return <Icon name={name} className={'wx wx-' + name + (className ? ' ' + className : '')} />;
+}
 
 export function Icon({ name, className }) {
     return (

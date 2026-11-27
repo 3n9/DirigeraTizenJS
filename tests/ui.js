@@ -58,7 +58,9 @@ assert.strictEqual(ClockText.nextTickDelay(61000, null), 59050, 'default is the 
 // ---------- weather ----------
 const Weather = require('../js/weather.js');
 assert.deepStrictEqual(Weather.splitLocation(' Paris , France '), { name: 'Paris', hint: 'france' });
-assert.strictEqual(Weather.describe(0, false).symbol, '☾');
+assert.strictEqual(Weather.iconName(0, false), 'weatherMoon');
+assert.strictEqual(Weather.iconName(45, true), 'weatherFog');
+assert.strictEqual(Weather.iconName(73, true), 'weatherSnow');
 assert.strictEqual(Weather.describe(63, true).text, 'Rain');
 assert.strictEqual(Weather.describe(1234).text, 'Unknown');
 assert.strictEqual(Weather.degrees(-0.4), '0°C');
@@ -804,7 +806,8 @@ async function run() {
   assert(/translate\(/.test($('.forecast-expanded').style.transform), 'expanded forecast shifts against burn-in');
   assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com');
   assert.strictEqual($('.forecast-expanded-head button'), null);
-  assert(document.querySelectorAll('.forecast-expanded-symbol.snow').length > 0, 'snow symbols use the larger icon sizing');
+  assert(document.querySelectorAll('.forecast-expanded-symbol .wx-weatherSnow').length > 0, 'days use the drawn icons in their condition colour');
+  assert(!/[☀☾⛅☁☂❄⚡]/.test(text('.forecast-expanded-grid')), 'no font symbols left');
   assert(/Precip\. 25% · 0\.2 mm/.test(text('.forecast-expanded-grid')), 'peak chance and amount on one line');
   const expandedGrid = $('.forecast-expanded-body');
   let forecastScroll = 0;

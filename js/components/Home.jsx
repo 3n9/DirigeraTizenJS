@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import Weather from '../weather.js';
 import ClockText from '../clock.js';
-import { Icon } from './Icon.jsx';
+import { Icon, WeatherIcon } from './Icon.jsx';
 import Climate from '../climate.js';
 import Temperature from '../temperature.js';
 
@@ -105,7 +105,7 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
             </div>
             {current ? <>
                 <div class="weather__now">
-                    <Icon name={Weather.iconName(current.code, current.isDay)} className="weather__icon" />
+                    <WeatherIcon name={Weather.iconName(current.code, current.isDay)} className="weather__icon" />
                     <div class="weather__summary">
                         <p class="weather__temp">{Weather.degrees(current.temperature, unit)}</p>
                         <p class="weather__cond">{now.text}</p>
@@ -117,7 +117,7 @@ function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onC
                     {hours.length ? <ol class="hourly">
                         {hours.map(hour => <li key={hour.time}>
                             <time dateTime={hour.time}>{hourLabel(hour.time, timeFormat)}</time>
-                            <Icon name={Weather.iconName(hour.code, hour.isDay)} />
+                            <WeatherIcon name={Weather.iconName(hour.code, hour.isDay)} />
                             <span class="hourly__temp">{Weather.degrees(hour.temperature, unit)}</span>
                         </li>)}
                     </ol> : <p class="weather__unavailable">Hourly forecast unavailable.</p>}
@@ -184,8 +184,7 @@ function ForecastDetails({ weather, location, sensors, trends, unit, forecastRef
                             <div class={'forecast-expanded-day' + (weekend ? ' weekend' : '')} key={day.date}>
                                 <div class="forecast-expanded-date">{index === 0 ? 'Today'
                                     : format(new Date(day.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
-                                <div class={'forecast-expanded-symbol' + (condition.text.indexOf('Snow') === 0 ? ' snow' : '')}
-                                    title={condition.text}>{condition.symbol}</div>
+                                <div class="forecast-expanded-symbol"><WeatherIcon name={Weather.iconName(day.code, true)} /></div>
                                 <div class="forecast-expanded-condition">{condition.text}</div>
                                 <div class="forecast-expanded-temp">{Weather.degrees(day.max, unit)} / {Weather.degrees(day.min, unit)}</div>
                                 <div class="forecast-expanded-precip">Precip. {chance} · {amount}</div>

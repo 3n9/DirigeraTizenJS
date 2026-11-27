@@ -16,36 +16,36 @@ const KEPT_HOURS = FORECAST_DAYS * 24;
 const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 
-// WMO weather interpretation codes, as used by Open-Meteo. Symbols are plain Unicode
-// (not emoji) so they render with the TV's system fonts.
+// WMO weather interpretation codes, as used by Open-Meteo. Icons come from iconName().
 const CODES = [
-    [[0], 'Clear', '☀', '☾'],
-    [[1], 'Mainly clear', '☀', '☾'],
-    [[2], 'Partly cloudy', '⛅', '☁'],
-    [[3], 'Overcast', '☁'],
-    [[45, 48], 'Fog', '≡'],
-    [[51, 53, 55], 'Drizzle', '☂'],
-    [[56, 57], 'Freezing drizzle', '☂'],
-    [[61, 63, 65], 'Rain', '☂'],
-    [[66, 67], 'Freezing rain', '☂'],
-    [[71, 73, 75, 77], 'Snow', '❄'],
-    [[80, 81, 82], 'Rain showers', '☂'],
-    [[85, 86], 'Snow showers', '❄'],
-    [[95, 96, 99], 'Thunderstorm', '⚡']
+    [[0], 'Clear'],
+    [[1], 'Mainly clear'],
+    [[2], 'Partly cloudy'],
+    [[3], 'Overcast'],
+    [[45, 48], 'Fog'],
+    [[51, 53, 55], 'Drizzle'],
+    [[56, 57], 'Freezing drizzle'],
+    [[61, 63, 65], 'Rain'],
+    [[66, 67], 'Freezing rain'],
+    [[71, 73, 75, 77], 'Snow'],
+    [[80, 81, 82], 'Rain showers'],
+    [[85, 86], 'Snow showers'],
+    [[95, 96, 99], 'Thunderstorm']
 ];
 
-function describe(code, isDay) {
+function describe(code) {
     for (let i = 0; i < CODES.length; i++) {
-        const entry = CODES[i];
-        if (entry[0].indexOf(code) >= 0) return { text: entry[1], symbol: isDay === false && entry[3] ? entry[3] : entry[2] };
+        if (CODES[i][0].indexOf(code) >= 0) return { text: CODES[i][1] };
     }
-    return { text: 'Unknown', symbol: '?' };
+    return { text: 'Unknown' };
 }
 
+// The Icon.jsx name for a condition.
 function iconName(code, isDay) {
     if (code === 0 || code === 1) return isDay === false ? 'weatherMoon' : 'weatherSun';
     if (code === 2) return 'weatherPartly';
-    if (code === 3 || code === 45 || code === 48) return 'weatherCloud';
+    if (code === 45 || code === 48) return 'weatherFog';
+    if (code === 3) return 'weatherCloud';
     if (code >= 71 && code <= 77 || code === 85 || code === 86) return 'weatherSnow';
     if (code >= 95) return 'weatherStorm';
     return 'weatherRain';
