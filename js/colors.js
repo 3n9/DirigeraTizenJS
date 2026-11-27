@@ -32,7 +32,8 @@ function presetIndex(device) {
     const colour = colourOf(device);
     if (!colour) return -1;
     for (let i = 0; i < PRESETS.length; i++) {
-        if (hueDistance(PRESETS[i].hue, colour.hue) <= MATCH_HUE && Math.abs(PRESETS[i].saturation - colour.saturation) <= MATCH_SATURATION) return i;
+        const closeHue = hueDistance(PRESETS[i].hue, colour.hue) <= MATCH_HUE;
+        if (closeHue && Math.abs(PRESETS[i].saturation - colour.saturation) <= MATCH_SATURATION) return i;
     }
     return -1;
 }
@@ -70,4 +71,7 @@ function describe(device) {
     return index >= 0 ? PRESETS[index].name : 'Custom colour';
 }
 
-module.exports = { PRESETS, HUE_STEP, SATURATION_STEP, colourOf, presetIndex, stepPreset, stepHue, stepSaturation, css, describe, wrapHue };
+module.exports = {
+    PRESETS, HUE_STEP, SATURATION_STEP, colourOf, presetIndex, stepPreset, stepHue, stepSaturation, css,
+    describe, wrapHue
+};

@@ -23,7 +23,8 @@ assert.deepStrictEqual([later.kind, later.short], ['later', 'air out from 4 pm']
 assert.strictEqual(later.text, 'Air out from 4 pm, when the rain eases: CO₂ 1180 ppm in the Kitchen.');
 assert.strictEqual(Advice.airing(stale, hours([{ wind: 12 }, {}, {}]), 'C', '24').short, 'air out from 15:00', 'strong wind waits too');
 
-const wait = Advice.airing(stale, hours([{ precipitationProbability: 90 }, { precipitationProbability: 90 }, { precipitationProbability: 90 }]));
+const raining = { precipitationProbability: 90 };
+const wait = Advice.airing(stale, hours([raining, raining, raining]));
 assert.deepStrictEqual([wait.kind, wait.short], ['wait', 'air briefly despite the rain']);
 
 // Humid air is worth airing only when the outdoor air holds less water.

@@ -266,7 +266,9 @@ function handleContentKey(view, code, context) {
     const last = Math.max(context.rowCount - 1, 0);
     if (context.back) return handleBack(view, result);
     if (Array.isArray(context.layout)) return handleGridKey(view, code, context.layout, result);
-    if (code === KEY.UP) return result(view.rowIndex > 0 ? { ...view, rowIndex: view.rowIndex - 1 } : { ...view, region: REGION.TABS });
+    if (code === KEY.UP) {
+        return result(view.rowIndex > 0 ? { ...view, rowIndex: view.rowIndex - 1 } : { ...view, region: REGION.TABS });
+    }
     if (code === KEY.DOWN) return result({ ...view, rowIndex: Math.min(view.rowIndex + 1, last) });
     if (isPageUp(code)) return result({ ...view, rowIndex: Math.max(view.rowIndex - ROWS_PER_PAGE, 0) });
     if (isPageDown(code)) return result({ ...view, rowIndex: Math.min(view.rowIndex + ROWS_PER_PAGE, last) });
@@ -304,4 +306,7 @@ function handleKey(view, code, rowCount, layout, panelNodes) {
 const FOCUS_FIELDS = ['page', 'region', 'tabIndex', 'rowIndex', 'panelIndex', 'lightRow', 'expanded', 'forecastIndex'];
 const focusChanged = (before, after) => FOCUS_FIELDS.some(field => before[field] !== after[field]);
 
-module.exports = { FORECAST_COLUMN, focusChanged, KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage, focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey };
+module.exports = {
+    FORECAST_COLUMN, focusChanged, KEY, TV_KEYS, OPTIONAL_TV_KEYS, TABS, initialView, selectTab, showPage,
+    focusRow, focusPanel, openLight, toggleGroup, gridMove, handleKey
+};

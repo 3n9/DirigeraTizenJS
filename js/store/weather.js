@@ -50,7 +50,8 @@ function create(core) {
             if (error) return fail(error.message);
             let forecast;
             try { forecast = Weather.parseForecast(response); } catch (parseError) { return fail(parseError.message); }
-            Object.assign(weather, { place, forecast, format: Weather.FORMAT, fetchedAt: Date.now(), loading: false, error: null });
+            Object.assign(weather,
+                { place, forecast, format: Weather.FORMAT, fetchedAt: Date.now(), loading: false, error: null });
             platform.cache.save('weather', { location, place, forecast, format: Weather.FORMAT, fetchedAt: weather.fetchedAt });
             changed();
         });

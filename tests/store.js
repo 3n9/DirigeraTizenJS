@@ -361,7 +361,8 @@ test('location finds the place, loads the forecast and caches it', () => {
   assert.strictEqual(state.weather.forecast.current.humidity, 87);
   assert.deepStrictEqual(state.weather.forecast.hourly.map(hour => hour.time.slice(11, 16)),
     ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00'], 'from the hour in progress on');
-  assert.deepStrictEqual([state.weather.forecast.daily[0].precipitation, state.weather.forecast.daily[0].precipitationProbability], [2.5, 70]);
+  const firstDay = state.weather.forecast.daily[0];
+  assert.deepStrictEqual([firstDay.precipitation, firstDay.precipitationProbability], [2.5, 70]);
   assert.strictEqual(platform.cached.weather.location, 'Vilnius, US');
   store.refreshWeather();
   assert.strictEqual(platform.requests.length, 0, 'a fresh forecast is not fetched again');

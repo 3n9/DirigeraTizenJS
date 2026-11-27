@@ -36,10 +36,11 @@ assert.strictEqual(Forecast.summary(week({
     2: { code: 63, precipitationProbability: 70 }, 3: { code: 61, precipitation: 3 },
     5: { code: 73, precipitationProbability: 60, min: -5 }
 })), 'Rain today and Sat–Sun, snow on Tuesday. Coldest night -5° on Tuesday.');
-assert.strictEqual(Forecast.summary(week({ 0: { code: 61, precipitationProbability: 80 }, 1: { code: 61, precipitationProbability: 80 } })),
+const rainy = { code: 61, precipitationProbability: 80 };
+assert.strictEqual(Forecast.summary(week({ 0: rainy, 1: rainy })),
     'Rain today and tomorrow. Coldest night 2° tonight.');
-assert.strictEqual(Forecast.summary(week({ 0: { code: 95, precipitationProbability: 50 }, 1: { code: 95, precipitationProbability: 50 },
-    2: { code: 95, precipitationProbability: 50 }, 1.5: {} })).split('.')[0], 'Thunderstorms until Saturday');
+const stormy = { code: 95, precipitationProbability: 50 };
+assert.strictEqual(Forecast.summary(week({ 0: stormy, 1: stormy, 2: stormy, 1.5: {} })).split('.')[0], 'Thunderstorms until Saturday');
 assert(/^Dry/.test(Forecast.summary(week({ 0: { code: 61, precipitationProbability: 30 } }))), 'unlikely rain does not count');
 assert.strictEqual(Forecast.summary(week({ 1: { min: -3 } }), 'F').split('. ')[1], 'Coldest night 27° tomorrow night.');
 assert(/Turning colder later in the week\.$/.test(Forecast.summary(week({ 4: { max: 0 }, 5: { max: -1 }, 6: { max: 0 } }))));

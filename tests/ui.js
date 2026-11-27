@@ -76,7 +76,8 @@ assert.throws(() => Weather.parseForecast({}), /no current conditions/);
     const parsed = Weather.parseForecast({
         utc_offset_seconds: 7200,
         current: { time: '2026-11-26T07:15', temperature_2m: 1 },
-        hourly: { time: Array.from({ length: 30 }, (_, index) => new Date(Date.UTC(2026, 10, 26, 6 + index)).toISOString().slice(0, 16)) },
+        hourly: { time: Array.from({ length: 30 }, (_, index) => new Date(Date.UTC(2026, 10, 26, 6 + index)).toISOString()
+            .slice(0, 16)) },
         daily: { time: ['2026-11-26', '2026-11-27', '2026-11-28'] }
     });
     assert.strictEqual(parsed.utcOffset, 7200);

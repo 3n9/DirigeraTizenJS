@@ -80,7 +80,8 @@ assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, l
     const forecast = {
         current: { time: iso(start), temperature: 3, apparent: 1, code: 3, isDay: true, wind: 4, humidity: 80 },
         utcOffset: 0,
-        hourly: Array.from({ length: 24 }, (_, index) => ({ time: iso(start + index * hour), temperature: index, code: 3, isDay: true,
+        hourly: Array.from({ length: 24 }, (_, index) => ({
+            time: iso(start + index * hour), temperature: index, code: 3, isDay: true,
             precipitationProbability: 10, wind: 2, humidity: 80 })),
         daily: [{ date: iso(Date.now()).slice(0, 10), code: 3, max: 5, min: -1 }]
     };
@@ -135,7 +136,8 @@ async function checkFit() {
     const container = window.document.createElement('div');
     window.document.body.appendChild(container);
     const settings = { token: 'token', location: '', timeFormat: '24', showSeconds: false };
-    const state = extra => Object.assign({ settings, inventory: null, deviceSync: { error: null }, weather: null, vocTrends: {} }, extra);
+    const empty = { settings, inventory: null, deviceSync: { error: null }, weather: null, vocTrends: {} };
+    const state = extra => Object.assign({}, empty, extra);
     const draw = (props, extra) => { window.renderHome(state(extra), container, props); return settle(); };
     const density = () => container.querySelector('.home-info').getAttribute('data-density');
 

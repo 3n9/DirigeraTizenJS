@@ -229,7 +229,8 @@ test('inventory with token', function (done) {
       sensor: null, raw: null
     }, {
       id: 'd2', relationId: null, name: 'Motion', type: 'sensor', roomId: null, roomName: null, reachable: false, battery: null,
-      isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, colorHue: null, colorSaturation: null, colorMode: null, canColor: false, sensor: null, raw: {}
+      isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null,
+      canWarmth: false, colorHue: null, colorSaturation: null, colorMode: null, canColor: false, sensor: null, raw: {}
     }, {
       id: 'd3', relationId: 'rel-air', name: 'Air', type: 'environmentSensor', roomId: 'r1', roomName: 'Living room', reachable: true, battery: 80,
       isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false,
@@ -238,7 +239,8 @@ test('inventory with token', function (done) {
       raw: { batteryPercentage: 80, currentPM25: 4, currentRH: 45, currentTemperature: 21.4, vocIndex: 102 }
     }, {
       id: 'd4', relationId: null, name: 'Remote', type: 'lightController', roomId: null, roomName: null, reachable: true, battery: 50,
-      isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null, canWarmth: false, colorHue: null, colorSaturation: null, colorMode: null, canColor: false, sensor: null, raw: null
+      isOn: null, lightLevel: null, canToggle: false, canDim: false, colorTemperature: null, warmthRange: null,
+      canWarmth: false, colorHue: null, colorSaturation: null, colorMode: null, canColor: false, sensor: null, raw: null
     }]);
     assert.deepStrictEqual(inventory.scenes, [{ id: 's1', name: 'Evening' }]);
   }));
@@ -248,7 +250,8 @@ test('device change is sent as a PATCH with checked attributes', function (done)
   hub.setDevice(target(expectedFingerprint), TOKEN, 'd1_1', { isOn: false, lightLevel: 250, colorTemperature: 2733.6, colorHue: -30.4, colorSaturation: 1.7, color: 'red' },
     check(done, function (error, result) {
       assert.ifError(error);
-      assert.deepStrictEqual(lastBody, [{ attributes: { isOn: false, lightLevel: 100, colorHue: 330, colorSaturation: 1, colorTemperature: 2734 } }]);
+      assert.deepStrictEqual(lastBody,
+        [{ attributes: { isOn: false, lightLevel: 100, colorHue: 330, colorSaturation: 1, colorTemperature: 2734 } }]);
       assert.deepStrictEqual(result, { id: 'd1_1', attributes: { isOn: false, lightLevel: 100, colorHue: 330, colorSaturation: 1, colorTemperature: 2734 } });
       assert(requests.indexOf('PATCH /v1/devices/d1_1 Bearer ' + TOKEN) >= 0);
     }));

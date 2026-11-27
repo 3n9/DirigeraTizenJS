@@ -80,7 +80,8 @@ export function Devices({ state, tiles, focusedIndex, onClickTile }) {
             <ClimateWarnings state={state} />
             <div class="device-sections">
                 {sectionsOf(tiles).map(section => (
-                    <DeviceSection key={section.info.key} section={section} focusedIndex={focusedIndex} onClickTile={onClickTile} />
+                    <DeviceSection key={section.info.key} section={section} focusedIndex={focusedIndex}
+                        onClickTile={onClickTile} />
                 ))}
             </div>
         </div>

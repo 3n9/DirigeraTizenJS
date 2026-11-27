@@ -32,7 +32,9 @@ function errorInfo(error) {
 }
 
 function reply(id, error, result) {
-  var payload = JSON.stringify({ id: id, ok: !error, error: error ? errorInfo(error) : null, result: result === undefined ? null : result });
+  var payload = JSON.stringify({
+    id: id, ok: !error, error: error ? errorInfo(error) : null, result: result === undefined ? null : result
+  });
   try {
     var remote = tizen.messageport.requestTrustedRemoteMessagePort(protocol.uiAppId(packageId()), protocol.UI_PORT);
     remote.sendMessage([{ key: protocol.REPLY_KEY, value: payload }]);

@@ -252,4 +252,8 @@ const FEELS_DIFFERENT = 3;
 const feelsDifferent = (temperature, apparent) => isNumber(temperature) && isNumber(apparent) &&
     Math.abs(apparent - temperature) >= FEELS_DIFFERENT;
 
-module.exports = { alerts, dayAlerts, soonAlerts, chart, compass, duration, daylightChange, feelsDifferent, summary, wetKind, RAIN_CHANCE_SHOWN, RAIN_AMOUNT_SHOWN, scale, position, bar, hue, rain, amount, weekday, isWeekend };
+module.exports = {
+    alerts, dayAlerts, soonAlerts, chart, compass, duration, daylightChange, feelsDifferent, summary,
+    wetKind, RAIN_CHANCE_SHOWN, RAIN_AMOUNT_SHOWN, scale, position, bar, hue, rain, amount, weekday,
+    isWeekend
+};

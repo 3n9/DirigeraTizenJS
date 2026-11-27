@@ -16,7 +16,8 @@ function noDaysText(weather, location) {
 // The expanded forecast (OK on the weather card): heading and summary, the indoor strip and airing
 // advice, the focused day (or every indoor reading), then the 14 days.
 // focusedDay: -1 for the indoor strip, otherwise the day's index.
-export function ForecastDetails({ weather, location, sensors, trends, unit, timeFormat, focusedDay, onSelectDay, forecastRef, style }) {
+export function ForecastDetails(props) {
+    const { weather, location, sensors, trends, unit, timeFormat, focusedDay, onSelectDay, forecastRef, style } = props;
     const clock = useNow();
     const now = clock.getTime();
     const forecast = weather && weather.forecast;
@@ -43,8 +44,9 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, time
                 {advice ? <p class={'airing ' + advice.kind}><Icon name="window" />{advice.text}</p> : null}
                 {showIndoor ? <IndoorDetails sensors={sensors} trends={trends} unit={unit} /> : null}
                 {!showIndoor && days.length ? (
-                    <DayPanel forecast={forecast} day={days[dayIndex]} index={dayIndex} now={now} unit={unit} timeFormat={timeFormat}
-                        latitude={place && place.latitude} alerts={Forecast.dayAlerts(forecast, days, dayIndex, unit)} />
+                    <DayPanel forecast={forecast} day={days[dayIndex]} index={dayIndex} now={now} unit={unit}
+                        timeFormat={timeFormat} latitude={place && place.latitude}
+                        alerts={Forecast.dayAlerts(forecast, days, dayIndex, unit)} />
                 ) : null}
                 {days.length
                     ? <DayList forecast={forecast} days={days} current={forecast.current.temperature} unit={unit}

@@ -27,7 +27,8 @@ export function SettingsPanel({ state, section, tree, focusedNode, onClickNode }
                 <p class="muted">OK changes the focused option.</p>
                 <div class="options">
                     {tree.map((node, index) => (
-                        <OptionRow key={node.key} node={node} focused={index === focusedNode} onClick={() => onClickNode(node, index)} />
+                        <OptionRow key={node.key} node={node} focused={index === focusedNode}
+                            onClick={() => onClickNode(node, index)} />
                     ))}
                 </div>
             </>

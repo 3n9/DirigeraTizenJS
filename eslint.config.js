@@ -35,6 +35,9 @@ module.exports = [
   js.configs.recommended,
   // Optional catch binding needs Chrome 66 / Node 10, so unused catch parameters are expected.
   { rules: { 'no-unused-vars': ['error', { caughtErrors: 'none' }] } },
+  // Long text (strings, URLs, SVG paths, regular expressions) may run on; code may not.
+  { rules: { 'max-len': ['error', { code: 130, ignoreUrls: true, ignoreStrings: true, ignoreTemplateLiterals: true,
+    ignoreRegExpLiterals: true }] } },
   {
     files: ['service/**/*.js'],
     plugins: { 'es-x': esx },

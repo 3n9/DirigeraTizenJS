@@ -322,7 +322,8 @@ export function App({ store, platform }) {
                             onClickNode={(node, index) => {
                                 feedback('action');
                                 setView(current => (node.kind === 'group'
-                                    ? Nav.toggleGroup(current, node.groupId, index) : { ...current, region: REGION.PANEL, panelIndex: index }));
+                                    ? Nav.toggleGroup(current, node.groupId, index)
+                                    : { ...current, region: REGION.PANEL, panelIndex: index }));
                                 applyNode(node);
                             }} /> : null}
                     </div>

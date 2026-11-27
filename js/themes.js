@@ -202,4 +202,7 @@ function apply(element, id) {
     Object.keys(theme.colors).forEach(name => element.style.setProperty(cssName(name), theme.colors[name]));
 }
 
-module.exports = { STYLES, CARDS_PER_LINE, groups, themes, ids, get, has, migrate, fullLabel, buildCards, cardIndex, apply, cssName };
+module.exports = {
+    STYLES, CARDS_PER_LINE, groups, themes, ids, get, has, migrate, fullLabel, buildCards, cardIndex, apply,
+    cssName
+};

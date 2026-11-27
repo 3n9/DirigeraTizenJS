@@ -16,8 +16,8 @@ const SAMPLE_TOKEN = 'sample-token';
 const sampleLight = (id, name, roomId, roomName, isOn, lightLevel, canDim, kelvin, colour) => ({
     id, name, type: 'light', roomId, roomName, reachable: true, isOn, lightLevel, canToggle: true, canDim,
     colorTemperature: kelvin || null, warmthRange: kelvin ? { warm: 2202, cool: 4000 } : null, canWarmth: !!kelvin,
-    colorHue: colour ? colour.hue : null, colorSaturation: colour ? colour.saturation : null, colorMode: colour ? colour.mode : null,
-    canColor: !!colour
+    colorHue: colour ? colour.hue : null, colorSaturation: colour ? colour.saturation : null,
+    colorMode: colour ? colour.mode : null, canColor: !!colour
 });
 // The three IKEA climate sensors, with raw attributes as the service passes them along.
 const sampleSensor = (id, name, roomId, roomName, raw, relationId) => ({
@@ -43,7 +43,8 @@ const SAMPLE_INVENTORY = {
         sampleSensor('sensor-2', 'ALPSTUGA', 'room-2', 'Kitchen',
             { currentCO2: 1180, currentPM25: 6, currentRH: 41, currentTemperature: 22.3 }),
         { id: 'remote-1', relationId: null, name: 'STYRBAR remote', type: 'lightController', roomId: 'room-2', roomName: 'Kitchen',
-            reachable: true, battery: 64, isOn: null, lightLevel: null, canToggle: false, canDim: false, sensor: null, raw: null },
+            reachable: true, battery: 64, isOn: null, lightLevel: null, canToggle: false, canDim: false,
+            sensor: null, raw: null },
         // TIMMERFLOTTE arrives as two hub devices (temperature, humidity), as Matter sensors do.
         sampleSensor('sensor-3_1', 'TIMMERFLOTTE', 'room-3', 'Bedroom', { batteryPercentage: 12, currentTemperature: 19.6 }, 'relation-3'),
         sampleSensor('sensor-3_2', 'TIMMERFLOTTE', 'room-3', 'Bedroom', { currentRH: 52 }, 'relation-3')
@@ -91,23 +92,28 @@ sampleDates.forEach((date, day) => {
     for (let hour = 0; hour < 24; hour++) sampleHours.push({ day, hour, time: date + 'T' + pad2(hour) + ':00' });
 });
 const warmth = hour => (1 - Math.cos((hour - 4) / 24 * 2 * Math.PI)) / 2; // coldest at 04:00, warmest at 16:00
+const windShare = hour => 0.5 + 0.5 * warmth(hour); // half the day's maximum at night, all of it in the afternoon
 const SAMPLE_FORECAST = {
     current: { time: sampleTime(new Date()), temperature_2m: 3.4, apparent_temperature: -0.6,
         relative_humidity_2m: 87, weather_code: 3, is_day: 1, wind_speed_10m: 4.0 },
     utc_offset_seconds: -new Date().getTimezoneOffset() * 60, // sample times are the browser's local time
     hourly: {
         time: sampleHours.map(item => item.time),
-        temperature_2m: sampleHours.map(item => Math.round((SAMPLE_DAILY.temperature_2m_min[item.day] +
-            (SAMPLE_DAILY.temperature_2m_max[item.day] - SAMPLE_DAILY.temperature_2m_min[item.day]) * warmth(item.hour)) * 10) / 10),
+        temperature_2m: sampleHours.map(item => {
+            const low = SAMPLE_DAILY.temperature_2m_min[item.day];
+            const high = SAMPLE_DAILY.temperature_2m_max[item.day];
+            return Math.round((low + (high - low) * warmth(item.hour)) * 10) / 10;
+        }),
         weather_code: sampleHours.map(item => (item.hour % 6 === 1 ? 2 : SAMPLE_DAILY.weather_code[item.day])),
         is_day: sampleHours.map(item => (item.hour >= 8 && item.hour < 16 ? 1 : 0)),
         precipitation_probability: sampleHours.map(item => Math.round(SAMPLE_DAILY.precipitation_probability_max[item.day] *
             (0.4 + 0.6 * warmth((item.hour + 6) % 24)))),
         precipitation: sampleHours.map(item => Math.round(SAMPLE_DAILY.precipitation_sum[item.day] / 24 * 10) / 10),
         relative_humidity_2m: sampleHours.map(item => Math.round(92 - 15 * warmth(item.hour))),
-        wind_speed_10m: sampleHours.map(item => Math.round(SAMPLE_DAILY.wind_speed_10m_max[item.day] * (0.5 + 0.5 * warmth(item.hour)) * 10) / 10),
+        wind_speed_10m: sampleHours.map(item =>
+            Math.round(SAMPLE_DAILY.wind_speed_10m_max[item.day] * windShare(item.hour) * 10) / 10),
         wind_direction_10m: sampleHours.map(item => SAMPLE_DAILY.wind_direction_10m_dominant[item.day]),
-        wind_gusts_10m: sampleHours.map(item => Math.round(SAMPLE_DAILY.wind_gusts_10m_max[item.day] * (0.5 + 0.5 * warmth(item.hour))))
+        wind_gusts_10m: sampleHours.map(item => Math.round(SAMPLE_DAILY.wind_gusts_10m_max[item.day] * windShare(item.hour)))
     },
     daily: SAMPLE_DAILY
 };
@@ -154,10 +160,11 @@ function create(env) {
         },
         // Only cosmetic preferences are kept; sample hub identity is never written.
         saveSettings(settings) {
-            storage.setItem(PREVIEW_KEY, JSON.stringify({ title: settings.title, location: settings.location, theme: settings.theme,
-                temperatureUnit: settings.temperatureUnit,
-                timeFormat: settings.timeFormat, showSeconds: settings.showSeconds,
-                navigationSounds: settings.navigationSounds, navigationSoundLevel: settings.navigationSoundLevel, screenMovement: settings.screenMovement }));
+            const kept = ['title', 'location', 'theme', 'temperatureUnit', 'timeFormat', 'showSeconds', 'navigationSounds',
+                'navigationSoundLevel', 'screenMovement'];
+            const saved = {};
+            kept.forEach(key => { saved[key] = settings[key]; });
+            storage.setItem(PREVIEW_KEY, JSON.stringify(saved));
         },
         cache: {
             load(name) {

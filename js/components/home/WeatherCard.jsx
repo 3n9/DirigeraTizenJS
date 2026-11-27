@@ -64,7 +64,8 @@ function Hourly({ forecast, hours, latitude, unit, timeFormat }) {
             {hours.map(hour => (
                 <li key={hour.time}>
                     <time dateTime={hour.time}>{hourLabel(hour.time, timeFormat)}</time>
-                    <WeatherIcon name={Weather.iconName(hour.code, hour.isDay)} moon={Moon.forTime(forecast, hour.time, latitude)} />
+                    <WeatherIcon name={Weather.iconName(hour.code, hour.isDay)}
+                        moon={Moon.forTime(forecast, hour.time, latitude)} />
                     <span class="hourly__temp">{Weather.degrees(hour.temperature, unit)}</span>
                 </li>
             ))}

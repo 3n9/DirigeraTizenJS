@@ -96,8 +96,9 @@ const micrograms = value => Math.round(value) + ' µg/m³';
 // 0 good, 1 fair, 2 poor, or -1 when the sensor measures neither PM2.5 nor CO₂.
 function airLevel(readings) {
     let level = -1;
-    if (isNumber(readings.pm25)) level = Math.max(level, readings.pm25 > LIMITS.pm25Poor ? 2 : readings.pm25 > LIMITS.pm25Fair ? 1 : 0);
-    if (isNumber(readings.co2)) level = Math.max(level, readings.co2 > LIMITS.co2Poor ? 2 : readings.co2 > LIMITS.co2Fair ? 1 : 0);
+    const rate = (value, fair, poor) => (value > poor ? 2 : value > fair ? 1 : 0);
+    if (isNumber(readings.pm25)) level = Math.max(level, rate(readings.pm25, LIMITS.pm25Fair, LIMITS.pm25Poor));
+    if (isNumber(readings.co2)) level = Math.max(level, rate(readings.co2, LIMITS.co2Fair, LIMITS.co2Poor));
     return level;
 }
 
@@ -218,4 +219,7 @@ function updateTrends(previous, inventory, now) {
     return next;
 }
 
-module.exports = { LIMITS, combineDevices, sensorsOf, median, summary, climateText, warnings, details, chips, shortText, updateTrends, airLevel };
+module.exports = {
+    LIMITS, combineDevices, sensorsOf, median, summary, climateText, warnings, details, chips, shortText,
+    updateTrends, airLevel
+};
