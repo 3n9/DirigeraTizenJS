@@ -96,4 +96,8 @@ const soon = Forecast.soonAlerts({ utcOffset: 0, current: { time: '2026-11-26T09
 assert.deepStrictEqual(soon.map(item => item.text), ['Today: first frost, low of -1°', 'Tomorrow: gusts up to 18 m/s'],
     'only today and tomorrow, frost measured against yesterday');
 
+assert.deepStrictEqual(Forecast.soonAlerts({ utcOffset: 0, current: { time: '2026-11-26T09:00' }, daily: [
+    { date: '2026-11-26', min: -1, max: 2, gustMax: 25 }
+] }, Date.UTC(2026, 10, 28), 'C'), [], 'expired forecasts do not label historical alerts Today');
+
 console.log('Forecast alert tests passed');

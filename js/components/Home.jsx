@@ -159,7 +159,7 @@ const WARNINGS_SHOWN = 3;
 function ClimateWarnings({ state }) {
     const inventory = state.inventory;
     const forecast = state.weather && state.weather.forecast;
-    const advice = forecast ? Advice.airing(Climate.sensorsOf(inventory), Weather.upcomingHours(forecast, Date.now(), 12),
+    const advice = forecast ? Advice.airing(Climate.sensorsOf(inventory), Weather.hoursFromNow(forecast, Date.now(), 12),
         state.settings.temperatureUnit, state.settings.timeFormat) : null;
     const climate = Climate.warnings(inventory).map(item => (advice && item.ventilate
         ? Object.assign({}, item, { text: item.subject + ' · ' + advice.short }) : item));

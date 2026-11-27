@@ -107,4 +107,9 @@ assert.strictEqual(chipText({ co2: 1180, pm25: 6 }), 'CO₂ 1180!fair', 'air sho
 assert.strictEqual(chipText({ co2: 800, pm25: 150 }), 'PM2.5 150!poor');
 assert.strictEqual(Climate.chips({ sensor: { temperature: 0 } }, 'F')[0].text, '32.0°');
 
+assert.strictEqual(chipText({ co2: 1100, pm25: 130 }), 'PM2.5 130!poor', 'show the pollutant responsible for the worst rating');
+assert.strictEqual(chipText({ co2: 1500, pm25: 50 }), 'CO₂ 1500!poor', 'prefer CO₂ when it is worse');
+assert.strictEqual(chipText({ co2: 1100, pm25: 50 }), 'CO₂ 1100!fair', 'ties consistently prefer CO₂');
+assert.strictEqual(chipText({ pm25: 130 }), 'PM2.5 130!poor', 'a PM-only sensor still reports particles');
+
 console.log('Climate tests passed');

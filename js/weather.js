@@ -154,7 +154,7 @@ function placeTime(text, utcOffset) {
     const parts = String(text).split(/[-T:]/).map(Number);
     return Date.UTC(parts[0], parts[1] - 1, parts[2], parts[3] || 0, parts[4] || 0) - utcOffset * 1000;
 }
-const hasOffset = forecast => typeof forecast.utcOffset === 'number';
+const hasOffset = forecast => forecast && typeof forecast.utcOffset === 'number' && isFinite(forecast.utcOffset);
 
 // The next `count` hours (default COMPACT_HOURS) that start after `nowMs`. The forecast is
 // fetched every 20 minutes but may be hours old when the TV is offline, so this is worked out
@@ -164,6 +164,15 @@ function upcomingHours(forecast, nowMs, count) {
     const ahead = hasOffset(forecast)
         ? hours.filter(hour => placeTime(hour.time, forecast.utcOffset) > nowMs)
         : hours.filter(hour => !forecast.current.time || hour.time > forecast.current.time);
+    return ahead.slice(0, count || COMPACT_HOURS);
+}
+
+// For advice about now, include the hour in progress. Without its time/offset we cannot
+// establish current conditions, so leave the ordinary indoor warning in place.
+function hoursFromNow(forecast, nowMs, count) {
+    if (!hasOffset(forecast)) return [];
+    const ahead = (forecast.hourly || []).filter(hour => placeTime(hour.time, forecast.utcOffset) + 3600000 > nowMs);
+    if (!ahead.length || placeTime(ahead[0].time, forecast.utcOffset) > nowMs) return [];
     return ahead.slice(0, count || COMPACT_HOURS);
 }
 
@@ -178,7 +187,7 @@ function placeToday(forecast, nowMs) {
 function daysFrom(forecast, nowMs) {
     const days = (forecast && forecast.daily) || [];
     const index = days.map(day => day.date).indexOf(placeToday(forecast, nowMs));
-    return index > 0 ? days.slice(index) : days;
+    return index >= 0 ? days.slice(index) : [];
 }
 
 // The day before `date` in the forecast (for day-length changes), or null.
@@ -194,4 +203,4 @@ function hoursOf(forecast, date) {
 }
 
 module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_HOURS, describe, iconName, splitLocation, geocodeUrl, pickPlace,
-    forecastUrl, parseForecast, upcomingHours, placeTime, placeToday, daysFrom, dayBefore, hoursOf, degrees, wind };
+    forecastUrl, parseForecast, upcomingHours, hoursFromNow, placeTime, placeToday, daysFrom, dayBefore, hoursOf, degrees, wind };

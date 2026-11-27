@@ -88,6 +88,9 @@ assert.throws(() => Weather.parseForecast({}), /no current conditions/);
         ['13:00', '14:00', '15:00', '16:00', '17:00', '18:00'], 'hours that passed while offline drop out');
     assert.strictEqual(Weather.upcomingHours(parsed, at(28, 0, 0)).length, 0, 'none left once the kept hours have passed');
     assert.strictEqual(Weather.daysFrom(parsed, at(26, 23, 0))[0].date, '2026-11-26');
+    assert.deepStrictEqual(Weather.daysFrom(parsed, at(29, 0, 0)), [], 'exhausted forecasts do not recycle expired dates');
+    assert.deepStrictEqual(Weather.daysFrom(Object.assign({}, parsed, { daily: [{ date: '2026-11-28' }] }), at(27, 12, 0)), [],
+        'a missing today must not relabel tomorrow as today');
     assert.strictEqual(Weather.daysFrom(parsed, at(27, 0, 30))[0].date, '2026-11-27', 'an old forecast starts at the place\'s today');
     const full = Weather.parseForecast({
         utc_offset_seconds: 0, current: { time: '2026-11-26T07:15', temperature_2m: 1 },

@@ -222,7 +222,7 @@ export function ForecastDetails({ weather, location, sensors, trends, unit, time
     const forecast = weather && weather.forecast;
     const days = forecast ? Weather.daysFrom(forecast, clock.getTime()).slice(0, Weather.FORECAST_DAYS) : [];
     const place = weather && weather.place && weather.place.name ? weather.place.name : Weather.splitLocation(location).name;
-    const advice = forecast ? Advice.airing(sensors, Weather.upcomingHours(forecast, clock.getTime(), 12), unit, timeFormat) : null;
+    const advice = forecast ? Advice.airing(sensors, Weather.hoursFromNow(forecast, clock.getTime(), 12), unit, timeFormat) : null;
     // Without days (no location or no forecast yet) the indoor strip holds the focus, as in Nav.
     focusedDay = days.length ? Math.min(focusedDay, days.length - 1) : -1;
     return (

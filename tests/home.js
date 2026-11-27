@@ -81,8 +81,8 @@ assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, l
         current: { time: iso(start), temperature: 3, apparent: 1, code: 3, isDay: true, wind: 4, humidity: 80 },
         utcOffset: 0,
         hourly: Array.from({ length: 24 }, (_, index) => ({ time: iso(start + index * hour), temperature: index, code: 3, isDay: true,
-            precipitationProbability: 10 })),
-        daily: [{ date: iso(start).slice(0, 10), code: 3, max: 5, min: -1 }]
+            precipitationProbability: 10, wind: 2, humidity: 80 })),
+        daily: [{ date: iso(Date.now()).slice(0, 10), code: 3, max: 5, min: -1 }]
     };
     const settings = { token: 'token', location: 'Vilnius', timeFormat: '24', showSeconds: false };
     const card = weather => show({ settings, weather: Object.assign({ location: 'Vilnius', place: { name: 'Vilnius' }, forecast,

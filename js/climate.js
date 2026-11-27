@@ -182,7 +182,7 @@ function chips(device, unit) {
     const air = airLevel(r);
     if (air === 0) list.push({ key: 'air', icon: 'leaf', text: 'Good', level: '' });
     if (air > 0) {
-        const co2 = isNumber(r.co2) && r.co2 > LIMITS.co2Fair;
+        const co2 = airLevel({ co2: r.co2 }) === air; // prefer CO₂ only when it shares the worst severity
         list.push({ key: 'air', icon: 'leaf', text: co2 ? 'CO₂ ' + Math.round(r.co2) : 'PM2.5 ' + Math.round(r.pm25),
             level: air === 2 ? 'poor' : 'fair' });
     }
