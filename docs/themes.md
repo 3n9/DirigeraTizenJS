@@ -10,7 +10,12 @@ These are the design notes behind `js/themes.js` and the `style-*` rules in `css
 - **Banding.** Large gradients band on 8-bit panels. Keep gradients gentle, or use solid colours. ([Color on TV][atv-color])
 - **Glare and halation.** Pure white text on pure black looks harsh, and for many people (especially with astigmatism) the text appears to glow and blur. Material's dark theme uses dark grey rather than black, and desaturated accent colours so they stay readable on dark surfaces. ([Material dark theme][m2-dark], [All About Vision][aav])
 - **Don't lower text opacity.** The Tizen typography guide warns that changing text opacity reduces contrast. In this app, secondary text uses its own solid colour, never transparency. ([Tizen typography][tizen-type])
-- **Don't rely on colour alone.** This is one of Android TV's contrast tips. Tiles therefore also say "On · 70%" or "Off", and the brightness bar shows the level. ([Color on TV][atv-color])
+- **Make state obvious without reading.** Android TV's contrast tips advise against relying on colour alone. ([Color on TV][atv-color]) Home tiles deliberately carry no "On"/"Off" text, because a whole tile changing its background reads at a glance from the sofa. Text lines would only add clutter. So the background change has to be strong, and three cues back it up:
+  - the round icon inverts on a tile that is on (a light disc instead of a tinted one), a difference in lightness rather than hue;
+  - the brightness bar appears only while a dimmable light is on;
+  - an unreachable device is the only tile with a text line, and it is dimmed.
+
+  The Power row in a light's settings still says On or Off.
 
 ## Rules every theme meets
 
@@ -22,7 +27,7 @@ These are the design notes behind `js/themes.js` and the `style-*` rules in `css
 | Secondary, accent, success and warning text | ≥ 4.5:1 (AA) |
 | Text on a tile that is on | ≥ 4.5:1 |
 | Focus outline against what surrounds it | ≥ 3:1 (non-text contrast) |
-| On tile against off tile | ≥ 1.4:1, plus the On/Off text |
+| On tile against off tile | ≥ 1.4:1, plus the inverted icon (tiles have no On/Off text) |
 | Body text on the page, at most | 17:1 (pure white on black is 21:1) |
 | Dark page | Not pure black, and dark enough for always-on use |
 | Light page | Never white: a dimmed paper tone |
