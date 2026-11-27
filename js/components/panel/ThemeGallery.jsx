@@ -18,7 +18,7 @@ function ThemeCard({ card, focused, onClick }) {
         const group = node.closest ? node.closest('.theme-group') : null;
         const target = group || node;
         if (target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
+    }, [focused, card.line]);
     const c = card.colors;
     const page = card.style === 'glass'
         ? 'radial-gradient(ellipse at 15% 15%, ' + c.glowA + ' 0%, transparent 70%), radial-gradient(ellipse at 90% 95%, ' +

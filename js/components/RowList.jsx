@@ -23,7 +23,7 @@ function TextEntry({ field, initial, onFinish }) {
     useLayoutEffect(() => { // focus immediately so the TV keyboard opens without a frame's delay
         input.current.value = initial;
         input.current.focus();
-    }, []);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the initial text is set once, when the entry opens
 
     const onKeyDown = event => {
         const code = event.keyCode;

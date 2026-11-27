@@ -20,10 +20,10 @@ export function Panel({ page, state, settingsSection, focused, panelRef, onClick
         if (shownPage.current === page) return;
         shownPage.current = page;
         if (panelRef.current) panelRef.current.scrollTop = 0;
-    }, [page]);
+    }, [page, panelRef]);
     useEffect(() => { // on narrow screens the panel sits below the choices
         if (focused && panelRef.current && panelRef.current.scrollIntoView) panelRef.current.scrollIntoView(false);
-    }, [focused]);
+    }, [focused, panelRef]);
     return (
         <section ref={panelRef} id="panel" class={'panel' + (focused ? ' focused' : '')} onClick={onClick}>
             <PanelContent page={page} state={state} settingsSection={settingsSection} tree={tree}

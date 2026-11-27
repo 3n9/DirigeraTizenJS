@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from 'preact/hooks';
+import { useCallback, useState, useRef, useLayoutEffect, useEffect } from 'preact/hooks';
 import { KEY } from '../nav.js';
 import View from '../view.js';
 
@@ -14,22 +14,25 @@ export function useHomeMenu(view) {
     const blockedKey = useRef(null);
     const timer = useRef(null);
     const generation = useRef(0);
-    const clear = () => { clearTimeout(timer.current); generation.current++; };
-    const show = () => { hiddenRef.current = false; setHidden(false); };
-    const hide = () => { clear(); hiddenRef.current = true; setHidden(true); };
-    const arm = () => {
+    // Stable across renders: they work only through refs and the state setter.
+    const clear = useCallback(() => { clearTimeout(timer.current); generation.current++; }, []);
+    const show = useCallback(() => { hiddenRef.current = false; setHidden(false); }, []);
+    const hide = useCallback(() => { clear(); hiddenRef.current = true; setHidden(true); }, [clear]);
+    const arm = useCallback(() => {
         clear();
         if (!eligible(current.current) || hiddenRef.current || document.hidden) return;
         const pending = generation.current;
         timer.current = setTimeout(() => {
             if (pending === generation.current && eligible(current.current) && !document.hidden) hide();
         }, IDLE_MS);
-    };
+    }, [clear, hide]);
+    // A new page, region or text entry starts a fresh minute (and shows the bar where it may not hide).
+    const canHide = eligible(view);
     useLayoutEffect(() => {
-        if (!eligible(view)) show();
+        if (!canHide) show();
         arm();
         return clear;
-    }, [view.page, view.region, view.editing]);
+    }, [view.page, view.region, view.editing, canHide, show, arm, clear]);
     useEffect(() => {
         const pointer = event => {
             const wasHidden = hiddenRef.current;
@@ -52,10 +55,10 @@ export function useHomeMenu(view) {
             document.removeEventListener('mousemove', pointer);
             document.removeEventListener('visibilitychange', visibility);
         };
-    }, []);
+    }, [show, arm, clear]);
 
     return {
-        hidden: eligible(view) && hidden,
+        hidden: canHide && hidden,
         onKeyDown(event, navigationView) {
             current.current = navigationView;
             const consume = () => { event.preventDefault(); event.stopPropagation(); return true; };

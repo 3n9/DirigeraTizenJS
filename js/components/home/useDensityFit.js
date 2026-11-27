@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks';
 
 const MODES = ['full', 'compact', 'tight'];
 
@@ -8,7 +8,7 @@ const MODES = ['full', 'compact', 'tight'];
 // it runs only when fitKey changes (something that changes the column's height) and on resize.
 export function useDensityFit(ref, fitKey) {
     const [density, setDensity] = useState('full');
-    const fit = () => {
+    const fit = useCallback(() => {
         const column = ref.current;
         if (!column || !column.clientHeight) return;
         const previous = column.getAttribute('data-density');
@@ -26,11 +26,11 @@ export function useDensityFit(ref, fitKey) {
         }
         column.setAttribute('data-density', previous);
         setDensity(chosen);
-    };
-    useLayoutEffect(fit, [fitKey]);
+    }, [ref]);
+    useLayoutEffect(fit, [fit, fitKey]);
     useEffect(() => {
         window.addEventListener('resize', fit);
         return () => window.removeEventListener('resize', fit);
-    }, []);
+    }, [fit]);
     return density;
 }

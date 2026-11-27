@@ -12,7 +12,7 @@ function TreeNode({ node, focused, first, onClick }) {
         const panel = element.current.closest ? element.current.closest('.panel') : null;
         if (first && panel) panel.scrollTop = 0;
         else if (element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
-    }, [focused]);
+    }, [focused, first]);
     const marker = node.kind === 'group' ? (node.expanded ? '▾' : '▸') : '';
     const className = 'tree-node ' + node.kind + (focused ? ' focused' : '') + (node.dim ? ' dim' : '') + (node.on ? ' on' : '');
     return (

@@ -7,6 +7,7 @@ const js = require('@eslint/js');
 const esx = require('eslint-plugin-es-x');
 const globals = require('globals');
 const react = require('eslint-plugin-react');
+const reactHooks = require('eslint-plugin-react-hooks');
 
 const tizenGlobals = { tizen: 'readonly', webapis: 'readonly' };
 
@@ -69,8 +70,10 @@ module.exports = [
   },
   {
     files: ['js/**/*.jsx', 'js/components/**/*.js'],
-    plugins: { react },
-    rules: { 'react/jsx-uses-vars': 'error' },
+    plugins: { react, 'react-hooks': reactHooks },
+    // The hook rules work by name, so they apply to preact/hooks too. Only the two classic rules:
+    // the React Compiler rules in the plugin's preset assume React and its compiler.
+    rules: { 'react/jsx-uses-vars': 'error', 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
     languageOptions: {
       ecmaVersion: 2018,
       sourceType: 'module',

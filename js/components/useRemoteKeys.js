@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 // The view state plus a ref that always holds the newest view. Keys pressed faster than the TV
 // redraws must see the view the previous key produced, not the one from the last render:
@@ -8,10 +8,10 @@ export function useLatestView(initial) {
     const [view, setView] = useState(initial);
     const latestView = useRef(view);
     latestView.current = view;
-    const commitView = next => {
+    const commitView = useCallback(next => {
         latestView.current = next;
         setView(next);
-    };
+    }, []);
     return { view, latestView, commitView, setView };
 }
 
