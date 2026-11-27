@@ -173,97 +173,131 @@ function handlePanelGridKey(view, code, nodes, result) {
     return null;
 }
 
-// layout: an array of { line, x } lays the content out spatially (Home tiles and scenes);
-// anything else means a vertical list.
-// panelNodes: nodes shown in the details panel: a tree, cards with { line, x }, or none (the
-// panel just scrolls).
-function handleKey(view, code, rowCount, layout, panelNodes) {
-    if (view.editing) return null; // the text entry handles its own keys
-    const result = (next, effect) => ({ view: next || view, effect: effect || null });
-    const back = code === KEY.BACK || code === KEY.ESC;
+// Expanded forecast: the days are two columns of FORECAST_COLUMN rows; arrows move between
+// them and the focused day fills the panel above. Index -1 is the indoor strip, above the days.
+// panelNodes: { days, indoor } (how many days are shown, and whether there is an indoor strip).
+function handleForecastKey(view, code, context) {
+    const result = context.result;
+    if (context.back || code === KEY.ENTER) return result({ ...view, region: REGION.WEATHER });
+    const nodes = context.panelNodes;
+    const info = nodes && typeof nodes.days === 'number' ? nodes : { days: 0, indoor: false };
+    const index = Math.min(typeof view.forecastIndex === 'number' ? view.forecastIndex : 0, info.days - 1);
+    const go = next => result({ ...view, forecastIndex: next });
+    const handled = [KEY.UP, KEY.DOWN, KEY.LEFT, KEY.RIGHT].indexOf(code) >= 0 || isPageUp(code) || isPageDown(code);
+    if (!handled) return null;
+    if (index < 0) return code === KEY.DOWN && info.days ? go(0) : result();
+    const column = Math.floor(index / FORECAST_COLUMN);
+    const row = index % FORECAST_COLUMN;
+    if (code === KEY.UP) return row > 0 ? go(index - 1) : info.indoor ? go(-1) : result();
+    if (code === KEY.DOWN) return row < FORECAST_COLUMN - 1 && index + 1 < info.days ? go(index + 1) : result();
+    if (code === KEY.LEFT || isPageUp(code)) return column > 0 ? go(index - FORECAST_COLUMN) : result();
+    // Right or Page Down: to the same row of the second column (or its last day).
+    return column === 0 && info.days > FORECAST_COLUMN ? go(Math.min(index + FORECAST_COLUMN, info.days - 1)) : result();
+}
 
-    // Expanded forecast: the days are two columns of FORECAST_COLUMN rows; arrows move between
-    // them and the focused day fills the panel above. Index -1 is the indoor strip, above the days.
-    // panelNodes: { days, indoor } (how many days are shown, and whether there is an indoor strip).
-    if (View.inForecast(view)) {
-        if (back || code === KEY.ENTER) return result({ ...view, region: REGION.WEATHER });
-        const info = panelNodes && typeof panelNodes.days === 'number' ? panelNodes : { days: 0, indoor: false };
-        const index = Math.min(typeof view.forecastIndex === 'number' ? view.forecastIndex : 0, info.days - 1);
-        const go = next => result({ ...view, forecastIndex: next });
-        const handled = [KEY.UP, KEY.DOWN, KEY.LEFT, KEY.RIGHT].indexOf(code) >= 0 || isPageUp(code) || isPageDown(code);
-        if (!handled) return null;
-        if (index < 0) return code === KEY.DOWN && info.days ? go(0) : result();
-        const column = Math.floor(index / FORECAST_COLUMN);
-        const row = index % FORECAST_COLUMN;
-        if (code === KEY.UP) return row > 0 ? go(index - 1) : info.indoor ? go(-1) : result();
-        if (code === KEY.DOWN) return row < FORECAST_COLUMN - 1 && index + 1 < info.days ? go(index + 1) : result();
-        if (code === KEY.LEFT || isPageUp(code)) return column > 0 ? go(index - FORECAST_COLUMN) : result();
-        if (code === KEY.RIGHT || isPageDown(code)) {
-            return column === 0 && info.days > FORECAST_COLUMN ? go(Math.min(index + FORECAST_COLUMN, info.days - 1)) : result();
-        }
-        return null;
+// Light settings: Up/Down choose a row, Left/Right (or Channel Up/Down) adjust it, OK switches
+// the light on or off from any row, Back closes. panelNodes: the row names.
+function handleLightKey(view, code, context) {
+    const result = context.result;
+    const rows = context.panelNodes || [];
+    const row = rows[Math.min(view.lightRow || 0, rows.length - 1)];
+    if (context.back) return result({ ...view, region: REGION.CONTENT });
+    if (code === KEY.UP || code === KEY.DOWN) {
+        const next = Math.max(0, Math.min(rows.length - 1, (view.lightRow || 0) + (code === KEY.UP ? -1 : 1)));
+        return result({ ...view, lightRow: next });
     }
-    // Light settings: Up/Down choose a row, Left/Right (or Channel Up/Down) adjust it, OK switches
-    // the light on or off from any row, Back closes. panelNodes: the row names.
-    if (View.inLight(view)) {
-        const rows = panelNodes || [];
-        const row = rows[Math.min(view.lightRow || 0, rows.length - 1)];
-        if (back) return result({ ...view, region: REGION.CONTENT });
-        if (code === KEY.UP || code === KEY.DOWN) {
-            const next = Math.max(0, Math.min(rows.length - 1, (view.lightRow || 0) + (code === KEY.UP ? -1 : 1)));
-            return result({ ...view, lightRow: next });
-        }
-        const up = code === KEY.RIGHT || isPageUp(code);
-        const down = code === KEY.LEFT || isPageDown(code);
-        if ((up || down) && row !== 'power') return result(null, up ? 'lightUp' : 'lightDown');
-        if (up || down) return result();
-        if (code === KEY.ENTER) return result(null, 'lightToggle');
-        return null;
-    }
-    if (View.inWeather(view)) {
-        if (back || code === KEY.UP) return result({ ...view, region: REGION.TABS });
-        if (code === KEY.RIGHT && rowCount) return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
-        if (code === KEY.ENTER) return result({ ...view, region: REGION.FORECAST, forecastIndex: 0 });
-        if (code === KEY.LEFT || code === KEY.DOWN) return result();
-        return null;
-    }
+    const up = code === KEY.RIGHT || isPageUp(code);
+    const down = code === KEY.LEFT || isPageDown(code);
+    if ((up || down) && row !== 'power') return result(null, up ? 'lightUp' : 'lightDown');
+    if (up || down) return result();
+    if (code === KEY.ENTER) return result(null, 'lightToggle');
+    return null;
+}
 
-    if (View.inPanel(view)) {
-        if (back) return result({ ...view, region: REGION.CONTENT });
-        if (panelNodes && panelNodes.length && panelNodes[0].line !== undefined) return handlePanelGridKey(view, code, panelNodes, result);
-        if (panelNodes && panelNodes.length) return handleTreeKey(view, code, panelNodes, result);
-        if (code === KEY.LEFT) return result({ ...view, region: REGION.CONTENT });
-        if (code === KEY.UP) return result(null, 'scrollUp');
-        if (code === KEY.DOWN) return result(null, 'scrollDown');
-        if (isPageUp(code)) return result(null, 'pageUp');
-        if (isPageDown(code)) return result(null, 'pageDown');
-        if (code === KEY.RIGHT || code === KEY.ENTER) return result();
-        return null;
-    }
-    if (back) {
-        if (view.page === PAGE.DIAGNOSTICS) return result(showPage(view, PAGE.DIRIGERA));
-        if (View.inContent(view)) return result({ ...view, region: REGION.TABS });
-        return result(null, 'quit');
-    }
-    if (View.inTabs(view)) {
-        if (code === KEY.LEFT) return result(selectTab(view, wrap(view.tabIndex, -1, TABS.length)));
-        if (code === KEY.RIGHT) return result(selectTab(view, wrap(view.tabIndex, 1, TABS.length)));
-        if (code === KEY.DOWN && View.onHome(view)) return result({ ...view, region: REGION.WEATHER });
-        if (code === KEY.DOWN && rowCount) {
-            return result(focusRow(view, Math.min(view.rowIndex, rowCount - 1)));
-        }
-        if (code === KEY.DOWN || code === KEY.UP || code === KEY.ENTER) return result();
-        return null;
-    }
-    if (Array.isArray(layout)) return handleGridKey(view, code, layout, result);
+// The Home weather card: OK expands the forecast, Right goes to the tiles, Up/Back to the menu.
+function handleWeatherKey(view, code, context) {
+    const result = context.result;
+    if (context.back || code === KEY.UP) return result({ ...view, region: REGION.TABS });
+    if (code === KEY.RIGHT && context.rowCount) return result(focusRow(view, Math.min(view.rowIndex, context.rowCount - 1)));
+    if (code === KEY.ENTER) return result({ ...view, region: REGION.FORECAST, forecastIndex: 0 });
+    if (code === KEY.LEFT || code === KEY.DOWN) return result();
+    return null;
+}
+
+// The details panel: theme cards (spatial), a tree, or text that just scrolls.
+function handlePanelKey(view, code, context) {
+    const result = context.result;
+    const nodes = context.panelNodes;
+    if (context.back) return result({ ...view, region: REGION.CONTENT });
+    if (nodes && nodes.length && nodes[0].line !== undefined) return handlePanelGridKey(view, code, nodes, result);
+    if (nodes && nodes.length) return handleTreeKey(view, code, nodes, result);
+    if (code === KEY.LEFT) return result({ ...view, region: REGION.CONTENT });
+    if (code === KEY.UP) return result(null, 'scrollUp');
+    if (code === KEY.DOWN) return result(null, 'scrollDown');
+    if (isPageUp(code)) return result(null, 'pageUp');
+    if (isPageDown(code)) return result(null, 'pageDown');
+    if (code === KEY.RIGHT || code === KEY.ENTER) return result();
+    return null;
+}
+
+// Back from the menu or the choices: Diagnostics returns to Dirigera, the choices to the menu,
+// and the menu quits the app.
+function handleBack(view, result) {
+    if (view.page === PAGE.DIAGNOSTICS) return result(showPage(view, PAGE.DIRIGERA));
+    if (View.inContent(view)) return result({ ...view, region: REGION.TABS });
+    return result(null, 'quit');
+}
+
+// The top menu: Left/Right switch tabs (wrapping), Down enters the page.
+function handleTabsKey(view, code, context) {
+    const result = context.result;
+    if (context.back) return handleBack(view, result);
+    if (code === KEY.LEFT) return result(selectTab(view, wrap(view.tabIndex, -1, TABS.length)));
+    if (code === KEY.RIGHT) return result(selectTab(view, wrap(view.tabIndex, 1, TABS.length)));
+    if (code === KEY.DOWN && View.onHome(view)) return result({ ...view, region: REGION.WEATHER });
+    if (code === KEY.DOWN && context.rowCount) return result(focusRow(view, Math.min(view.rowIndex, context.rowCount - 1)));
+    if (code === KEY.DOWN || code === KEY.UP || code === KEY.ENTER) return result();
+    return null;
+}
+
+// The page's content: Home tiles (spatial), or a vertical list of choices.
+function handleContentKey(view, code, context) {
+    const result = context.result;
+    const last = Math.max(context.rowCount - 1, 0);
+    if (context.back) return handleBack(view, result);
+    if (Array.isArray(context.layout)) return handleGridKey(view, code, context.layout, result);
     if (code === KEY.UP) return result(view.rowIndex > 0 ? { ...view, rowIndex: view.rowIndex - 1 } : { ...view, region: REGION.TABS });
-    if (code === KEY.DOWN) return result({ ...view, rowIndex: Math.min(view.rowIndex + 1, Math.max(rowCount - 1, 0)) });
+    if (code === KEY.DOWN) return result({ ...view, rowIndex: Math.min(view.rowIndex + 1, last) });
     if (isPageUp(code)) return result({ ...view, rowIndex: Math.max(view.rowIndex - ROWS_PER_PAGE, 0) });
-    if (isPageDown(code)) return result({ ...view, rowIndex: Math.min(view.rowIndex + ROWS_PER_PAGE, Math.max(rowCount - 1, 0)) });
+    if (isPageDown(code)) return result({ ...view, rowIndex: Math.min(view.rowIndex + ROWS_PER_PAGE, last) });
     if (code === KEY.LEFT) return result({ ...view, region: REGION.TABS });
     if (code === KEY.RIGHT) return result(focusPanel(view));
     if (code === KEY.ENTER) return result(null, 'activate');
     return null;
+}
+
+const HANDLERS = {
+    [REGION.FORECAST]: handleForecastKey,
+    [REGION.LIGHT]: handleLightKey,
+    [REGION.WEATHER]: handleWeatherKey,
+    [REGION.PANEL]: handlePanelKey,
+    [REGION.TABS]: handleTabsKey,
+    [REGION.CONTENT]: handleContentKey
+};
+
+// One remote key in the current view. rowCount: the page's rows (or tiles).
+// layout: an array of { line, x } lays the content out spatially (Home tiles and scenes);
+// anything else means a vertical list.
+// panelNodes: what the focused region moves through: the details panel's tree or cards (or none:
+// the panel just scrolls), a light's row names, or the forecast's { days, indoor }.
+function handleKey(view, code, rowCount, layout, panelNodes) {
+    if (view.editing) return null; // the text entry handles its own keys
+    const context = {
+        rowCount, layout, panelNodes,
+        back: code === KEY.BACK || code === KEY.ESC,
+        result: (next, effect) => ({ view: next || view, effect: effect || null })
+    };
+    return (HANDLERS[view.region] || handleContentKey)(view, code, context);
 }
 
 // The fields that say where the focus is: a change in any of them is a move (and its sound).
