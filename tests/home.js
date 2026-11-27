@@ -11,10 +11,10 @@ const root = path.join(__dirname, '..');
 const entry = `
 import { h, render } from 'preact';
 import { Home } from './components/Home.jsx';
-window.renderHome = (state, container) => render(h(Home, {
+window.renderHome = (state, container, props) => render(h(Home, Object.assign({
     state, tiles: [], focusedIndex: -1, weatherFocused: false, expanded: false, forecastRef: { current: null },
     onClickWeather() {}, onClickTile() {}
-}), container);
+}, props)), container);
 `;
 const options = bundleOptions({ stdin: { contents: entry, resolveDir: path.join(root, 'js'), loader: 'jsx' }, write: false });
 delete options.entryPoints;
@@ -84,29 +84,85 @@ assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, l
     assert.strictEqual(text(failed, '.weather__temp'), '3°C', 'and still shown');
 }
 
-// Synthetic geometry checks the fit/resize decisions; real font/layout sizing still needs TV verification.
+// Density of the clock and weather column: the least compact of full, compact and tight that fits.
+// jsdom has no layout, so the geometry is synthetic: the weather card's height depends on the
+// density being tried. Real font sizes still need checking on the TV.
 async function checkFit() {
-    const container = show({});
-    const column = container.querySelector('.home-info');
-    const weather = column.querySelector('.weather');
+    const heights = { full: 900, compact: 700, tight: 450 };
     let available = 800;
-    Object.defineProperty(column, 'clientHeight', { get: () => available });
-    column.getBoundingClientRect = () => ({ top: 100 });
-    weather.getBoundingClientRect = () => ({ bottom: 100 + ({ full: 900, compact: 700, tight: 450 })[column.getAttribute('data-density')] });
-    await new Promise(resolve => setTimeout(resolve, 120)); // install the resize listener
-    const resize = async () => {
-        window.dispatchEvent(new window.Event('resize'));
-        await new Promise(resolve => setTimeout(resolve, 0));
+    let measured = 0;
+    const columnOf = node => node.closest && node.closest('.home-info');
+    Object.defineProperty(window.HTMLElement.prototype, 'clientHeight', {
+        configurable: true, get() { return this.classList.contains('home-info') ? available : 0; }
+    });
+    const rect = window.Element.prototype.getBoundingClientRect;
+    window.Element.prototype.getBoundingClientRect = function () {
+        const column = columnOf(this);
+        if (!column) return rect.call(this);
+        measured++;
+        if (this === column) return { top: 100, bottom: 100 + available };
+        return { top: 100, bottom: 100 + (this.classList.contains('weather') ? heights[column.getAttribute('data-density')] : 0) };
     };
-    await resize();
-    assert.strictEqual(column.getAttribute('data-density'), 'compact', 'choose the least compact mode that fits');
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    const container = window.document.createElement('div');
+    window.document.body.appendChild(container);
+    const settings = { token: 'token', location: '', timeFormat: '24', showSeconds: false };
+    const state = extra => Object.assign({ settings, inventory: null, deviceSync: { error: null }, weather: null, vocTrends: {} }, extra);
+    const draw = (props, extra) => { window.renderHome(state(extra), container, props); return settle(); };
+    const density = () => container.querySelector('.home-info').getAttribute('data-density');
+
+    await draw({});
+    assert.strictEqual(density(), 'compact', 'the first draw already picks the least compact mode that fits');
+
+    // Focus moves redraw Home but cannot change the column's height: no layout is forced.
+    measured = 0;
+    await draw({ focusedIndex: 0 });
+    await draw({ focusedIndex: 1, weatherFocused: false });
+    await draw({ weatherFocused: true });
+    assert.strictEqual(measured, 0, 'moving the focus does not measure the column');
+
+    // A change that can change the height measures again.
     available = 500;
-    await resize();
-    assert.strictEqual(column.getAttribute('data-density'), 'tight', 'short viewports use the tighter arrangement');
+    await draw({}, { settings: Object.assign({}, settings, { showSeconds: true }) });
+    assert(measured > 0, 'changing the clock measures again');
+    assert.strictEqual(density(), 'tight', 'short space uses the tight arrangement');
+    measured = 0;
+    await draw({}, { settings: Object.assign({}, settings, { showSeconds: true }) });
+    assert.strictEqual(measured, 0, 'an unchanged column is not measured again');
+
+    // Nothing fits: tight is the last resort (the page then scrolls as a whole).
+    available = 300;
+    window.dispatchEvent(new window.Event('resize'));
+    await settle();
+    assert.strictEqual(density(), 'tight');
+
+    // Resizes pick the mode again, and room to spare restores the details.
     available = 1200;
-    await resize();
-    assert.strictEqual(column.getAttribute('data-density'), 'full', 'restore details when space becomes available');
+    window.dispatchEvent(new window.Event('resize'));
+    await settle();
+    assert.strictEqual(density(), 'full', 'details come back when space becomes available');
+    available = 800;
+    window.dispatchEvent(new window.Event('resize'));
+    await settle();
+    assert.strictEqual(density(), 'compact');
+
+    // Narrow windows stack the layout, so the column is never compacted there.
+    const width = window.innerWidth;
+    window.innerWidth = 600;
+    available = 300;
+    window.dispatchEvent(new window.Event('resize'));
+    await settle();
+    assert.strictEqual(density(), 'full', 'narrow windows keep the full column');
+    window.innerWidth = width;
+
+    // Back from the expanded forecast, the column is measured again.
+    available = 500;
+    await draw({ expanded: true });
+    await draw({ expanded: false });
+    assert.strictEqual(density(), 'tight', 'returning from the expanded forecast fits the new column');
+    const column = container.querySelector('.home-info');
     assert(column.querySelector('.clock') && column.querySelector('.weather__inside'), 'clock and indoor summary remain present');
+
     window.close();
     console.log('Home component tests passed');
 }

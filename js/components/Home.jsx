@@ -320,17 +320,25 @@ export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, for
         column.setAttribute('data-density', previous);
         setDensity(chosen);
     };
-    useLayoutEffect(fitInfo);
-    useEffect(() => {
-        window.addEventListener('resize', fitInfo);
-        return () => window.removeEventListener('resize', fitInfo);
-    }, []);
     const shiftTime = useNow(SHIFT_EVERY_MS);
     const shift = SHIFTS[Math.floor(shiftTime.getTime() / SHIFT_EVERY_MS) % SHIFTS.length];
     const style = state.settings.screenMovement === false ? {} :
         { transform: 'translate(' + shift[0] + 'px, ' + shift[1] + 'px)' };
     // The expanded forecast can stay open for hours too, so it shifts the same way.
     const sensors = state.settings.token ? Climate.sensorsOf(state.inventory) : [];
+    // Measuring forces layout several times, so it runs only when something that changes the
+    // column's height changes (not on every focus move), and on window resizes.
+    const weather = state.weather;
+    const forecast = weather && weather.forecast;
+    const fitKey = [expanded, state.settings.timeFormat, state.settings.showSeconds, state.settings.location,
+        !!(forecast && forecast.current), !!(weather && weather.error),
+        forecast ? Weather.upcomingHours(forecast, shiftTime.getTime()).length : 0,
+        sensors.some(sensor => sensor.reachable)].join('|');
+    useLayoutEffect(fitInfo, [fitKey]);
+    useEffect(() => {
+        window.addEventListener('resize', fitInfo);
+        return () => window.removeEventListener('resize', fitInfo);
+    }, []);
     if (expanded) return <ForecastDetails weather={state.weather} location={state.settings.location}
         sensors={sensors} trends={state.vocTrends || {}} unit={state.settings.temperatureUnit} forecastRef={forecastRef} style={style} />;
     return (
