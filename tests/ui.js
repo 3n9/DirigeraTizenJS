@@ -979,6 +979,29 @@ async function run() {
   await settle();
   assert(/Celsius selected/.test(text('#toast')), 'a later message appears normally');
 
+  // Reload a preview with a fresh cache from before samplePlaces used the typed city name.
+  // A fresh cache skips geocoding, so both headings must be repaired during restoration.
+  const reloaded = new JSDOM(html, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
+  try {
+    const storedWeather = saved('dirigerajs.preview.cache.weather');
+    storedWeather.location = 'Harbor City, XX';
+    storedWeather.place.name = 'Sample city';
+    storedWeather.fetchedAt = Date.now();
+    storedWeather.format = Weather.FORMAT;
+    reloaded.window.localStorage.setItem('dirigerajs.preview.settings', JSON.stringify({ location: storedWeather.location }));
+    reloaded.window.localStorage.setItem('dirigerajs.preview.cache.weather', JSON.stringify(storedWeather));
+    reloaded.window.console.log = () => {};
+    reloaded.window.XMLHttpRequest = function () { throw new Error('Preview must not send a network request'); };
+    reloaded.window.eval(bundle);
+    await settle();
+    const doc = reloaded.window.document;
+    assert.strictEqual(doc.querySelector('#weather-title').textContent, 'Harbor City', 'old cached sample label follows saved location on reload');
+    assert.strictEqual(doc.querySelector('.weather__temp').textContent, '3°C', 'cached sample conditions remain available');
+    doc.querySelector('.weather').click();
+    await settle();
+    assert.strictEqual(doc.querySelector('.forecast-expanded-head h1').textContent, 'Harbor City', 'expanded forecast also uses the saved city');
+  } finally { reloaded.window.close(); }
+
   window.close();
   console.log('UI tests passed');
 }

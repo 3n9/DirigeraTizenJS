@@ -161,7 +161,16 @@ function create(env) {
         },
         cache: {
             load(name) {
-                try { return JSON.parse(storage.getItem(CACHE_PREFIX + name) || 'null'); } catch (error) { return null; }
+                try {
+                    const cached = JSON.parse(storage.getItem(CACHE_PREFIX + name) || 'null');
+                    // Older previews cached "Sample city" for every location. The store reuses
+                    // that place even on refresh, so repair its display name before restoration.
+                    if (name === 'weather' && cached && cached.place && typeof cached.location === 'string') {
+                        const city = Weather.splitLocation(cached.location).name;
+                        if (city) cached.place = Object.assign({}, cached.place, { name: city });
+                    }
+                    return cached;
+                } catch (error) { return null; }
             },
             save(name, value) { storage.setItem(CACHE_PREFIX + name, JSON.stringify(value)); }
         },
