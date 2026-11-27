@@ -59,7 +59,9 @@ async function serve() {
 
 async function build() {
   copyStatic();
-  await esbuild.build(bundleOptions({ sourcemap: 'linked' }));
+  // No source map in the package: the TV does not need it. --sourcemap adds app.js.map for
+  // debugging the installed app with the TV's remote Web Inspector.
+  await esbuild.build(bundleOptions({ sourcemap: process.argv.includes('--sourcemap') ? 'linked' : false }));
   console.log('Built ' + path.relative(root, outDir));
   packageWgt();
 }

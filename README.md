@@ -169,7 +169,7 @@ npm run build   # build/DirigeraJS.wgt (unsigned)
 
 Sign and install `build/DirigeraJS.wgt` with apps2Samsung-cli, using the same certificate as before so updates keep the app's saved state.
 
-`scripts/build.js` assembles `build/app`: the UI bundle `app.js` (with `app.js.map` for the TV Web Inspector) plus `index.html`, `css/`, `icon.png`, `config.xml`, and the service with `shared/` as plain source. UI sources in `js/` and `node_modules` are not packaged.
+`scripts/build.js` assembles `build/app`: the UI bundle `app.js` (no source map; `node scripts/build.js --sourcemap` adds `app.js.map` for debugging with the TV's remote Web Inspector) plus `index.html`, `css/`, `icon.png`, `config.xml`, and the service with `shared/` as plain source. UI sources in `js/` and `node_modules` are not packaged.
 
 The package ID remains `DrgTzJS001`, so an update signed with the same certificate keeps the app's saved state. The TV will not install the unsigned WGT.
 
