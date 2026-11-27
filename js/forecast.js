@@ -3,6 +3,7 @@
 'use strict';
 
 const Temperature = require('./temperature.js');
+const Weather = require('./weather.js');
 
 const RAIN_CHANCE_SHOWN = 20;  // % peak chance below which a day counts as dry in the list
 const RAIN_AMOUNT_SHOWN = 1;   // mm below which the amount is left out
@@ -130,6 +131,52 @@ function summary(days, unit) {
     return sentences.join(' ');
 }
 
+// ---------- alerts ----------
+
+const HEAVY = 10;          // mm of rain or melted snow in a day
+const STRONG_GUSTS = 17;   // m/s (61 km/h): about where weather services start wind warnings
+const FREEZING_CODES = [56, 57, 66, 67];
+
+// What to watch out for on a day: [{ key, label, text, level: 'fair' | 'poor' }], worst first.
+// previous: the day before (for the first frost after milder nights).
+function alerts(day, previous, unit) {
+    const list = [];
+    const kind = wetKind(day);
+    if (FREEZING_CODES.indexOf(day.code) >= 0) {
+        list.push({ key: 'ice', label: 'Freezing rain', text: 'freezing rain, roads and paths icy', level: 'poor' });
+    } else if (kind === 'rain' && isNumber(day.min) && isNumber(day.max) && day.min <= 0 && day.max >= 0) {
+        list.push({ key: 'ice', label: 'Black ice', text: 'black ice risk, rain around 0°', level: 'poor' });
+    }
+    if (isNumber(day.precipitation) && day.precipitation >= HEAVY && (kind === 'rain' || kind === 'snow' || kind === 'storm')) {
+        const snow = kind === 'snow';
+        list.push({ key: 'heavy', label: snow ? 'Heavy snow' : 'Heavy rain',
+            text: (snow ? 'heavy snow, ' : 'heavy rain, ') + amount(day.precipitation, unit) + (snow ? ' as water' : ''), level: 'fair' });
+    }
+    if (isNumber(day.gustMax) && day.gustMax >= STRONG_GUSTS) {
+        const gusts = unit === 'F' ? Math.round(day.gustMax * 2.23694) + ' mph' : Math.round(day.gustMax) + ' m/s';
+        list.push({ key: 'gusts', label: 'Strong gusts', text: 'gusts up to ' + gusts, level: 'fair' });
+    }
+    if (previous && isNumber(day.min) && isNumber(previous.min) && day.min <= 0 && previous.min > 0) {
+        list.push({ key: 'frost', label: 'Frost', text: 'first frost, low of ' + Temperature.short(day.min, unit), level: 'fair' });
+    }
+    return list.filter(item => item.level === 'poor').concat(list.filter(item => item.level !== 'poor'));
+}
+
+// The alerts of days[index] (days from Weather.daysFrom), comparing with the day before it.
+function dayAlerts(forecast, days, index, unit) {
+    return alerts(days[index], index ? days[index - 1] : Weather.dayBefore(forecast, days[index].date), unit);
+}
+
+// Today's and tomorrow's alerts for the Home warnings: [{ key, level, text }].
+function soonAlerts(forecast, nowMs, unit) {
+    const days = Weather.daysFrom(forecast, nowMs);
+    const list = [];
+    days.slice(0, 2).forEach((day, index) => dayAlerts(forecast, days, index, unit).forEach(alert => list.push({
+        key: 'weather-' + day.date + '-' + alert.key, level: alert.level, text: (index ? 'Tomorrow: ' : 'Today: ') + alert.text
+    })));
+    return list;
+}
+
 // ---------- the day panel ----------
 
 const CHART_TOP = 14;     // % of the chart's height: the warmest hour
@@ -205,4 +252,4 @@ const FEELS_DIFFERENT = 3;
 const feelsDifferent = (temperature, apparent) => isNumber(temperature) && isNumber(apparent) &&
     Math.abs(apparent - temperature) >= FEELS_DIFFERENT;
 
-module.exports = { chart, compass, duration, daylightChange, feelsDifferent, summary, wetKind, RAIN_CHANCE_SHOWN, RAIN_AMOUNT_SHOWN, scale, position, bar, hue, rain, amount, weekday, isWeekend };
+module.exports = { alerts, dayAlerts, soonAlerts, chart, compass, duration, daylightChange, feelsDifferent, summary, wetKind, RAIN_CHANCE_SHOWN, RAIN_AMOUNT_SHOWN, scale, position, bar, hue, rain, amount, weekday, isWeekend };

@@ -6,6 +6,7 @@ import ClockText from '../clock.js';
 import { Icon, WeatherIcon } from './Icon.jsx';
 import Climate from '../climate.js';
 import Advice from '../advice.js';
+import Forecast from '../forecast.js';
 import Temperature from '../temperature.js';
 
 // Small shifts of the whole dashboard every few minutes, so static text does not burn into
@@ -159,8 +160,11 @@ function ClimateWarnings({ state }) {
     const forecast = state.weather && state.weather.forecast;
     const advice = forecast ? Advice.airing(Climate.sensorsOf(inventory), Weather.upcomingHours(forecast, Date.now(), 12),
         state.settings.temperatureUnit, state.settings.timeFormat) : null;
-    const list = Climate.warnings(inventory).map(item => (advice && item.ventilate
+    const climate = Climate.warnings(inventory).map(item => (advice && item.ventilate
         ? Object.assign({}, item, { text: item.subject + ' · ' + advice.short }) : item));
+    // Weather alerts for today and tomorrow join them; the worst come first.
+    const all = (forecast ? Forecast.soonAlerts(forecast, Date.now(), state.settings.temperatureUnit) : []).concat(climate);
+    const list = all.filter(item => item.level === 'poor').concat(all.filter(item => item.level !== 'poor'));
     if (!list.length) return null;
     const more = list.length - WARNINGS_SHOWN;
     return (

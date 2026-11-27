@@ -831,6 +831,8 @@ async function run() {
   assert(!/[☀☾⛅☁☂❄⚡]/.test(text('.day-list')), 'no font symbols left');
   assert.strictEqual(text('.day-row.today .day-rain'), '25%', 'chance shown from 20%, amount only from 1 mm');
   assert(/80% · 4\.5 mm/.test(text('.day-list')));
+  assert(document.querySelectorAll('.day-alert .icon').length >= 3, 'days with alerts carry a warning icon');
+  assert(/First frost, low of -1°/.test(text('.day-alerts')), 'the day panel spells out the alerts');
   // The focused day fills the panel; arrows move between days.
   const focusedDay = () => Number($('.day-row.focused').getAttribute('data-index'));
   assert.strictEqual(focusedDay(), 0, 'the expanded forecast opens on today');

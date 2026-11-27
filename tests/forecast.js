@@ -71,3 +71,29 @@ assert.strictEqual(Forecast.daylightChange({ daylight: 27480 }, null, true), '')
 assert(Forecast.feelsDifferent(3.4, -0.6) && !Forecast.feelsDifferent(3.4, 1.5));
 
 console.log('Forecast day panel tests passed');
+
+// ---------- alerts ----------
+const labels = (day, previous, unit) => Forecast.alerts(Object.assign({ date: '2026-11-26', code: 1, min: 2, max: 6,
+    precipitationProbability: 5, precipitation: 0, gustMax: 5 }, day), previous, unit).map(item => item.label + ':' + item.text);
+assert.deepStrictEqual(labels({}), []);
+assert.deepStrictEqual(labels({ code: 61, precipitationProbability: 80, min: -1, max: 2 }), ['Black ice:black ice risk, rain around 0°']);
+assert.deepStrictEqual(labels({ code: 61, precipitationProbability: 80, min: 1, max: 5 }), [], 'rain well above 0° is just rain');
+assert.deepStrictEqual(labels({ code: 66 }), ['Freezing rain:freezing rain, roads and paths icy']);
+assert.deepStrictEqual(labels({ code: 63, precipitationProbability: 90, precipitation: 12.1 }), ['Heavy rain:heavy rain, 12.1 mm']);
+assert.deepStrictEqual(labels({ code: 73, precipitationProbability: 90, precipitation: 11, min: -4, max: -1 }),
+    ['Heavy snow:heavy snow, 11.0 mm as water']);
+assert.deepStrictEqual(labels({ gustMax: 21 }), ['Strong gusts:gusts up to 21 m/s']);
+assert.deepStrictEqual(labels({ gustMax: 21 }, null, 'F'), ['Strong gusts:gusts up to 47 mph']);
+assert.deepStrictEqual(labels({ min: -2 }, { min: 1 }), ['Frost:first frost, low of -2°']);
+assert.deepStrictEqual(labels({ min: -2 }, { min: -1 }), [], 'not the first frost');
+assert.deepStrictEqual(labels({ gustMax: 16 }), [], 'a windy day is not yet an alert');
+assert.deepStrictEqual(labels({ code: 63, precipitationProbability: 90, precipitation: 12, min: -1, max: 1, gustMax: 18 })
+    .map(text => text.split(':')[0]), ['Black ice', 'Heavy rain', 'Strong gusts'], 'worst first');
+
+const soon = Forecast.soonAlerts({ utcOffset: 0, current: { time: '2026-11-26T09:00' }, daily: [
+    { date: '2026-11-25', min: 2 }, { date: '2026-11-26', min: -1, max: 3 },
+    { date: '2026-11-27', min: 1, max: 4, gustMax: 18 }, { date: '2026-11-28', min: 1, gustMax: 30 }] }, Date.UTC(2026, 10, 26, 9));
+assert.deepStrictEqual(soon.map(item => item.text), ['Today: first frost, low of -1°', 'Tomorrow: gusts up to 18 m/s'],
+    'only today and tomorrow, frost measured against yesterday');
+
+console.log('Forecast alert tests passed');
