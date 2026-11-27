@@ -14,6 +14,7 @@ const { PAGE, REGION } = View;
 import { useStore } from './useStore.js';
 import { useHomeMenu } from './useHomeMenu.js';
 import { useForecastIdle } from './useForecastIdle.js';
+import { useLongPress } from './useLongPress.js';
 import { TabBar } from './TabBar.jsx';
 import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
@@ -25,12 +26,6 @@ const HEADINGS = {
     diagnostics: ['Diagnostics', 'Service details and test results · Back returns to Dirigera']
 };
 const FORGET_CONFIRM_MS = 5000;
-// Holding OK this long on a device tile opens its settings (like YouTube's long press);
-// a shorter press switches the device when OK is released.
-const LONG_PRESS_MS = 600;
-// A release only counts when no new OK press follows within this time: some TVs report a held
-// key as repeated press/release pairs, which must not read as many short presses.
-const RELEASE_GRACE_MS = 250;
 const TOAST_DURATION_MS = 6000;
 
 // The rows of a light's settings, in order.
@@ -232,7 +227,8 @@ export function App({ store, platform }) {
 
     // The document listener is registered once, right after the first render, and always calls the latest handler.
     const panel = useRef(null);
-    const hold = useRef(null); // OK held on a device tile: { tile, fired, timer }
+    // OK held on a device tile: a long press opens its settings, a short one switches it.
+    const longPress = useLongPress({ onLong: tile => openLightSettings(tile, true), onShort: tile => activate(tile, true) });
 
     const onKey = useRef(null);
     onKey.current = event => {
@@ -241,10 +237,9 @@ export function App({ store, platform }) {
         forecastIdle.touch(); // any key keeps the forecast open
         // OK held on a device tile. While a hold is under way every OK press belongs to it (key
         // repeats, or press/release pairs), including after the settings have opened.
-        if (event.keyCode === Nav.KEY.ENTER && hold.current) {
+        if (event.keyCode === Nav.KEY.ENTER && longPress.active()) {
             event.preventDefault();
-            clearTimeout(hold.current.releaseTimer);
-            hold.current.releaseTimer = null;
+            longPress.repeat();
             return;
         }
         if (View.inHomeContent(current) && event.keyCode === Nav.KEY.ENTER) {
@@ -253,9 +248,7 @@ export function App({ store, platform }) {
                 event.preventDefault();
                 // Acknowledge the press immediately; the device action still waits to distinguish a hold.
                 if (!tile.disabled) feedback('action');
-                const pressed = { tile, fired: false, releaseTimer: null, longTimer: null };
-                pressed.longTimer = setTimeout(() => { pressed.fired = true; openLightSettings(tile, true); }, LONG_PRESS_MS);
-                hold.current = pressed;
+                longPress.start(tile);
                 return;
             }
         }
@@ -312,15 +305,7 @@ export function App({ store, platform }) {
     const onKeyUp = useRef(null);
     onKeyUp.current = event => {
         if (homeMenu.onKeyUp(event, latestView.current)) return;
-        const pressed = hold.current;
-        if (event.keyCode !== Nav.KEY.ENTER || !pressed) return;
-        event.preventDefault();
-        clearTimeout(pressed.releaseTimer);
-        pressed.releaseTimer = setTimeout(() => {
-            clearTimeout(pressed.longTimer);
-            if (hold.current === pressed) hold.current = null;
-            if (!pressed.fired) activate(pressed.tile, true);
-        }, RELEASE_GRACE_MS);
+        if (event.keyCode === Nav.KEY.ENTER && longPress.release()) event.preventDefault();
     };
     useLayoutEffect(() => {
         const listener = event => onKey.current(event);
