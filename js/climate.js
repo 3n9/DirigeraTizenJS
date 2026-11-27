@@ -1,5 +1,5 @@
 /* Indoor climate from the hub's environment sensors (VINDSTYRKA, ALPSTUGA, TIMMERFLOTTE) as pure
-   functions: summaries for the Home weather card and room headings, warnings that appear only
+   functions: summaries for the Home weather card, warnings that appear only
    when a reading needs attention, and the detail rows of the expanded forecast.
    Limits (sources in the README, "Indoor climate"):
    - humidity: 30–60% (ASHRAE comfort range; 40–60% is the stricter common target);
@@ -126,14 +126,6 @@ function climateText(values, unit) {
         isNumber(values.humidity) ? percent(values.humidity) : ''].filter(Boolean).join(' · ');
 }
 
-// The sensors of one room. A room from the hub's room list (roomId set) takes sensors with that
-// id, or without an id but with its name; a room known only by name takes sensors of that name.
-function inRoom(sensors, roomId, roomName) {
-    return sensors.filter(sensor => (roomId
-        ? sensor.roomId === roomId || (!sensor.roomId && sensor.roomName === roomName)
-        : sensor.roomName === roomName));
-}
-
 // Readings that need attention, worst first: [{ key, level: 'fair' | 'poor', text }].
 function warnings(inventory) {
     const list = [];
@@ -201,4 +193,4 @@ function updateTrends(previous, inventory, now) {
     return next;
 }
 
-module.exports = { LIMITS, combineDevices, sensorsOf, median, summary, climateText, inRoom, warnings, details, shortText, updateTrends, airLevel };
+module.exports = { LIMITS, combineDevices, sensorsOf, median, summary, climateText, warnings, details, shortText, updateTrends, airLevel };

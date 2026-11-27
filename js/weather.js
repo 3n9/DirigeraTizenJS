@@ -126,6 +126,12 @@ function parseForecast(response) {
 
 const degrees = (value, unit) => Temperature.format(value, unit);
 
+// Wind speed, fetched in m/s: mph alongside Fahrenheit, m/s alongside Celsius.
+function wind(value, unit) {
+    if (typeof value !== 'number' || !isFinite(value)) return '–';
+    return unit === 'F' ? Math.round(value * 2.23694) + ' mph' : Math.round(value) + ' m/s';
+}
+
 // Milliseconds since the epoch of a place-local "2026-11-26T07:00" or "2026-11-26".
 function placeTime(text, utcOffset) {
     const parts = String(text).split(/[-T:]/).map(Number);
@@ -154,4 +160,4 @@ function daysFrom(forecast, nowMs) {
 }
 
 module.exports = { REFRESH_MS, FORMAT, FORECAST_DAYS, COMPACT_HOURS, describe, iconName, splitLocation, geocodeUrl, pickPlace,
-    forecastUrl, parseForecast, upcomingHours, daysFrom, degrees };
+    forecastUrl, parseForecast, upcomingHours, daysFrom, degrees, wind };

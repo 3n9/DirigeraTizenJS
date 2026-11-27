@@ -47,7 +47,8 @@ function Clock({ timeFormat, showSeconds }) {
 
 const reading = (value, formatValue) => typeof value === 'number' ? formatValue(value) : '–';
 const percent = value => reading(value, number => Math.round(number) + '%');
-const hourLabel = time => time.slice(11, 16);
+// The hour of a place-local "2026-11-26T15:00" in the clock's 12- or 24-hour format.
+const hourLabel = (time, timeFormat) => ClockText.hourText(Number(time.slice(11, 13)), timeFormat);
 
 // The hub may be unpaired or have no climate sensors; keep the Inside section in the same place.
 function Indoor({ indoor, unit }) {
@@ -65,17 +66,17 @@ function Indoor({ indoor, unit }) {
     );
 }
 
-function OutdoorStats({ current, hours }) {
+function OutdoorStats({ current, hours, unit }) {
     return (
         <dl class="weather__stats weather__outdoor">
-            <div><dt>Wind</dt><dd>{reading(current.wind, value => Math.round(value) + ' m/s')}</dd></div>
+            <div><dt>Wind</dt><dd>{Weather.wind(current.wind, unit)}</dd></div>
             <div><dt>Humidity</dt><dd>{percent(current.humidity)}</dd></div>
             <div><dt>Rain chance</dt><dd>{percent(hours[0] && hours[0].precipitationProbability)}</dd></div>
         </dl>
     );
 }
 
-function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
+function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onClick }) {
     const element = useRef(null);
     useEffect(() => {
         if (focused && element.current && element.current.scrollIntoView) element.current.scrollIntoView({ block: 'nearest' });
@@ -90,7 +91,7 @@ function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
     const hours = forecast ? Weather.upcomingHours(forecast, clock.getTime()) : [];
     const today = forecast && Weather.daysFrom(forecast, clock.getTime())[0];
     const fetched = weather && weather.fetchedAt ? new Date(weather.fetchedAt) : null;
-    const fetchedText = fetched ? format(fetched, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    const fetchedText = fetched ? ClockText.shortTime(fetched, timeFormat) : '';
     // A failed refresh keeps the last forecast on screen; say so, and how old it is.
     const stale = !!(current && weather.error);
     return (
@@ -110,11 +111,11 @@ function WeatherCard({ weather, location, indoor, unit, focused, onClick }) {
                         <p class="weather__feels">Feels like {Weather.degrees(current.apparent, unit)} · H {Weather.degrees(today && today.max, unit)} L {Weather.degrees(today && today.min, unit)}</p>
                     </div>
                 </div>
-                <OutdoorStats current={current} hours={hours} />
+                <OutdoorStats current={current} hours={hours} unit={unit} />
                 <section class="weather__hourly" aria-label="Hourly forecast">
                     {hours.length ? <ol class="hourly">
                         {hours.map(hour => <li key={hour.time}>
-                            <time dateTime={hour.time}>{hourLabel(hour.time)}</time>
+                            <time dateTime={hour.time}>{hourLabel(hour.time, timeFormat)}</time>
                             <Icon name={Weather.iconName(hour.code, hour.isDay)} />
                             <span class="hourly__temp">{Weather.degrees(hour.temperature, unit)}</span>
                         </li>)}
@@ -346,7 +347,7 @@ export function Home({ state, tiles, focusedIndex, weatherFocused, expanded, for
             <div class="home-info" ref={info} data-density={density}>
                 <Clock timeFormat={state.settings.timeFormat} showSeconds={state.settings.showSeconds} />
                 <WeatherCard weather={state.weather} location={state.settings.location} indoor={Climate.summary(sensors)}
-                    unit={state.settings.temperatureUnit} focused={weatherFocused}
+                    unit={state.settings.temperatureUnit} timeFormat={state.settings.timeFormat} focused={weatherFocused}
                     onClick={onClickWeather} />
             </div>
             <Devices state={state} tiles={tiles} focusedIndex={focusedIndex} onClickTile={onClickTile} />

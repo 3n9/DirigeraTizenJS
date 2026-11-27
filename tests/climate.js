@@ -27,12 +27,6 @@ assert.strictEqual(Climate.summary([sensors[2]]).air, null, 'no PM2.5 or CO₂: 
 assert.strictEqual(Climate.airLevel({ pm25: 121 }), 2);
 assert.strictEqual(Climate.airLevel({ co2: 1400 }), 1);
 
-// room matching: by id, by name when the sensor has no id, by name for name-only rooms
-assert.deepStrictEqual(Climate.inRoom(sensors, 'r1', 'Living room').map(item => item.id), ['1']);
-assert.deepStrictEqual(Climate.inRoom([sensor('5', null, 'Living room', { temperature: 20 })], 'r1', 'Living room').length, 1);
-assert.deepStrictEqual(Climate.inRoom([sensor('6', 'other', 'Living room', { temperature: 20 })], 'r1', 'Living room').length, 0);
-assert.deepStrictEqual(Climate.inRoom(sensors, null, 'Kitchen').map(item => item.id), ['2']);
-
 // warnings: only when out of range, poor first, unreachable sensors ignored
 assert.deepStrictEqual(Climate.warnings(inventory).map(item => item.text),
   ['Kitchen CO₂ 1180 ppm · ventilate', 'S3 battery 12% · replace soon']);

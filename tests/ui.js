@@ -47,6 +47,10 @@ assert.strictEqual(Model.normalize({ showSeconds: 'true' }).showSeconds, false);
 assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 0, 5, 9), '12', false), { time: '12:05', period: 'am' });
 assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 14, 20, 9), '12', true), { time: '2:20:09', period: 'pm' });
 assert.deepStrictEqual(ClockText.display(new Date(2020, 0, 1, 14, 20, 9), '24', true), { time: '14:20:09', period: '' });
+assert.deepStrictEqual([0, 9, 12, 15].map(hour => ClockText.hourText(hour, '12')), ['12 am', '9 am', '12 pm', '3 pm']);
+assert.deepStrictEqual([0, 9, 15].map(hour => ClockText.hourText(hour, '24')), ['00:00', '09:00', '15:00']);
+assert.strictEqual(ClockText.shortTime(new Date(2020, 0, 1, 14, 5), '12'), '2:05 pm');
+assert.strictEqual(ClockText.shortTime(new Date(2020, 0, 1, 14, 5), '24'), '14:05');
 assert.strictEqual(ClockText.nextTickDelay(10999, 1000), 51, 'second ticks land just after the boundary');
 assert.strictEqual(ClockText.nextTickDelay(12000, 1000), 1050);
 assert.strictEqual(ClockText.nextTickDelay(61000, null), 59050, 'default is the next minute');
@@ -59,6 +63,9 @@ assert.strictEqual(Weather.describe(63, true).text, 'Rain');
 assert.strictEqual(Weather.describe(1234).text, 'Unknown');
 assert.strictEqual(Weather.degrees(-0.4), '0°C');
 assert.strictEqual(Weather.degrees(0, 'F'), '32°F');
+assert.strictEqual(Weather.wind(4, 'C'), '4 m/s');
+assert.strictEqual(Weather.wind(4, 'F'), '9 mph', 'wind follows the temperature unit');
+assert.strictEqual(Weather.wind(null, 'F'), '–');
 assert.strictEqual(Weather.pickPlace('X', { results: [{ name: 'X' }] }), null, 'places without coordinates are rejected');
 assert.throws(() => Weather.parseForecast({}), /no current conditions/);
 {
@@ -145,7 +152,7 @@ const baseState = {
   proposed: null, pairing: { phase: 'idle' }, inventory: { rooms: [{ id: 'r', name: 'A' }], devices: [], scenes: [] }
 };
 const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initialView(), 0).map(row => row.id);
-assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'movement', 'temperatureUnit', 'accessibility', 'soundLevel', 'testSound', 'placeholder', 'placeholder']);
+assert.deepStrictEqual(rowIds(baseState, 'settings'), ['location', 'theme', 'clock', 'title', 'movement', 'temperatureUnit', 'navigationSounds', 'soundLevel', 'testSound', 'placeholder', 'placeholder']);
 assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6, 9].map(index => settingsSection(baseState, index)),
   [null, 'theme', 'clock', null, null, null, null, null]);
 assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[6].toggle, false);

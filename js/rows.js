@@ -20,7 +20,7 @@ function settingsRows(state) {
             detail: 'Shifts the screen slightly to help reduce burn-in from static content' },
         { key: 'temperatureUnit', id: 'temperatureUnit', section: 'App', title: 'Temperature unit',
             detail: 'Applies to weather and indoor sensors', value: settings.temperatureUnit === 'F' ? '°F' : '°C' },
-        { key: 'accessibility', id: 'accessibility', section: 'Accessibility', title: 'Navigation sounds',
+        { key: 'navigationSounds', id: 'navigationSounds', section: 'Accessibility', title: 'Navigation sounds',
             toggle: settings.navigationSounds, detail: 'Plays feedback for navigation and actions' },
         { key: 'soundLevel', id: 'soundLevel', section: 'Accessibility', title: 'Sound level',
             detail: 'Changes app sounds without changing TV volume', value: capitalize(settings.navigationSoundLevel || 'medium') },

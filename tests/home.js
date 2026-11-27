@@ -82,6 +82,15 @@ assert(/Pair with your DIRIGERA hub/.test(text(show({ settings: { token: null, l
     const failed = card({ error: 'No internet connection.' });
     assert(/^Update failed · from \d\d:\d\d$/.test(text(failed, '.weather__updated.stale')), 'an old forecast is flagged');
     assert.strictEqual(text(failed, '.weather__temp'), '3°C', 'and still shown');
+    assert(/^\d\d:00$/.test(fresh.querySelector('.hourly time').textContent), '24-hour clock: 24-hour hours');
+    assert.strictEqual(text(fresh, '.weather__outdoor div'), 'Wind4 m/s');
+    // 12-hour clock and Fahrenheit: hours, the update time and wind follow both settings.
+    const us = show({ settings: Object.assign({}, settings, { timeFormat: '12', temperatureUnit: 'F' }),
+        weather: { location: 'Vilnius', place: { name: 'Vilnius' }, forecast, fetchedAt: start, loading: false, error: null } });
+    assert(/^\d{1,2} (am|pm)$/.test(us.querySelector('.hourly time').textContent), '12-hour clock: "3 pm"');
+    assert(/^Updated \d{1,2}:\d\d (am|pm)$/.test(text(us, '.weather__updated')));
+    assert.strictEqual(text(us, '.weather__outdoor div'), 'Wind9 mph');
+    assert.strictEqual(text(us, '.weather__temp'), '37°F');
 }
 
 // Density of the clock and weather column: the least compact of full, compact and tight that fits.

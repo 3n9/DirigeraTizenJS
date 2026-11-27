@@ -171,7 +171,7 @@ export function App({ store, platform }) {
         clock: () => setView(openSection),
         movement: () => store.setScreenMovement(!settings.screenMovement),
         temperatureUnit: () => store.setTemperatureUnit(settings.temperatureUnit === 'F' ? 'C' : 'F'),
-        accessibility: () => {
+        navigationSounds: () => {
             const enabled = !settings.navigationSounds;
             navigationSound.current.configure(enabled, settings.navigationSoundLevel);
             store.setNavigationSounds(enabled);
@@ -204,7 +204,7 @@ export function App({ store, platform }) {
     function activate(row, silent) {
         const action = row && !row.disabled && actions[row.id];
         if (action) {
-            if (!silent && ['accessibility', 'soundLevel', 'testSound'].indexOf(row.id) < 0) feedback('action');
+            if (!silent && ['navigationSounds', 'soundLevel', 'testSound'].indexOf(row.id) < 0) feedback('action');
             action(row);
         }
     }
