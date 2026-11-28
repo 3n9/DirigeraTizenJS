@@ -15,6 +15,24 @@ const WGT = path.join(buildDir, 'DirigeraJS.wgt');
 const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'shared', 'licenses'];
 
 const PREVIEW_DEBUG = path.join(root, 'js', 'components', 'preview-debug.js');
+const ThemeFiles = require('../js/theme-files.js');
+
+// The TV cannot list a folder, so js/theme-files.js is bundled as a require of each file in
+// themes/ (read again on every preview rebuild, so a new file shows up on reload).
+const themeFilesPlugin = {
+    name: 'theme-files',
+    setup(build) {
+        build.onLoad({ filter: /[\\/]js[\\/]theme-files\.js$/ }, () => {
+            const requires = ThemeFiles.names().map(name => 'require(' + JSON.stringify('../themes/' + name) + ')');
+            return {
+                contents: 'module.exports = { load: () => [' + requires.join(', ') + '] };',
+                resolveDir: path.join(root, 'js'),
+                loader: 'js',
+                watchDirs: [ThemeFiles.DIR]
+            };
+        });
+    }
+};
 
 function bundleOptions(overrides) {
     return Object.assign(
@@ -27,7 +45,8 @@ function bundleOptions(overrides) {
             jsxImportSource: 'preact',
             outfile: path.join(outDir, 'app.js'),
             legalComments: 'none',
-            logLevel: 'warning'
+            logLevel: 'warning',
+            plugins: [themeFilesPlugin]
         },
         overrides
     );

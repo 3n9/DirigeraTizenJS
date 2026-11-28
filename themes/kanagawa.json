@@ -1,0 +1,48 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "kanagawa",
+  "label": "Kanagawa",
+  "note": "Editor palette",
+  "order": 50,
+  "style": "soft",
+  "themes": [
+    {
+      "id": "kanagawa-wave",
+      "label": "Wave",
+      "colors": {
+        "base": "#1f1f28",
+        "glowA": "#1f1f28",
+        "glowB": "#16161d",
+        "surface": "#2a2a37",
+        "raised": "#3a3a4d",
+        "text": "#dcd7ba",
+        "muted": "#b7b39e",
+        "accent": "#7fb4ca",
+        "success": "#98bb6c",
+        "danger": "#ff8a8a",
+        "tileOn": "#2d4f67",
+        "tileOnText": "#e8e3c6",
+        "focus": "#e6c384"
+      }
+    },
+    {
+      "id": "kanagawa-dragon",
+      "label": "Dragon",
+      "colors": {
+        "base": "#181616",
+        "glowA": "#181616",
+        "glowB": "#12120f",
+        "surface": "#282727",
+        "raised": "#393836",
+        "text": "#c8ccc8",
+        "muted": "#aeaea4",
+        "accent": "#8fb0bd",
+        "success": "#8fb38f",
+        "danger": "#e0877f",
+        "tileOn": "#3c4e57",
+        "tileOnText": "#dde2dd",
+        "focus": "#c4b28a"
+      }
+    }
+  ]
+}

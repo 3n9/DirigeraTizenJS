@@ -1,0 +1,43 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "glass",
+  "label": "Glass",
+  "note": "Translucent panes, lifts on focus",
+  "order": 40,
+  "style": "glass",
+  "themes": [
+    {
+      "id": "glass-dusk",
+      "label": "Dusk",
+      "colors": {
+        "base": "#0f1120",
+        "glowA": "#2b2450",
+        "glowB": "#153550",
+        "accent": "#a9c8ff",
+        "tileOn": "rgba(169, 200, 255, 0.3)"
+      }
+    },
+    {
+      "id": "glass-graphite",
+      "label": "Graphite",
+      "colors": {
+        "base": "#131416",
+        "glowA": "#2a2b31",
+        "glowB": "#1c222c",
+        "accent": "#9cc6ff",
+        "tileOn": "rgba(156, 198, 255, 0.3)"
+      }
+    },
+    {
+      "id": "glass-aurora",
+      "label": "Aurora",
+      "colors": {
+        "base": "#0a1515",
+        "glowA": "#0d3730",
+        "glowB": "#222150",
+        "accent": "#8fe3cf",
+        "tileOn": "rgba(143, 227, 207, 0.3)"
+      }
+    }
+  ]
+}

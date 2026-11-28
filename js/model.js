@@ -10,6 +10,13 @@ const normalizeTitle = value =>
         ? value.trim().replace(/\s+/g, ' ').slice(0, TITLE_MAX_LENGTH) || DEFAULT_TITLE
         : DEFAULT_TITLE;
 
+// The saved theme, or the one saved under its old name (wallpaper), or Midnight when neither
+// exists any more.
+function savedTheme(saved) {
+    if (Themes.has(saved.theme)) return saved.theme;
+    return Themes.has(saved.wallpaper) ? saved.wallpaper : 'midnight';
+}
+
 // Accepts anything read from storage; returns a complete, valid settings object.
 // The token is never read from storage: it lives in the platform's secure store.
 function normalize(saved) {
@@ -20,7 +27,7 @@ function normalize(saved) {
         token: null,
         title: normalizeTitle(saved.title),
         location: typeof saved.location === 'string' ? saved.location.trim().slice(0, 80) : '',
-        theme: Themes.migrate(saved.theme) || Themes.migrate(saved.wallpaper) || 'midnight',
+        theme: savedTheme(saved),
         temperatureUnit: saved.temperatureUnit === 'F' ? 'F' : 'C',
         timeFormat: saved.timeFormat === '24' ? '24' : '12',
         showSeconds: saved.showSeconds === true,

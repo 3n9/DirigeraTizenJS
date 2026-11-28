@@ -1,0 +1,61 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "material",
+  "label": "Material",
+  "note": "Tonal and rounded",
+  "order": 30,
+  "style": "material",
+  "themes": [
+    {
+      "id": "material-violet",
+      "label": "Violet",
+      "colors": {
+        "base": "#141218",
+        "glowA": "#141218",
+        "glowB": "#141218",
+        "surface": "#211f24",
+        "raised": "#36343a",
+        "text": "#e6e0e9",
+        "muted": "#cac4cf",
+        "accent": "#cfbdfe",
+        "tileOn": "#4d3d75",
+        "tileOnText": "#e9ddff",
+        "focus": "#cfbdfe"
+      }
+    },
+    {
+      "id": "material-green",
+      "label": "Green",
+      "colors": {
+        "base": "#11140f",
+        "glowA": "#11140f",
+        "glowB": "#11140f",
+        "surface": "#1d211a",
+        "raised": "#32362f",
+        "text": "#e1e4d9",
+        "muted": "#c3c8bb",
+        "accent": "#a9d291",
+        "tileOn": "#2d4f1c",
+        "tileOnText": "#c5efab",
+        "focus": "#a9d291"
+      }
+    },
+    {
+      "id": "material-blue",
+      "label": "Blue",
+      "colors": {
+        "base": "#111418",
+        "glowA": "#111418",
+        "glowB": "#111418",
+        "surface": "#1d2024",
+        "raised": "#32353a",
+        "text": "#e1e2e8",
+        "muted": "#c3c6cf",
+        "accent": "#a0cafd",
+        "tileOn": "#1a4975",
+        "tileOnText": "#d1e4ff",
+        "focus": "#a0cafd"
+      }
+    }
+  ]
+}

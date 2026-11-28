@@ -91,6 +91,11 @@ module.exports = [
         }
     },
     {
+        // Reads themes/ under Node; the build bundles a generated version instead.
+        files: ['js/theme-files.js'],
+        languageOptions: { globals: globals.node }
+    },
+    {
         files: ['js/**/*.jsx', 'js/components/**/*.js'],
         plugins: { react, 'react-hooks': reactHooks },
         // The hook rules work by name, so they apply to preact/hooks too. Only the two classic rules:

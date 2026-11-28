@@ -50,11 +50,6 @@ assert.strictEqual(JSON.stringify(Model.publicState(oldState)).indexOf('old-toke
 assert.strictEqual(Model.normalize({ theme: 'invalid' }).theme, 'midnight');
 assert.strictEqual(Model.normalize({ wallpaper: 'ocean' }).theme, 'ocean', 'old wallpaper choice survives the update');
 assert.strictEqual(Model.normalize({ theme: 'fox-nordfox', wallpaper: 'forest' }).theme, 'fox-nordfox');
-assert.strictEqual(
-    Model.normalize({ theme: 'fox-dayfox' }).theme,
-    'rose-pine-dawn',
-    'a removed theme maps to the closest one'
-);
 assert.strictEqual(Model.publicState(Model.normalize({ wallpaper: 'forest' })).wallpaper, undefined);
 assert.strictEqual(Model.normalize({ location: '  Test city  ' }).location, 'Test city');
 assert.strictEqual(Model.normalize({ timeFormat: '24', showSeconds: true }).timeFormat, '24');
@@ -443,12 +438,16 @@ assert.strictEqual(treeKey(0, K.CHANNEL_DOWN).view.panelIndex, 4);
 assert.strictEqual(treeKey(3, K.BACK).view.region, 'content');
 
 // ---------- bundle ----------
-const bundle = esbuild.buildSync(bundleOptions({ write: false })).outputFiles[0].text;
-espree.parse(bundle, { ecmaVersion: 2018, sourceType: 'script' }); // Chrome 63 parses ES2018 syntax
-assert(
-    !bundle.includes('Invalid type passed to createElement'),
-    'preact/debug is for the browser preview only, not the TV build'
-);
+// Built at the start of run(): the build uses a plugin (themes/), which needs esbuild's async API.
+let bundle = '';
+async function buildBundle() {
+    bundle = (await esbuild.build(bundleOptions({ write: false }))).outputFiles[0].text;
+    espree.parse(bundle, { ecmaVersion: 2018, sourceType: 'script' }); // Chrome 63 parses ES2018 syntax
+    assert(
+        !bundle.includes('Invalid type passed to createElement'),
+        'preact/debug is for the browser preview only, not the TV build'
+    );
+}
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<script src="app.js"></script>', '');
 const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
@@ -526,7 +525,6 @@ const expireMenu = () => {
     menuTimers.delete(id);
     callback();
 };
-window.eval(bundle);
 
 const settle = ms => new Promise(resolve => setTimeout(resolve, ms || 0));
 const $ = selector => document.querySelector(selector);
@@ -549,6 +547,8 @@ const focusedTitle = () => text('.row.focused .title');
 const saved = key => JSON.parse(window.localStorage.getItem(key) || 'null');
 
 async function run() {
+    await buildBundle();
+    window.eval(bundle);
     await settle();
     assert.strictEqual(document.body.className, 'theme-midnight style-classic');
     assert(/Sample data/.test(text('#mode')));

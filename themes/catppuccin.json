@@ -1,0 +1,67 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "catppuccin",
+  "label": "Catppuccin",
+  "note": "Editor palette",
+  "order": 80,
+  "style": "soft",
+  "themes": [
+    {
+      "id": "catppuccin-frappe",
+      "label": "Frappé",
+      "colors": {
+        "base": "#303446",
+        "glowA": "#303446",
+        "glowB": "#292c3c",
+        "surface": "#3b3f55",
+        "raised": "#42465c",
+        "text": "#dfe5fb",
+        "muted": "#c5cbe5",
+        "accent": "#d2abeb",
+        "success": "#a6d189",
+        "danger": "#ea999c",
+        "tileOn": "#64528a",
+        "tileOnText": "#f3e9ff",
+        "focus": "#d2abeb"
+      }
+    },
+    {
+      "id": "catppuccin-macchiato",
+      "label": "Macchiato",
+      "colors": {
+        "base": "#24273a",
+        "glowA": "#24273a",
+        "glowB": "#1e2030",
+        "surface": "#30344b",
+        "raised": "#3c4057",
+        "text": "#d3dbf7",
+        "muted": "#bac1df",
+        "accent": "#c6a0f6",
+        "success": "#a6da95",
+        "danger": "#ee99a0",
+        "tileOn": "#4f4573",
+        "tileOnText": "#f1e8ff",
+        "focus": "#c6a0f6"
+      }
+    },
+    {
+      "id": "catppuccin-mocha",
+      "label": "Mocha",
+      "colors": {
+        "base": "#1e1e2e",
+        "glowA": "#1e1e2e",
+        "glowB": "#181825",
+        "surface": "#2b2b3d",
+        "raised": "#3c3d52",
+        "text": "#cdd6f4",
+        "muted": "#b0b6d2",
+        "accent": "#cba6f7",
+        "success": "#a6e3a1",
+        "danger": "#f38ba8",
+        "tileOn": "#4d4172",
+        "tileOnText": "#f2e9ff",
+        "focus": "#cba6f7"
+      }
+    }
+  ]
+}

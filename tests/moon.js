@@ -74,6 +74,7 @@ window.drawIcon = props => render(h(WeatherIcon, props), document.body);
     write: false
 });
 delete options.entryPoints;
+delete options.plugins; // this component does not load themes/, and plugins need the async API
 const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' });
 dom.window.eval(esbuild.buildSync(options).outputFiles[0].text);
 const { document } = dom.window;

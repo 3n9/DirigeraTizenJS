@@ -1,0 +1,49 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "daylight",
+  "label": "Daylight",
+  "note": "Light, for bright rooms",
+  "order": 90,
+  "style": "soft",
+  "light": true,
+  "themes": [
+    {
+      "id": "rose-pine-dawn",
+      "label": "Rosé Pine Dawn",
+      "colors": {
+        "base": "#e6ddd2",
+        "glowA": "#ebe3d9",
+        "glowB": "#ded4c8",
+        "surface": "#f1eae1",
+        "raised": "#d9cdbf",
+        "text": "#332f48",
+        "muted": "#5a5571",
+        "accent": "#235f77",
+        "success": "#2f6b4d",
+        "danger": "#9c3d57",
+        "tileOn": "#a6c9d2",
+        "tileOnText": "#173b4b",
+        "focus": "#9c4d68"
+      }
+    },
+    {
+      "id": "catppuccin-latte",
+      "label": "Catppuccin Latte",
+      "colors": {
+        "base": "#dbdfe7",
+        "glowA": "#e1e5ec",
+        "glowB": "#d3d8e2",
+        "surface": "#eaedf2",
+        "raised": "#cdd3df",
+        "text": "#363a52",
+        "muted": "#565a72",
+        "accent": "#1d55c9",
+        "success": "#2c6e1f",
+        "danger": "#b3112d",
+        "tileOn": "#b7c9f2",
+        "tileOnText": "#16367a",
+        "focus": "#7a2fd9"
+      }
+    }
+  ]
+}

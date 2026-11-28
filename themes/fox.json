@@ -1,0 +1,67 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "fox",
+  "label": "Fox",
+  "note": "Editor palette",
+  "order": 60,
+  "style": "soft",
+  "themes": [
+    {
+      "id": "fox-nightfox",
+      "label": "Nightfox",
+      "colors": {
+        "base": "#192330",
+        "glowA": "#192330",
+        "glowB": "#131a24",
+        "surface": "#223044",
+        "raised": "#2e4058",
+        "text": "#d9dadb",
+        "muted": "#b4b9c0",
+        "accent": "#8db3e4",
+        "success": "#8ebaa4",
+        "danger": "#e2849b",
+        "tileOn": "#2f4c74",
+        "tileOnText": "#e4ecf8",
+        "focus": "#8db3e4"
+      }
+    },
+    {
+      "id": "fox-nordfox",
+      "label": "Nordfox",
+      "colors": {
+        "base": "#2e3440",
+        "glowA": "#2e3440",
+        "glowB": "#272c36",
+        "surface": "#3b4252",
+        "raised": "#465062",
+        "text": "#eceff4",
+        "muted": "#c6ccd6",
+        "accent": "#8fc7d6",
+        "success": "#b0cc98",
+        "danger": "#f0a2a8",
+        "tileOn": "#466178",
+        "tileOnText": "#eef3f8",
+        "focus": "#8fc7d6"
+      }
+    },
+    {
+      "id": "fox-carbonfox",
+      "label": "Carbonfox",
+      "colors": {
+        "base": "#161616",
+        "glowA": "#161616",
+        "glowB": "#101010",
+        "surface": "#252525",
+        "raised": "#383838",
+        "text": "#e2e4e8",
+        "muted": "#b5bac3",
+        "accent": "#82b0ff",
+        "success": "#42c97c",
+        "danger": "#f27aa9",
+        "tileOn": "#21406f",
+        "tileOnText": "#e4edff",
+        "focus": "#82b0ff"
+      }
+    }
+  ]
+}

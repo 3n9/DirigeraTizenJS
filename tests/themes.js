@@ -82,12 +82,9 @@ Themes.themes.forEach(theme => {
     report.push(theme.id + ' worst margin ×' + lowest.toFixed(2) + ', text/page ' + harshness.toFixed(1) + ':1');
 });
 
-// Every theme is reachable from the tree exactly once, and old saved ids still resolve.
+// Every theme is reachable from the tree exactly once.
 const grouped = [].concat(...Themes.groups.map(group => group.ids));
 assert.deepStrictEqual(grouped.slice().sort(), Themes.ids.slice().sort(), 'each theme is in exactly one group');
-['fox-dayfox', 'fox-dawnfox', 'fox-duskfox', 'fox-terafox', 'kanagawa-lotus'].forEach(id => {
-    assert(Themes.has(Themes.migrate(id)), id + ' maps to a current theme');
-});
 
 if (process.argv.indexOf('--report') >= 0) console.log(report.join('\n'));
 if (failures.length) {

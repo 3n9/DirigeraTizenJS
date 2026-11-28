@@ -1,0 +1,48 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "rose-pine",
+  "label": "Rosé Pine",
+  "note": "Editor palette",
+  "order": 70,
+  "style": "soft",
+  "themes": [
+    {
+      "id": "rose-pine-main",
+      "label": "Main",
+      "colors": {
+        "base": "#191724",
+        "glowA": "#191724",
+        "glowB": "#13121c",
+        "surface": "#221f32",
+        "raised": "#332f4a",
+        "text": "#e0def4",
+        "muted": "#aeaac8",
+        "accent": "#ebbcba",
+        "success": "#9ccfd8",
+        "danger": "#f08bab",
+        "tileOn": "#4a3c60",
+        "tileOnText": "#f2ecff",
+        "focus": "#ebbcba"
+      }
+    },
+    {
+      "id": "rose-pine-moon",
+      "label": "Moon",
+      "colors": {
+        "base": "#232136",
+        "glowA": "#232136",
+        "glowB": "#1c1a2c",
+        "surface": "#2c2942",
+        "raised": "#3d3958",
+        "text": "#e0def4",
+        "muted": "#b4b0cf",
+        "accent": "#eaa7a4",
+        "success": "#9ccfd8",
+        "danger": "#f28fab",
+        "tileOn": "#523f6c",
+        "tileOnText": "#f3edff",
+        "focus": "#eaa7a4"
+      }
+    }
+  ]
+}

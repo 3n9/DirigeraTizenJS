@@ -1,0 +1,46 @@
+{
+  "$schema": "./theme.schema.json",
+  "id": "default",
+  "label": "Default",
+  "note": "The original colours",
+  "order": 10,
+  "style": "classic",
+  "themes": [
+    {
+      "id": "midnight",
+      "label": "Midnight",
+      "colors": {
+        "base": "#0b0e13",
+        "glowA": "#121b2a",
+        "glowB": "#191827",
+        "surface": "#161e2b",
+        "raised": "#263142",
+        "tileOn": "#4a3920"
+      }
+    },
+    {
+      "id": "ocean",
+      "label": "Deep blue",
+      "colors": {
+        "base": "#0c1827",
+        "glowA": "#103047",
+        "glowB": "#081218",
+        "surface": "#12273b",
+        "raised": "#21425b",
+        "tileOn": "#4a4026"
+      }
+    },
+    {
+      "id": "forest",
+      "label": "Forest",
+      "colors": {
+        "base": "#101f1c",
+        "glowA": "#17382d",
+        "glowB": "#101418",
+        "surface": "#173029",
+        "raised": "#2b4f3e",
+        "tileOn": "#4b4224"
+      }
+    }
+  ]
+}

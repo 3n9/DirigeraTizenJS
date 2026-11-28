@@ -22,6 +22,7 @@ const options = bundleOptions({
     write: false
 });
 delete options.entryPoints;
+delete options.plugins; // this component does not load themes/, and plugins need the async API
 const bundle = esbuild.buildSync(options).outputFiles[0].text;
 
 const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
