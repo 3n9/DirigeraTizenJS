@@ -377,6 +377,7 @@ export function App({ store, platform }) {
     const page = View.onHome(view) ? (
         <Home
             state={state}
+            idle={homeMenu.hidden}
             tiles={rows}
             focusedIndex={View.inContent(view) || View.inLight(view) ? rowIndex : -1}
             weatherFocused={View.inWeather(view)}
@@ -430,7 +431,7 @@ export function App({ store, platform }) {
         ) : null,
         <header
             key="top"
-            class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')}
+            class={'topbar home-controls' + (homeMenu.hidden ? ' is-hidden' : '')}
             aria-hidden={homeMenu.hidden ? 'true' : undefined}
         >
             <div class="brand">{settings.title.toUpperCase()}</div>
@@ -459,7 +460,11 @@ export function App({ store, platform }) {
                 />
             ) : null}
         </main>,
-        <footer key="footer">
+        <footer
+            key="footer"
+            class={'home-controls' + (homeMenu.hidden ? ' is-hidden' : '')}
+            aria-hidden={homeMenu.hidden ? 'true' : undefined}
+        >
             <span id="hint">{Hints.hintText(view, tree.length > 0, section)}</span>
             <span id="toast" role="status">
                 {latestNoticeId !== hiddenToastId ? state.lastNotice : ''}

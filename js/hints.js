@@ -47,7 +47,7 @@ function hintText(view, hasTree, settingsSection) {
             (view.page === PAGE.DIAGNOSTICS ? 'Dirigera' : 'menu')
         );
     }
-    if (View.onHome(view)) return 'Left/Right: menu · Down: weather · OK: hide menu · Back: exit';
+    if (View.onHome(view)) return 'Left/Right: menu · Down: weather · OK: minimal view · Back: exit';
     return (
         'Left/Right: menu · Down: choices · OK: select · Back: ' +
         (view.page === PAGE.DIAGNOSTICS ? 'Dirigera' : 'Home')

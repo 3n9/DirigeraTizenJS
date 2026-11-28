@@ -44,6 +44,7 @@ function fitKeyOf(state, expanded, sensors, now) {
 export function Home(props) {
     const {
         state,
+        idle,
         tiles,
         focusedIndex,
         weatherFocused,
@@ -89,11 +90,16 @@ export function Home(props) {
                     indoor={Climate.summary(sensors)}
                     unit={settings.temperatureUnit}
                     timeFormat={settings.timeFormat}
-                    focused={weatherFocused}
+                    focused={weatherFocused && !idle}
                     onClick={onClickWeather}
                 />
             </div>
-            <Devices state={state} tiles={tiles} focusedIndex={focusedIndex} onClickTile={onClickTile} />
+            <div
+                class={'home-devices home-controls' + (idle ? ' is-hidden' : '')}
+                aria-hidden={idle ? 'true' : undefined}
+            >
+                <Devices state={state} tiles={tiles} focusedIndex={focusedIndex} onClickTile={onClickTile} />
+            </div>
         </div>
     );
 }

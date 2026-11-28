@@ -610,7 +610,22 @@ async function run() {
     assert.strictEqual($('.tab.selected.focused').textContent, 'Home');
     assert.strictEqual(text('.brand'), 'DIRIGERA');
 
-    // Hiding never changes remote focus; waking consumes the complete key press and its repeats.
+    // The menu, footer and devices share one idle state; wake consumes the complete key press.
+    const assertHomeControls = hidden => {
+        ['.topbar', 'footer', '.home-devices'].forEach(selector => {
+            const element = $(selector);
+            if (!element) return; // other pages and the expanded forecast have no device column
+            assert.strictEqual(element.classList.contains('is-hidden'), hidden, selector + ' idle visibility');
+            assert.strictEqual(
+                element.getAttribute('aria-hidden'),
+                hidden ? 'true' : null,
+                selector + ' accessibility'
+            );
+        });
+    };
+    assertHomeControls(false);
+    const homeClock = $('.clock');
+    const homeWeather = $('.weather');
     await settle(120); // install pointer and visibility listeners
     await press(K.DOWN);
     assert($('.weather.focused'));
@@ -625,7 +640,10 @@ async function run() {
         $('.topbar.is-hidden') && $('.topbar').getAttribute('aria-hidden') === 'true',
         'Home hides after one idle minute'
     );
-    assert($('.weather.focused'), 'auto-hide preserves focus');
+    assertHomeControls(true);
+    assert.strictEqual($('.clock'), homeClock, 'idle keeps the clock mounted');
+    assert.strictEqual($('.weather'), homeWeather, 'idle keeps weather mounted');
+    assert.strictEqual($('.weather.focused'), null, 'idle removes the weather focus outline');
     key('keydown', K.ENTER);
     key('keydown', K.ENTER);
     key('keyup', K.ENTER);
@@ -634,18 +652,22 @@ async function run() {
         !$('.topbar.is-hidden') && $('.weather.focused') && !$('.forecast-expanded'),
         'held OK reveals without opening the forecast'
     );
+    assertHomeControls(false);
     await press(K.ENTER);
     assert($('.forecast-expanded') && menuTimers.size === 0, 'forecast keeps the menu visible');
+    assertHomeControls(false);
     await press(K.BACK);
     await press(K.BACK);
     assert.strictEqual($('.tab.focused').textContent, 'Home');
     await press(K.ENTER);
     assert($('.topbar.is-hidden'), 'OK on the Home tab hides immediately');
+    assertHomeControls(true);
     key('keydown', K.RIGHT);
     key('keydown', K.RIGHT);
     key('keyup', K.RIGHT);
     await settle();
     assert(!$('.topbar.is-hidden') && $('.tab.focused').textContent === 'Home', 'wake arrows do not change tabs');
+    assertHomeControls(false);
     await press(K.ENTER);
     await press(K.BACK);
     assert(!$('.topbar.is-hidden') && $('.tab.focused').textContent === 'Home', 'Back wakes without exiting');
@@ -664,6 +686,7 @@ async function run() {
         await press(K.ENTER);
         assert.strictEqual($('.tab.focused').textContent, name);
         assert(!$('.topbar.is-hidden') && menuTimers.size === 0, name + ' keeps the menu visible');
+        assertHomeControls(false);
     }
     await press(K.RIGHT);
     for (const back of [K.BACK, K.ESC]) {
@@ -686,6 +709,7 @@ async function run() {
     $('.weather').click();
     await settle();
     assert(!$('.topbar.is-hidden') && !$('.forecast-expanded'), 'a wake click does not activate weather');
+    assertHomeControls(false);
     assert.strictEqual($('.tab.focused').textContent, 'Home');
     let appHidden = true;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => appHidden });
@@ -696,6 +720,7 @@ async function run() {
     document.dispatchEvent(new window.Event('visibilitychange'));
     await settle();
     assert(!$('.topbar.is-hidden') && menuTimers.size === 1, 'resume shows the bar with a fresh minute');
+    assertHomeControls(false);
     delete document.hidden;
 
     assert(/\d{1,2}:\d\d/.test(text('.clock-time')), 'Home shows the clock');
@@ -780,12 +805,20 @@ async function run() {
     assert.strictEqual($('.tile.focused .tile-level > div').style.width, '40%');
     await press(K.CHANNEL_UP);
     assert.strictEqual($('.tile.focused .tile-level > div').style.width, '50%', 'Channel Up brightens');
+    const idleTile = $('.tile.focused');
+    const deviceScroll = $('.device-sections');
+    deviceScroll.scrollTop = 135;
     expireMenu();
     await settle();
     assert($('.topbar.is-hidden'));
+    assertHomeControls(true);
     await press(K.ENTER);
     await settle(300);
     assert(!$('.topbar.is-hidden') && $('.tile.focused.on'), 'wake OK does not toggle the selected light');
+    assertHomeControls(false);
+    assert.strictEqual($('.tile.focused'), idleTile, 'waking restores the same device focus');
+    assert.strictEqual($('.device-sections'), deviceScroll, 'idle retains the device panel');
+    assert.strictEqual(deviceScroll.scrollTop, 135, 'waking preserves device scroll position');
     assert.strictEqual(
         $('.tile.focused .tile-level > div').style.width,
         '50%',
@@ -804,6 +837,7 @@ async function run() {
     await settle(700);
     assert($('.light-sheet'), 'a long press opens the light settings');
     assert(!$('.topbar.is-hidden') && menuTimers.size === 0, 'light controls keep the menu visible');
+    assertHomeControls(false);
     key('keydown', K.ENTER); // still held after the panel opened: the key repeats (one repeat, so a switch would show)
     await settle();
     assert.strictEqual(

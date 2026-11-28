@@ -5,7 +5,7 @@ import View from '../view.js';
 const IDLE_MS = 60 * 1000;
 const eligible = view => View.onHome(view) && !View.inForecast(view) && !View.inLight(view) && !view.editing;
 
-// Visibility is separate from navigation: waking the menu never changes focus or runs an action.
+// Shared visibility for Home controls (menu, footer and devices). Waking never changes focus or runs an action.
 export function useHomeMenu(view) {
     const [hidden, setHidden] = useState(false);
     const current = useRef(view);
