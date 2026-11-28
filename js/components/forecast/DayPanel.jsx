@@ -1,18 +1,11 @@
 import Weather from '../../weather.js';
-import ClockText from '../../clock.js';
 import Forecast from '../../forecast.js';
 import Temperature from '../../temperature.js';
 import Moon from '../../moon.js';
 import { Icon, WeatherIcon } from '../Icon.jsx';
 import { DayChart } from './DayChart.jsx';
 import { rainText } from './DayList.jsx';
-import { longDay } from './dates.js';
-
-// A place-local "2026-11-26T08:21" as the clock shows times ("8:21 am" or "08:21").
-const placeClock = (time, timeFormat) =>
-    time
-        ? ClockText.shortTime(new Date(2000, 0, 1, Number(time.slice(11, 13)), Number(time.slice(14, 16))), timeFormat)
-        : '–';
+import { longDay, placeClock } from './dates.js';
 
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -28,6 +21,13 @@ function windText(day, unit) {
     const direction = typeof day.windDirection === 'number' ? ' ' + Forecast.compass(day.windDirection) : '';
     const gusts = typeof day.gustMax === 'number' ? ' · gusts ' + Weather.wind(day.gustMax, unit) : '';
     return Weather.wind(day.windMax, unit) + direction + gusts;
+}
+
+// Today charts the next day from the hour in progress (so the chart can mark now), or from the
+// next hour when the forecast has no time zone offset.
+function todayHours(forecast, now) {
+    const hours = Weather.hoursFromNow(forecast, now, 24);
+    return hours.length ? hours : Weather.upcomingHours(forecast, now, 24);
 }
 
 // Rain, moon, wind, sun and daylight for the focused day.
@@ -73,7 +73,7 @@ function DayFacts({ day, change, moon, unit, timeFormat }) {
 export function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts, latitude }) {
     const today = index === 0;
     const current = forecast.current;
-    const hours = today ? Weather.upcomingHours(forecast, now, 24) : Weather.hoursOf(forecast, day.date);
+    const hours = today ? todayHours(forecast, now) : Weather.hoursOf(forecast, day.date);
     const code = today ? current.code : day.code;
     const title = today ? 'Today · Now' : longDay(day.date);
     const moon = today ? Moon.at(now, latitude) : Moon.forTime(forecast, day.date + 'T12:00', latitude);
@@ -108,7 +108,14 @@ export function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts, 
                     </ul>
                 ) : null}
             </div>
-            <DayChart hours={hours} days={forecast.daily} unit={unit} timeFormat={timeFormat} />
+            <DayChart
+                hours={hours}
+                days={forecast.daily}
+                now={today ? now : null}
+                utcOffset={forecast.utcOffset}
+                unit={unit}
+                timeFormat={timeFormat}
+            />
             <DayFacts day={day} change={change} moon={moon} unit={unit} timeFormat={timeFormat} />
         </section>
     );

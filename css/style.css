@@ -911,7 +911,7 @@ body.light {
     display: flex;
     align-items: center;
 }
-.day-chart svg {
+.day-chart > svg {
     position: absolute;
     top: 0;
     left: 0;
@@ -945,7 +945,15 @@ body.light {
     transform: translateX(-50%);
     white-space: nowrap;
 }
-.chart-hour {
+.chart-now {
+    stroke: var(--theme-text);
+    stroke-width: 2;
+    stroke-dasharray: 3 3;
+    opacity: 0.6;
+    vector-effect: non-scaling-stroke;
+}
+.chart-hour,
+.chart-mark {
     position: absolute;
     top: 100%;
     margin-top: 0.2rem;
@@ -953,6 +961,17 @@ body.light {
     font-size: 0.7rem;
     transform: translateX(-50%);
     white-space: nowrap;
+}
+.chart-now-label {
+    color: var(--theme-text);
+    font-weight: 600;
+}
+.chart-sun {
+    color: var(--theme-text);
+}
+.chart-sun .icon {
+    margin-right: 0.2rem;
+    color: var(--wx-sun);
 }
 .day-facts {
     margin: 0;

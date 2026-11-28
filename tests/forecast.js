@@ -134,6 +134,39 @@ assert.deepStrictEqual(
 const clipped = Forecast.chart(dayHours.slice(4), { days: sunDays }).daylight[0];
 assert.strictEqual(clipped.x, 0, 'a band already in daylight starts at the left edge');
 assert.strictEqual(clipped.stops[0].opacity, 1, 'without a fade-in');
+
+// Marks on the time axis: now (today only), sunrise and sunset; hour labels near them give way.
+const marked = Forecast.chart(dayHours, {
+    days: sunDays,
+    now: Date.UTC(2026, 10, 26, 6, 30) - 3600 * 1000,
+    utcOffset: 3600
+});
+assert.deepStrictEqual(
+    marked.marks.map(mark => [mark.kind, Math.round(mark.x * 100) / 100]),
+    [
+        ['now', Math.round(0.5 * slot * 100) / 100],
+        ['sunrise', Math.round(2 * slot * 100) / 100],
+        ['sunset', Math.round(10.5 * slot * 100) / 100]
+    ]
+);
+assert.strictEqual(marked.marks[1].time, '2026-11-26T08:00');
+assert.deepStrictEqual(
+    marked.labels.map(label => label.hour),
+    [9, 12, 18],
+    '6 am sits on now and 3 pm beside sunset'
+);
+assert.deepStrictEqual(
+    Forecast.chart(dayHours, { days: sunDays, now: Date.UTC(2026, 10, 26, 7, 50), utcOffset: 0 }).marks.map(
+        mark => mark.kind
+    ),
+    ['now', 'sunset'],
+    'a sunrise right after now gives way to the now mark'
+);
+assert.deepStrictEqual(
+    Forecast.chart(dayHours, { days: sunDays }).marks.map(mark => mark.kind),
+    ['sunrise', 'sunset'],
+    'other days have no now mark'
+);
 assert.deepStrictEqual(
     drawn.labels.map(label => label.hour),
     [21, 0],

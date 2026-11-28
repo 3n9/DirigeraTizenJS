@@ -1303,7 +1303,9 @@ async function run() {
     );
     assert(/feels like -1°/.test(text('.day-panel-sub')), 'today shows feels-like when it differs by 3° or more');
     assert($('.day-chart .chart-line'), 'the panel charts the hours');
-    assert(document.querySelectorAll('.day-chart .chart-hour').length >= 7, 'with a time label every three hours');
+    assert(document.querySelectorAll('.day-chart .chart-hour').length >= 4, 'with a time label every three hours');
+    assert($('.day-chart .chart-now') && text('.chart-now-label') === 'Now', 'today marks now');
+    assert(document.querySelectorAll('.day-chart .chart-sun').length >= 1, 'and the sunrise or sunset ahead');
     assert(/of daylight/.test(text('.day-facts')) && /than yesterday/.test(text('.day-facts')));
     await press(K.DOWN);
     assert.strictEqual(focusedDay(), 1, 'Down moves to tomorrow');

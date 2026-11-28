@@ -1,11 +1,32 @@
 import ClockText from '../../clock.js';
+import { Icon } from '../Icon.jsx';
+import { placeClock } from './dates.js';
 import Forecast from '../../forecast.js';
 import Temperature from '../../temperature.js';
 
+// A mark on the time axis: now, or a sunrise or sunset with its time.
+function AxisMark({ mark, timeFormat }) {
+    const style = { left: mark.x + '%' };
+    if (mark.kind === 'now')
+        return (
+            <span class="chart-mark chart-now-label" style={style}>
+                Now
+            </span>
+        );
+    return (
+        <span class="chart-mark chart-sun" style={style}>
+            <Icon name={mark.kind} />
+            {placeClock(mark.time, timeFormat)}
+        </span>
+    );
+}
+
 // The hours of the focused day as a chart: temperature line, rain-chance bars, a soft tint for
-// daylight, and labels for the warmest and coldest hour and every third hour.
-export function DayChart({ hours, days, unit, timeFormat }) {
-    const drawn = Forecast.chart(hours, { days });
+// daylight, a line at now (today), and labels for the warmest and coldest hour, sunrise and
+// sunset, and every third hour.
+export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
+    const drawn = Forecast.chart(hours, { days, now, utcOffset });
+    const nowMark = drawn && drawn.marks.filter(mark => mark.kind === 'now')[0];
     if (!drawn)
         return (
             <div class="day-chart empty">
@@ -55,12 +76,16 @@ export function DayChart({ hours, days, unit, timeFormat }) {
                         />
                     ) : null
                 )}
+                {nowMark ? <line class="chart-now" x1={nowMark.x} x2={nowMark.x} y1="0" y2="100" /> : null}
                 <polyline class="chart-line" points={line} />
             </svg>
             {marks.map(mark => (
                 <span key={mark.x} class="chart-temp" style={{ left: mark.x + '%', top: mark.y + '%' }}>
                     {Temperature.short(mark.value, unit)}
                 </span>
+            ))}
+            {drawn.marks.map(mark => (
+                <AxisMark key={mark.kind + mark.x} mark={mark} timeFormat={timeFormat} />
             ))}
             {drawn.labels.map(label => (
                 <span key={label.x} class="chart-hour" style={{ left: label.x + '%' }}>

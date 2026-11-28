@@ -215,6 +215,7 @@ const CHART_BOTTOM = 62; // the coldest hour
 const RAIN_HEIGHT = 30; // rain-chance bars rise up to this % from the bottom
 const LABEL_EVERY = 3; // hours between time labels
 const HOUR_MS = 3600000;
+const LABEL_GAP = 7.5; // % of the width an hour label keeps from the now and sun marks
 const TWILIGHT_HOURS = 0.5; // daylight fades in and out over this long either side of sunrise/sunset
 
 const round4 = value => Math.round(value * 10000) / 10000;
@@ -227,11 +228,17 @@ const daylightAt = (x, band, fade) =>
 // Daylight as bands across the chart, each with gradient stops (offset 0–1 across the band,
 // opacity 0–1) that fade in at sunrise and out at sunset. From the days' sun times when every
 // hour's day has them, otherwise from the hours' day/night flags (hard edges).
-function daylightBands(hours, step, days, position) {
+// The days with both sun times, by date.
+function sunTimes(days) {
     const sunOf = {};
     (days || []).forEach(day => {
         if (day.sunrise && day.sunset) sunOf[day.date] = day;
     });
+    return sunOf;
+}
+
+function daylightBands(hours, step, days, position) {
+    const sunOf = sunTimes(days);
     if (!hours.every(hour => sunOf[hour.time.slice(0, 10)])) return flagBands(hours, step);
     const fade = TWILIGHT_HOURS * step;
     const bands = [];
@@ -274,7 +281,9 @@ function flagBands(hours, step) {
 // A day's hours as a chart in a 0–100 box (SVG viewBox and HTML overlay share it): the
 // temperature line, rain-chance bars, daylight bands, time labels every three hours, and where
 // the warmest and coldest hours are. null with fewer than two hours.
-// context (optional): { days } — the daily forecast, for sunrise and sunset.
+// context (optional): { days, now, utcOffset } — the daily forecast for sunrise and sunset, and
+// for today the time now (ms) and the place's offset (s), to mark now.
+// marks: now, sunrise and sunset on the time axis; hour labels too close to one are left out.
 function chart(hours, context) {
     const n = hours.length;
     const temps = hours.map(hour => hour.temperature).filter(isNumber);
@@ -303,6 +312,22 @@ function chart(hours, context) {
         }
     });
     const mark = index => ({ x: x(index), y: y(hours[index].temperature), value: hours[index].temperature });
+    const inside = value => value >= 0 && value <= 100;
+    const marks = [];
+    const clear = label => marks.every(item => Math.abs(item.x - label.x) >= LABEL_GAP);
+    if (isNumber(options.now) && isNumber(options.utcOffset)) {
+        const now = ((options.now - Weather.placeTime(hours[0].time, options.utcOffset)) / HOUR_MS) * step;
+        if (inside(now)) marks.push({ kind: 'now', x: now });
+    }
+    // A sunrise or sunset right next to now is left out (the day facts list both times).
+    const sunOf = sunTimes(options.days);
+    Object.keys(sunOf).forEach(date =>
+        ['sunrise', 'sunset'].forEach(kind => {
+            const sun = { kind, x: position(sunOf[date][kind]), time: sunOf[date][kind] };
+            if (inside(sun.x) && clear(sun)) marks.push(sun);
+        })
+    );
+    marks.sort((a, b) => a.x - b.x);
     return {
         step,
         points,
@@ -313,7 +338,8 @@ function chart(hours, context) {
         daylight: daylightBands(hours, step, options.days, position),
         labels: hours
             .map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))
-            .filter(label => label.hour % LABEL_EVERY === 0),
+            .filter(label => label.hour % LABEL_EVERY === 0 && clear(label)),
+        marks,
         warmest: mark(warmest),
         coldest: mark(coldest)
     };
