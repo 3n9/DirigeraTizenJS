@@ -92,55 +92,69 @@ function forest(seed, base, tallest) {
     );
 }
 
-// A band of clouds between `top` and `bottom` (y), `count` clouds of about `size` across: puffs
-// on a soft, flat base. The tile repeats sideways, so clouds near an edge continue at the other.
+// A few broad, tapered wisps. Each is one smooth path, without a row of hard circular puffs.
+// The cropped mask uses a soft alpha gradient, baked into the SVG; no runtime blur/filter.
 function clouds(seed, top, bottom, count, size) {
     const next = random(seed);
     const shapes = [];
     let upper = H;
     let lower = 0;
     for (let i = 0; i < count; i++) {
-        const cx = (W / count) * (i + 0.15 + next() * 0.7);
+        const cx = (W / count) * (i + 0.25 + next() * 0.5);
         const cy = top + next() * (bottom - top);
-        const width = size * (0.7 + next() * 0.6);
-        upper = Math.min(upper, round(cy) - round(width * 0.09));
-        lower = Math.max(lower, round(cy) + round(width * 0.09));
-        const parts = [
-            '<ellipse cx="X" cy="' + round(cy) + '" rx="' + round(width / 2) + '" ry="' + round(width * 0.09) + '"/>'
-        ];
-        const puffs = 5 + Math.floor(next() * 3);
-        for (let p = 0; p < puffs; p++) {
-            const t = p / (puffs - 1);
-            const middle = 1 - Math.abs(t - 0.5) * 2; // bigger puffs towards the middle
-            const r = width * (0.1 + 0.11 * middle + next() * 0.03);
-            const dx = (t - 0.5) * width * 0.76;
-            upper = Math.min(upper, round(cy - r * 0.55) - round(r));
-            lower = Math.max(lower, round(cy - r * 0.55) + round(r));
-            parts.push(
-                '<circle cx="X' +
-                    (dx >= 0 ? '+' : '') +
-                    round(dx) +
-                    '" cy="' +
-                    round(cy - r * 0.55) +
-                    '" r="' +
-                    round(r) +
-                    '"/>'
+        const width = size * (0.85 + next() * 0.3);
+        const height = width * 0.12;
+        upper = Math.min(upper, Math.floor(cy - height * 1.25));
+        lower = Math.max(lower, Math.ceil(cy + height * 0.26));
+        [-W, 0, W].forEach(shift => {
+            const point = (x, y) => round(cx + shift + width * (x - 0.5)) + ',' + round(cy + height * y);
+            shapes.push(
+                '<path d="M' +
+                    point(0, 0) +
+                    ' C' +
+                    point(0.12, -0.08) +
+                    ' ' +
+                    point(0.16, -0.7) +
+                    ' ' +
+                    point(0.38, -0.65) +
+                    ' C' +
+                    point(0.5, -1.25) +
+                    ' ' +
+                    point(0.74, -0.95) +
+                    ' ' +
+                    point(0.8, -0.4) +
+                    ' C' +
+                    point(0.9, -0.3) +
+                    ' ' +
+                    point(0.94, -0.1) +
+                    ' ' +
+                    point(1, 0) +
+                    ' C' +
+                    point(0.75, 0.22) +
+                    ' ' +
+                    point(0.25, 0.26) +
+                    ' ' +
+                    point(0, 0) +
+                    ' Z"/>'
             );
-        }
-        [-W, 0, W].forEach(shift =>
-            parts.forEach(part =>
-                shapes.push(
-                    part.replace(/X([+-]\d+)?/, (match, offset) => String(round(cx + shift + Number(offset || 0))))
-                )
-            )
-        );
+        });
     }
-    // Two pixels of padding keep antialiased edges inside the texture. Only this band
-    // occupies a moving surface; transparent sky above and below costs no cloud texture.
     upper -= 2;
     lower += 2;
+    const fade =
+        '<defs><linearGradient id="wisp" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="' +
+        upper +
+        '" y2="' +
+        lower +
+        '"><stop stop-opacity="0"/><stop offset=".4" stop-opacity=".8"/>' +
+        '<stop offset=".75" stop-opacity=".45"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>';
     return {
-        image: svg(W, lower - upper, '<g transform="translate(0,' + -upper + ')">' + shapes.join('') + '</g>', true),
+        image: svg(
+            W,
+            lower - upper,
+            fade + '<g transform="translate(0,' + -upper + ')" fill="url(#wisp)">' + shapes.join('') + '</g>',
+            true
+        ),
         top: (upper / H) * 100,
         height: ((lower - upper) / H) * 100
     };
@@ -151,7 +165,7 @@ const TILE = 160; // the precipitation tile, in screen pixels
 function rain(seed) {
     const next = random(seed);
     const lines = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
         const x = next() * TILE;
         const y = next() * TILE;
         [-TILE, 0].forEach(shift =>
@@ -170,7 +184,7 @@ function rain(seed) {
 function snow(seed) {
     const next = random(seed);
     const flakes = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 5; i++) {
         flakes.push(
             '<circle cx="' +
                 round(next() * TILE) +
@@ -314,27 +328,27 @@ function streetFront(seed, base) {
     );
 }
 
-const towers = skyline(71, 760, 160, 430, 50, 130, 12);
-const midrise = skyline(83, 830, 110, 280, 80, 190, 20);
+const towers = skyline(71, 1060, 60, 128, 50, 130, 28);
+const midrise = skyline(83, 1070, 40, 75, 80, 190, 20);
 
 export const ART = {
     // Each landscape: its far, near and front layers, and (the city) lit windows on the near one.
     landscapes: {
         forest: {
-            far: svg(W, H, ridge(11, 600, 250, 10), true),
-            near: svg(W, H, ridge(27, 770, 150, 12), true),
-            front: svg(W, H, forest(43, 860, 120), true),
+            far: svg(W, H, ridge(11, 1010, 90, 4), true),
+            near: svg(W, H, ridge(27, 1045, 50, 4), true),
+            front: svg(W, H, forest(43, 1072, 70), true),
             windows: null
         },
         city: {
             far: svg(W, H, towers.path, true),
             near: svg(W, H, midrise.path, true),
-            front: svg(W, H, streetFront(97, 900), true),
-            windows: svg(W, H, windows(89, midrise.buildings, 900, 0.32), true)
+            front: svg(W, H, streetFront(97, 1080), true),
+            windows: svg(W, H, windows(89, midrise.buildings, 1080, 0.12), true)
         }
     },
-    // Keep both bands above the highest skyline so the cached landscape can sit behind them.
-    clouds: [clouds(202, 70, 110, 7, 250), clouds(303, 120, 165, 5, 300)],
+    // Three wisps spread across open sky; the low landscape sits well below both bands.
+    clouds: [clouds(202, 70, 95, 2, 360), clouds(303, 145, 165, 1, 480)],
     rain: rain(505),
     snow: snow(606),
     TILE

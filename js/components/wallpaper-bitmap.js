@@ -31,12 +31,10 @@ export function bitmapKey(drawn, width, height) {
         c.near,
         c.front,
         c.windows,
-        c.fog,
         c.sun,
         c.moon,
         drawn.sun,
         drawn.moon,
-        drawn.fog,
         drawn.windows
     ]);
 }
@@ -86,15 +84,6 @@ export function sceneSvg(drawn, width, height) {
         '" stop-opacity="0"/><stop offset=".7" stop-color="' +
         c.horizon +
         '"/></linearGradient>' +
-        '<linearGradient id="fog" x2="0" y2="1"><stop stop-color="' +
-        c.fog +
-        '" stop-opacity="0"/><stop offset=".45" stop-color="' +
-        c.fog +
-        '"/><stop offset=".6" stop-color="' +
-        c.fog +
-        '"/><stop offset="1" stop-color="' +
-        c.fog +
-        '" stop-opacity="0"/></linearGradient>' +
         ['sun', 'moon']
             .map(
                 name =>
@@ -102,23 +91,24 @@ export function sceneSvg(drawn, width, height) {
                     name +
                     '"><stop stop-color="' +
                     c[name] +
-                    '" stop-opacity=".6"/><stop offset="1" stop-color="' +
+                    '" stop-opacity=".25"/><stop offset="1" stop-color="' +
                     c[name] +
                     '" stop-opacity="0"/></radialGradient>'
             )
             .join('') +
         '</defs><rect width="1920" height="1080" fill="' +
         c.sky +
-        '"/><rect width="1920" height="1080" fill="url(#horizon)"/>' +
-        orb('sun', (drawn.sun.x * W) / 100, (drawn.sun.y * H) / 100, 0.035, drawn.sun.opacity) +
-        orb('moon', 0.78 * W, 0.17 * H, 0.025, drawn.moon.opacity) +
-        layer('far', 1) +
-        '<rect y="432" width="1920" height="486" fill="url(#fog)" opacity="' +
-        Math.round(drawn.fog * 80) / 100 +
-        '"/>' +
-        layer('near', 1) +
-        layer('windows', drawn.windows) +
-        layer('front', 1) +
+        '"/><rect width="1920" height="1080" fill="url(#horizon)" opacity=".45"/>' +
+        orb('sun', (drawn.sun.x * W) / 100, (drawn.sun.y * H) / 100, 0.018, drawn.sun.opacity * 0.45) +
+        orb('moon', 0.78 * W, 0.17 * H, 0.012, drawn.moon.opacity * 0.45) +
+        // All scenery stays in the bottom fifth. Low opacity and dim windows leave the
+        // dashboard over open sky rather than a full-height illustration.
+        '<svg data-scenery="" x="0" y="864" width="1920" height="216" viewBox="0 864 1920 216" overflow="hidden">' +
+        layer('far', 0.25) +
+        layer('near', 0.3) +
+        layer('windows', drawn.windows * 0.12) +
+        layer('front', 0.45) +
+        '</svg>' +
         '</svg>'
     );
 }

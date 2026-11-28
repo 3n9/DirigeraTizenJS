@@ -15,16 +15,14 @@ const CHOICES = [{ mode: 'off', landscape: null, detail: "The theme's own backgr
                 mode: 'static',
                 landscape,
                 detail:
-                    (landscape === 'city' ? 'A city skyline that changes' : 'Mountains and a forest that change') +
-                    ' with the weather and time of day'
+                    (landscape === 'city'
+                        ? 'Open sky above a small city silhouette'
+                        : 'Open sky above a low forest silhouette') + ', following the weather and time of day'
             },
             {
                 mode: 'animated',
                 landscape,
-                detail:
-                    'The same ' +
-                    (landscape === 'city' ? 'skyline' : 'landscape') +
-                    ' with gently moving clouds, rain and snow'
+                detail: 'The same open sky with sparse drifting clouds and a hint of rain or snow'
             }
         ])
     )
@@ -59,19 +57,19 @@ function conditionOf(code) {
     return 'neutral';
 }
 
-// How each condition looks: cover of the four cloud layers (back to front, 0–1), how much of
+// How each condition looks: opacity of two sparse cloud bands (back to front, 0–1), how much of
 // the sun or moon shows, fog over the distance, precipitation, and how grey and dark the sky is.
 const LOOKS = {
-    clear: { clouds: [0, 0.35], sun: 1, fog: 0, precip: null, grey: 0, dark: 0 },
-    partly: { clouds: [0.55, 0.7], sun: 0.85, fog: 0, precip: null, grey: 0.15, dark: 0 },
-    overcast: { clouds: [0.9, 1], sun: 0.15, fog: 0.1, precip: null, grey: 0.6, dark: 0.1 },
-    fog: { clouds: [0.5, 0.6], sun: 0.25, fog: 0.85, precip: null, grey: 0.5, dark: 0 },
-    rain: { clouds: [0.9, 1], sun: 0, fog: 0.2, precip: 'rain', grey: 0.65, dark: 0.15 },
-    snow: { clouds: [0.85, 0.95], sun: 0.1, fog: 0.25, precip: 'snow', grey: 0.55, dark: 0 },
-    storm: { clouds: [1, 1], sun: 0, fog: 0.15, precip: 'rain', grey: 0.7, dark: 0.4 },
-    neutral: { clouds: [0.4, 0.5], sun: 0.5, fog: 0, precip: null, grey: 0.3, dark: 0 }
+    clear: { clouds: [0, 0.16], sun: 1, fog: 0, precip: null, grey: 0, dark: 0 },
+    partly: { clouds: [0.22, 0.14], sun: 0.85, fog: 0, precip: null, grey: 0.15, dark: 0 },
+    overcast: { clouds: [0.28, 0.2], sun: 0.15, fog: 0.1, precip: null, grey: 0.6, dark: 0.1 },
+    fog: { clouds: [0.16, 0.08], sun: 0.25, fog: 0.85, precip: null, grey: 0.5, dark: 0 },
+    rain: { clouds: [0.28, 0.2], sun: 0, fog: 0.2, precip: 'rain', grey: 0.65, dark: 0.15 },
+    snow: { clouds: [0.22, 0.16], sun: 0.1, fog: 0.25, precip: 'snow', grey: 0.55, dark: 0 },
+    storm: { clouds: [0.3, 0.22], sun: 0, fog: 0.15, precip: 'rain', grey: 0.7, dark: 0.4 },
+    neutral: { clouds: [0.1, 0.08], sun: 0.5, fog: 0, precip: null, grey: 0.3, dark: 0 }
 };
-const PRECIP_STRENGTH = { rain: 0.3, snow: 0.55, storm: 0.45 }; // restrained: a hint of weather
+const PRECIP_STRENGTH = { rain: 0.12, snow: 0.18, storm: 0.16 }; // restrained: a hint of weather
 
 // ---------- daylight ----------
 
@@ -398,6 +396,37 @@ function toned(color, theme, spread) {
     return theme.parsed.base;
 }
 
+// Bring the sky closer to the page without mixing in the page's hue (which can turn a blue
+// sky grey/brown). Check the rounded colour too, including on tightly constrained light themes.
+function quietSky(value, theme, amount) {
+    const own = oklch(parse(value));
+    for (let step = amount; step > 0; step -= 0.025) {
+        const candidate = parse(
+            hex(
+                rgbOf({
+                    L: own.L + (theme.base.L - own.L) * step,
+                    C: own.C * (1 - step * 0.2),
+                    h: own.h
+                })
+            )
+        );
+        if (readable(candidate, theme)) return hex(candidate);
+    }
+    return value;
+}
+
+// A near-white cloud toned independently can become DARKER than its blue sky. Derive the
+// cloud from the final sky instead: a small lightness lift with the same hue and most chroma.
+// Cloud opacity controls the weather hint; it never turns the sky into a grey shadow.
+function cloudTint(sky, theme) {
+    const own = oklch(parse(sky));
+    for (let lift = 0.055; lift >= 0.005; lift -= 0.005) {
+        const candidate = parse(hex(rgbOf({ L: own.L + lift, C: own.C * 0.85, h: own.h })));
+        if (luminance(candidate) > luminance(parse(sky)) && readable(candidate, theme)) return hex(candidate);
+    }
+    return sky;
+}
+
 // The theme's colours, parsed once.
 function themeColors(colors) {
     const parsed = {};
@@ -428,6 +457,9 @@ function render(scene, colors) {
     NAMES.forEach(name => {
         css[name] = hex(toned(raw[name], theme, spread));
     });
+    css.sky = quietSky(css.sky, theme, 0.3);
+    css.horizon = quietSky(css.horizon, theme, 0.4);
+    css.cloud = cloudTint(css.sky, theme);
     const sunUp = clamp(light.level * 2, 0, 1); // the sun shows from mid-dawn to mid-dusk
     const arc = clamp(light.arc, 0, 1);
     const precip = look.precip;

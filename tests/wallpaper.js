@@ -150,8 +150,8 @@ assert.deepStrictEqual(Wallpaper.sceneOf({}, null, now, { condition: 'fog', phas
 const draw = (condition, phase, landscape) =>
     Wallpaper.render(Wallpaper.sceneOf({}, null, now, { condition, phase, landscape }), Themes.get('midnight').colors);
 assert.strictEqual(draw('clear', 'day').precip, null);
-assert.deepStrictEqual(draw('rain', 'day').precip, { kind: 'rain', opacity: 0.3 });
-assert.deepStrictEqual(draw('snow', 'night').precip, { kind: 'snow', opacity: 0.55 });
+assert.deepStrictEqual(draw('rain', 'day').precip, { kind: 'rain', opacity: 0.12 });
+assert.deepStrictEqual(draw('snow', 'night').precip, { kind: 'snow', opacity: 0.18 });
 assert.strictEqual(draw('storm', 'dusk').precip.kind, 'rain', 'storms rain, without flashes');
 assert.strictEqual(draw('neutral', 'day').precip, null, 'unknown weather has no precipitation');
 assert.strictEqual(draw('clear', 'night').sun.opacity, 0);
@@ -159,8 +159,8 @@ assert(draw('clear', 'night').moon.opacity > 0.9);
 assert(draw('clear', 'day').sun.opacity > 0.9);
 assert.strictEqual(draw('rain', 'day').sun.opacity, 0, 'no sun through rain');
 assert(
-    draw('overcast', 'day').clouds.every(cover => cover > 0.8),
-    'overcast fills the sky'
+    draw('overcast', 'day').clouds.every((cover, index) => cover > draw('clear', 'day').clouds[index]),
+    'overcast strengthens the sparse clouds without filling the dashboard'
 );
 assert(draw('fog', 'day').fog > 0.8);
 assert.strictEqual(draw('clear', 'dawn').sun.x, 10, 'the sun rises on the left');
@@ -170,6 +170,13 @@ assert.strictEqual(draw('clear', 'night', 'city').windows, 0.85, 'city windows a
 assert.strictEqual(draw('clear', 'day', 'city').windows, 0, 'and dark by day');
 assert(draw('clear', 'dusk', 'city').windows > 0, 'and come on at dusk');
 assert.notStrictEqual(draw('clear', 'day', 'city').colors.front, draw('clear', 'day').colors.front, 'city colours');
+
+const brightness = rgb =>
+    rgb.slice(0, 3).reduce((sum, value, index) => {
+        const channel = value / 255;
+        const linear = channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+        return sum + linear * [0.2126, 0.7152, 0.0722][index];
+    }, 0);
 
 // Every scene colour, for every theme, landscape, phase and condition, keeps the dashboard as
 // readable as the theme's own page (text 7:1, secondary and accent 4.5:1, focus 3:1, tiles and
@@ -182,6 +189,16 @@ Themes.themes.forEach(theme => {
             Object.keys(conditions).forEach(condition => {
                 const scene = Wallpaper.sceneOf({}, null, now, { condition, phase, landscape });
                 const drawn = Wallpaper.render(scene, theme.colors);
+                const sky = Wallpaper.parse(drawn.colors.sky);
+                const cloud = Wallpaper.parse(drawn.colors.cloud);
+                const where = [theme.id, landscape, condition, phase].join(' ');
+                assert(brightness(cloud) >= brightness(sky), where + ': clouds must not paint dirty shadows');
+                if (!parsed.light && sky[2] - sky[0] > 30)
+                    assert(cloud[2] - cloud[0] >= (sky[2] - sky[0]) * 0.6, where + ': clouds keep the blue sky tint');
+                assert(
+                    drawn.clouds.every(opacity => opacity <= 0.3),
+                    where + ': clouds stay a quiet accent'
+                );
                 Object.keys(drawn.colors).forEach(name => {
                     checked++;
                     const where = [theme.id, landscape, condition, phase].join(' ');
@@ -215,7 +232,21 @@ console.log('Wallpaper tests passed (' + checked + ' scene colours checked)');
 
 // Component lifecycle: refreshing weather while hidden must not restart background work.
 async function checkBitmaps(window) {
-    const { createBitmapCache, sceneSvg } = window.wallpaperRendering;
+    const { createBitmapCache, sceneSvg, ART } = window.wallpaperRendering;
+    let cloudCount = 0;
+    ART.clouds.forEach(band => {
+        const source = decodeURIComponent(band.image.slice(band.image.indexOf(',') + 1, -2));
+        const mask = new window.DOMParser().parseFromString(source, 'image/svg+xml');
+        assert.strictEqual(mask.querySelector('parsererror'), null, 'cloud masks remain valid SVG');
+        assert.strictEqual(
+            mask.querySelectorAll('filter, circle, ellipse').length,
+            0,
+            'wisps use smooth paths without blur'
+        );
+        cloudCount += mask.querySelectorAll('path').length / 3; // seamless copies either side
+        assert(band.height < 10, 'each moving cloud texture remains narrow');
+    });
+    assert(cloudCount <= 3, 'only three wisps across both bands');
     const control = require('./wallpaper-canvas.js')(window, true);
     const cache = createBitmapCache(window);
     const scene = draw('clear', 'day');
@@ -223,7 +254,17 @@ async function checkBitmaps(window) {
     const svg = sceneSvg(city, 1920, 1080);
     const xml = new window.DOMParser().parseFromString(svg, 'image/svg+xml');
     assert.strictEqual(xml.querySelector('parsererror'), null, 'composed scenery is valid SVG');
-    assert(xml.querySelectorAll('rect').length > 100, 'city windows are included in the bitmap');
+    const scenery = xml.querySelector('[data-scenery]');
+    assert(scenery, 'minimal scenery has its own group');
+    assert(+scenery.getAttribute('y') >= 1080 * 0.8, 'the upper 80% stays free of scenery');
+    assert.strictEqual(
+        +scenery.getAttribute('y') + +scenery.getAttribute('height'),
+        1080,
+        'scenery ends at the bottom'
+    );
+    assert.strictEqual(scenery.getAttribute('overflow'), 'hidden', 'scenery cannot escape the bottom strip');
+    assert(scenery.querySelectorAll('rect').length > 0, 'city lights stay within the bottom strip');
+    assert.strictEqual(xml.querySelector('#fog'), null, 'no extra fog band across the dashboard');
     assert.strictEqual(xml.querySelectorAll('mask, filter, image').length, 0, 'no nested masks or image decoding');
     const first = cache.load(scene, 1920, 1080);
     const obsolete = control.images[0];
@@ -359,7 +400,8 @@ async function checkLifecycle() {
                 import { Wallpaper } from './components/Wallpaper.jsx';
                 import { createBitmapCache, sceneSvg } from './components/wallpaper-bitmap.js';
                 import { createScenePresenter } from './components/wallpaper-presenter.js';
-                window.wallpaperRendering = { createBitmapCache, sceneSvg, createScenePresenter };
+                import { ART } from './components/wallpaper-art.js';
+                window.wallpaperRendering = { createBitmapCache, sceneSvg, createScenePresenter, ART };
                 window.drawWallpaper = props => render(props ? h(Wallpaper, props) : null, document.body);`,
             resolveDir: path.join(__dirname, '../js'),
             loader: 'jsx'
