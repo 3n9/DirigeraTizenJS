@@ -7,11 +7,13 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run lint && node tests/version.js && node tests/moon.js && node tests/hints.js && node tests/view.js && node tests/long-press.js && node tests/nav.js && node tests/engine.js && node tests/navigation-sound.js && node tests/store.js && node tests/tizen-platform.js && node tests/lifecycle.js && node tests/ui.js && node tests/themes.js && node tests/wallpaper.js && node tests/climate.js && node tests/forecast.js && node tests/advice.js && node tests/colors.js && node tests/home.js && node tests/credentials.js && node tests/pairing.js && node tests/licenses.js && node tests/smoke.js",
+    "test": "npm run lint && node tests/version.js && node tests/release.js && node tests/moon.js && node tests/hints.js && node tests/view.js && node tests/long-press.js && node tests/nav.js && node tests/engine.js && node tests/navigation-sound.js && node tests/store.js && node tests/tizen-platform.js && node tests/lifecycle.js && node tests/ui.js && node tests/themes.js && node tests/wallpaper.js && node tests/climate.js && node tests/forecast.js && node tests/advice.js && node tests/colors.js && node tests/home.js && node tests/credentials.js && node tests/pairing.js && node tests/licenses.js && node tests/smoke.js",
     "build": "node scripts/build.js",
     "preview": "node scripts/build.js --serve",
     "version:bump": "node scripts/version.js",
-    "version:check": "node scripts/version.js --check"
+    "version:check": "node scripts/version.js --check",
+    "release:check": "node scripts/release.js check",
+    "release:prepare": "node scripts/release.js prepare"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

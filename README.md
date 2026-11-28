@@ -328,6 +328,47 @@ shasum -a 256 -c DirigeraJS.wgt.sha256
 
 Verification should report `DirigeraJS.wgt: OK`. These are workflow artifacts retained according to the repository's artifact policy. Signing and installation still follow the requirements above.
 
+### Versioned GitHub releases
+
+The version command updates `package.json`, both project-version entries in `package-lock.json`, and the widget version in `config.xml` together. It accepts `patch`, `minor`, `major` or an explicit version. `npm run version:check` validates the current values.
+
+The command requires a strictly higher numeric version, checks Tizen's limits (major/minor up to 255, patch up to 65535), and rejects existing version drift. It changes files only: it does not commit, tag or push. Regular builds also reject mismatched project versions.
+
+The **Versioned release** workflow runs when a tag beginning with `v` is pushed. Supported tags are `vX.Y.Z` for stable releases and `vX.Y.Z-beta` or `vX.Y.Z-beta.N` for prereleases. The numeric part must match all project version fields. Tizen's package version stays numeric; each changed distributed build needs a higher numeric version, even if it is another beta. Changing only the beta suffix does not give the TV a new package version.
+
+After the workflow files are on GitHub, prepare and publish a first beta as follows (choose an unused version higher than the current one):
+
+```sh
+npm run version:bump -- 0.4.0
+npm run version:check
+git add package.json package-lock.json config.xml
+git commit -m "Prepare 0.4.0 beta"
+git tag -a v0.4.0-beta -m "0.4.0 beta"
+git push origin main
+git push origin v0.4.0-beta
+```
+
+For a later beta, use a higher numeric version, such as `0.4.1` with tag `v0.4.1-beta`. For stable, follow the same sequence with a higher version such as `0.5.0` and tag `v0.5.0`.
+
+For each tag, the workflow:
+
+1. Validates the tag against the npm and Tizen metadata.
+2. Runs the full tests, including the WGT build and license checks.
+3. Checks the embedded WGT version and prepares an unchanged copy of the tested bytes with a versioned filename and SHA-256 checksum.
+4. Transfers those files to a separate publishing job, which verifies the checksum and creates a GitHub release with generated release notes. Beta tags are marked as prereleases and are not marked Latest.
+
+For `v0.4.0-beta`, the release assets are `DirigeraJS-v0.4.0-beta-unsigned.wgt` and `DirigeraJS-v0.4.0-beta-unsigned.wgt.sha256`. Download them from the repository's **Releases** page and verify the checksum before signing. Packages remain unsigned. Published releases are not overwritten by rerunning the workflow; use a new version/tag for changed packages.
+
+To check or prepare assets locally without publishing, after updating the version:
+
+```sh
+npm run release:check -- v0.4.0-beta
+npm run build
+npm run release:prepare -- v0.4.0-beta
+```
+
+The prepared files appear in `build/release/`. The preparation step rejects stale or signed packages and missing license notices. Only the publishing job receives `contents: write`; it uses GitHub's workflow token and needs no personal access token or TV signing certificate.
+
 ## Runtime targets
 
 | Code | Runs on | Allowed syntax (enforced by `npm run lint`) |
