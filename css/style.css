@@ -872,6 +872,11 @@ body.light {
     border: 3px solid var(--theme-border);
     border-radius: var(--radius-small);
 }
+/* The look and the facts sit centred beside the chart, whichever is taller. */
+.day-panel-look,
+.day-facts {
+    align-self: center;
+}
 .day-panel-title {
     margin: 0;
     color: var(--theme-accent);
