@@ -15,7 +15,7 @@ function reducedMotion() {
 }
 
 const mask = image => ({ WebkitMaskImage: image, maskImage: image });
-const CLOUD_LAYERS = [0, 1, 2, 3];
+const CLOUD_LAYERS = [0, 1];
 
 // Writes a rendered scene (js/wallpaper.js render()) onto the layer elements. Colours and
 // opacities are plain styles, so in Animated mode CSS transitions blend them.
@@ -56,7 +56,7 @@ function paint(layers, drawn) {
     }
 }
 
-// The illustrated Home background: sky, sun or moon, four cloud layers, then a forest (mountain
+// The illustrated Home background: sky, sun or moon, two cropped cloud layers, then a forest (mountain
 // ridges and fir trees) or a cityscape (towers, lit mid-rise buildings and a street), with fog and
 // rain or snow. Drawn behind the dashboard; never focused, never handles keys.
 // mode: 'static' or 'animated'. override: a fixed scene for the browser preview.
@@ -150,7 +150,11 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
                     key={index}
                     ref={keep('cloud' + index)}
                     class={'wp-layer wp-cloud wp-cloud-' + index}
-                    style={mask(ART.clouds[index])}
+                    style={{
+                        ...mask(ART.clouds[index].image),
+                        top: ART.clouds[index].top + '%',
+                        height: ART.clouds[index].height + '%'
+                    }}
                 />
             ))}
             <div ref={keep('far')} class="wp-layer wp-far" style={mask(art.far)} />

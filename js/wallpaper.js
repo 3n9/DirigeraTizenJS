@@ -62,14 +62,14 @@ function conditionOf(code) {
 // How each condition looks: cover of the four cloud layers (back to front, 0–1), how much of
 // the sun or moon shows, fog over the distance, precipitation, and how grey and dark the sky is.
 const LOOKS = {
-    clear: { clouds: [0, 0.35, 0, 0], sun: 1, fog: 0, precip: null, grey: 0, dark: 0 },
-    partly: { clouds: [0.55, 0.7, 0.5, 0], sun: 0.85, fog: 0, precip: null, grey: 0.15, dark: 0 },
-    overcast: { clouds: [0.9, 1, 1, 0.85], sun: 0.15, fog: 0.1, precip: null, grey: 0.6, dark: 0.1 },
-    fog: { clouds: [0.5, 0.6, 0.4, 0], sun: 0.25, fog: 0.85, precip: null, grey: 0.5, dark: 0 },
-    rain: { clouds: [0.9, 1, 1, 0.9], sun: 0, fog: 0.2, precip: 'rain', grey: 0.65, dark: 0.15 },
-    snow: { clouds: [0.85, 0.95, 0.9, 0.7], sun: 0.1, fog: 0.25, precip: 'snow', grey: 0.55, dark: 0 },
-    storm: { clouds: [1, 1, 1, 1], sun: 0, fog: 0.15, precip: 'rain', grey: 0.7, dark: 0.4 },
-    neutral: { clouds: [0.4, 0.5, 0.3, 0], sun: 0.5, fog: 0, precip: null, grey: 0.3, dark: 0 }
+    clear: { clouds: [0, 0.35], sun: 1, fog: 0, precip: null, grey: 0, dark: 0 },
+    partly: { clouds: [0.55, 0.7], sun: 0.85, fog: 0, precip: null, grey: 0.15, dark: 0 },
+    overcast: { clouds: [0.9, 1], sun: 0.15, fog: 0.1, precip: null, grey: 0.6, dark: 0.1 },
+    fog: { clouds: [0.5, 0.6], sun: 0.25, fog: 0.85, precip: null, grey: 0.5, dark: 0 },
+    rain: { clouds: [0.9, 1], sun: 0, fog: 0.2, precip: 'rain', grey: 0.65, dark: 0.15 },
+    snow: { clouds: [0.85, 0.95], sun: 0.1, fog: 0.25, precip: 'snow', grey: 0.55, dark: 0 },
+    storm: { clouds: [1, 1], sun: 0, fog: 0.15, precip: 'rain', grey: 0.7, dark: 0.4 },
+    neutral: { clouds: [0.4, 0.5], sun: 0.5, fog: 0, precip: null, grey: 0.3, dark: 0 }
 };
 const PRECIP_STRENGTH = { rain: 0.3, snow: 0.55, storm: 0.45 }; // restrained: a hint of weather
 

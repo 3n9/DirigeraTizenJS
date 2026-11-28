@@ -99,10 +99,14 @@ function forest(seed, base, tallest) {
 function clouds(seed, top, bottom, count, size) {
     const next = random(seed);
     const shapes = [];
+    let upper = H;
+    let lower = 0;
     for (let i = 0; i < count; i++) {
         const cx = (W / count) * (i + 0.15 + next() * 0.7);
         const cy = top + next() * (bottom - top);
         const width = size * (0.7 + next() * 0.6);
+        upper = Math.min(upper, round(cy) - round(width * 0.09));
+        lower = Math.max(lower, round(cy) + round(width * 0.09));
         const parts = [
             '<ellipse cx="X" cy="' + round(cy) + '" rx="' + round(width / 2) + '" ry="' + round(width * 0.09) + '"/>'
         ];
@@ -112,6 +116,8 @@ function clouds(seed, top, bottom, count, size) {
             const middle = 1 - Math.abs(t - 0.5) * 2; // bigger puffs towards the middle
             const r = width * (0.1 + 0.11 * middle + next() * 0.03);
             const dx = (t - 0.5) * width * 0.76;
+            upper = Math.min(upper, round(cy - r * 0.55) - round(r));
+            lower = Math.max(lower, round(cy - r * 0.55) + round(r));
             parts.push(
                 '<circle cx="X' +
                     (dx >= 0 ? '+' : '') +
@@ -131,7 +137,15 @@ function clouds(seed, top, bottom, count, size) {
             )
         );
     }
-    return svg(W, H, shapes.join(''), true);
+    // Two pixels of padding keep antialiased edges inside the texture. Only this band
+    // occupies a moving surface; transparent sky above and below costs no cloud texture.
+    upper -= 2;
+    lower += 2;
+    return {
+        image: svg(W, lower - upper, '<g transform="translate(0,' + -upper + ')">' + shapes.join('') + '</g>', true),
+        top: (upper / H) * 100,
+        height: ((lower - upper) / H) * 100
+    };
 }
 
 const TILE = 160; // the precipitation tile, in screen pixels
@@ -321,12 +335,8 @@ export const ART = {
             windows: svg(W, H, windows(89, midrise.buildings, 900, 0.32), true)
         }
     },
-    clouds: [
-        clouds(101, 70, 170, 5, 220),
-        clouds(202, 120, 280, 4, 320),
-        clouds(303, 200, 380, 4, 420),
-        clouds(404, 40, 220, 4, 560)
-    ],
+    // Keep both bands above the highest skyline so the cached landscape can sit behind them.
+    clouds: [clouds(202, 70, 110, 7, 250), clouds(303, 120, 165, 5, 300)],
     rain: rain(505),
     snow: snow(606),
     TILE

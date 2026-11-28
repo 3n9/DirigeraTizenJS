@@ -284,6 +284,13 @@ async function checkLifecycle() {
         window.drawWallpaper(props);
         await settle();
         assert(root().querySelector('.wp-precip').hidden, 'clear weather removes precipitation from rendering');
+        assert.strictEqual(root().querySelectorAll('.wp-cloud').length, 2, 'only two cloud surfaces');
+        root()
+            .querySelectorAll('.wp-cloud')
+            .forEach(cloud => {
+                assert(parseFloat(cloud.style.height) < 20, 'cloud textures are cropped to a narrow band');
+                assert(parseFloat(cloud.style.top) + parseFloat(cloud.style.height) < 22, 'clouds clear the skyline');
+            });
         assert(root().querySelector('.wp-cloud-0').hidden, 'invisible clouds are removed from rendering');
         window.drawWallpaper(rain);
         await settle();

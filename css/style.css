@@ -1978,16 +1978,10 @@ footer {
     will-change: transform;
 }
 .wallpaper.animated .wp-cloud-0 {
-    animation-duration: 900s;
-}
-.wallpaper.animated .wp-cloud-1 {
     animation-duration: 640s;
 }
-.wallpaper.animated .wp-cloud-2 {
+.wallpaper.animated .wp-cloud-1 {
     animation-duration: 420s;
-}
-.wallpaper.animated .wp-cloud-3 {
-    animation-duration: 300s;
 }
 .wallpaper.animated .wp-precip[data-kind='rain'] {
     animation: wp-fall 0.9s linear infinite;
