@@ -169,4 +169,25 @@ Themes.themes.forEach(theme => {
     );
 });
 
+// And the scene stays visible: clouds and forest apart on every theme by day and night, including
+// light themes, whose dark text leaves little room below their page colour.
+Themes.themes.forEach(theme =>
+    ['day', 'night'].forEach(phase => {
+        const c = Wallpaper.render(
+            Wallpaper.sceneOf({}, null, now, { condition: 'clear', phase }),
+            theme.colors
+        ).colors;
+        const apart = Wallpaper.contrast(Wallpaper.parse(c.cloud), Wallpaper.parse(c.forest));
+        assert(
+            apart >= 1.04,
+            theme.id + ' ' + phase + ': clouds and forest are almost the same (' + apart.toFixed(3) + ')'
+        );
+        if (theme.light)
+            assert(
+                c.sky !== theme.colors.base && c.forest !== c.sky,
+                theme.id + ' ' + phase + ': the landscape is drawn'
+            );
+    })
+);
+
 console.log('Wallpaper tests passed (' + checked + ' scene colours checked)');

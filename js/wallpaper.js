@@ -230,12 +230,57 @@ function readable(rgb, theme) {
     );
 }
 
-// A scene colour toned towards the theme's page colour: at least MIN_TONE, and further until
-// everything the dashboard draws on it stays readable.
-function toned(rgb, theme) {
+const PAPER_TINT = 0.75; // light themes: how much of the scene's own hue stays in a colour
+const PAPER_LIGHTEST = 0.7; // and how far towards white the lightest parts go (never white)
+
+// The darkest background a light theme's dark text, accent and focus stay readable on: its page
+// colour darkened as far as the contrast rules allow.
+function paperFloor(theme) {
     const base = theme.parsed.base;
-    for (let step = MIN_TONE; step < 1; step += 0.05) {
-        const candidate = parse(hex(mix(rgb, base, step))); // checked as drawn: rounded to #rrggbb
+    let near = 0;
+    let far = 1;
+    for (let i = 0; i < 12; i++) {
+        const middle = (near + far) / 2;
+        if (readable(mix(base, [0, 0, 0, 1], middle), theme)) near = middle;
+        else far = middle;
+    }
+    return luminance(parse(hex(mix(base, [0, 0, 0, 1], near))));
+}
+
+// Light themes have little room below their page colour (their text is dark), so the scene is
+// drawn in a band from the darkest readable tone up to a lighter paper tone instead. Within a
+// scene its colours keep their order from dark to light, spread over the band (`spread`: the
+// scene's darkest and lightest luminance, and how far up the band it reaches: less at night),
+// with a tint of their own hue. The page stays readable on every point of the band.
+function onPaper(rgb, theme, spread) {
+    const base = theme.parsed.base;
+    const low = theme.floor;
+    const high = luminance(mix(base, [255, 255, 255, 1], PAPER_LIGHTEST));
+    const position = spread.high > spread.low ? (luminance(rgb) - spread.low) / (spread.high - spread.low) : 0.5;
+    const target = low + (high - low) * spread.reach * Math.pow(clamp(position, 0, 1), 0.6);
+    const tinted = mix(base, rgb, PAPER_TINT);
+    // Lighten (towards white) or darken (towards black) the tint to the target luminance.
+    const towards = luminance(tinted) < target ? [255, 255, 255, 1] : [0, 0, 0, 1];
+    let near = 0;
+    let far = 1;
+    for (let i = 0; i < 12; i++) {
+        const middle = (near + far) / 2;
+        const value = luminance(mix(tinted, towards, middle));
+        if (towards[0] === 0 ? value > target : value < target) near = middle;
+        else far = middle;
+    }
+    return mix(tinted, towards, far);
+}
+
+// A scene colour toned for the theme: on light themes placed on the paper band (onPaper); then
+// moved towards the page colour, at least MIN_TONE on dark themes, and further until everything
+// the dashboard draws on it stays readable.
+function toned(rgb, theme, spread) {
+    const base = theme.parsed.base;
+    const paper = theme.light;
+    const start = paper ? onPaper(rgb, theme, spread) : rgb;
+    for (let step = paper ? 0 : MIN_TONE; step < 1; step += 0.05) {
+        const candidate = parse(hex(mix(start, base, step))); // checked as drawn: rounded to #rrggbb
         if (readable(candidate, theme)) return candidate;
     }
     return base;
@@ -247,7 +292,9 @@ function themeColors(colors) {
     Object.keys(colors).forEach(name => {
         parsed[name] = parse(colors[name]);
     });
-    return { parsed };
+    const theme = { parsed, light: luminance(parsed.base) > 0.4 };
+    if (theme.light) theme.floor = paperFloor(theme);
+    return theme;
 }
 
 // Everything the wallpaper draws for a scene and theme colours: CSS colours per layer, the
@@ -258,9 +305,16 @@ function render(scene, colors) {
     const light = scene.light;
     const theme = themeColors(colors);
     const raw = rawColors(light.level, look);
+    // The landscape's range (not the sun, moon, rain or snow, which are accents on top of it).
+    const lights = ['sky', 'horizon', 'far', 'near', 'forest', 'cloud', 'fog'].map(name => luminance(raw[name]));
+    const spread = {
+        low: Math.min.apply(null, lights),
+        high: Math.max.apply(null, lights),
+        reach: 0.7 + 0.3 * light.level // a light theme's night uses the lower part of the band
+    };
     const css = {};
     NAMES.forEach(name => {
-        css[name] = hex(toned(raw[name], theme));
+        css[name] = hex(toned(raw[name], theme, spread));
     });
     const sunUp = clamp(light.level * 2, 0, 1); // the sun shows from mid-dawn to mid-dusk
     const arc = clamp(light.arc, 0, 1);
