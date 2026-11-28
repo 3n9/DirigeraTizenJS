@@ -31,8 +31,18 @@ assert.deepStrictEqual(Model.normalize({}), {
     showSeconds: false,
     navigationSounds: false,
     navigationSoundLevel: 'medium',
-    screenMovement: true
+    screenMovement: true,
+    wallpaperMode: 'off'
 });
+assert.strictEqual(Model.normalize({ wallpaperMode: 'animated' }).wallpaperMode, 'animated');
+assert.strictEqual(Model.normalize({ wallpaperMode: 'video' }).wallpaperMode, 'off', 'unknown wallpaper modes are off');
+assert.strictEqual(Model.normalize({ wallpaperMode: { mode: 'static' } }).wallpaperMode, 'off');
+assert.strictEqual(Model.publicState(Model.normalize({ wallpaperMode: 'static' })).wallpaperMode, 'static');
+assert.strictEqual(
+    Model.normalize({ wallpaper: 'ocean', wallpaperMode: 'static' }).theme,
+    'ocean',
+    'the wallpaper mode is separate from the old wallpaper (theme) setting'
+);
 assert.strictEqual(Model.normalize({ temperatureUnit: 'F' }).temperatureUnit, 'F');
 assert.strictEqual(Model.normalize({ temperatureUnit: 'fahrenheit' }).temperatureUnit, 'C');
 assert.strictEqual(Model.normalize({ screenMovement: false }).screenMovement, false);
@@ -222,6 +232,7 @@ const rowIds = (state, page) => buildRows(page || 'dirigera', state, Nav.initial
 assert.deepStrictEqual(rowIds(baseState, 'settings'), [
     'location',
     'theme',
+    'wallpaper',
     'clock',
     'title',
     'movement',
@@ -233,24 +244,42 @@ assert.deepStrictEqual(rowIds(baseState, 'settings'), [
     'placeholder'
 ]);
 assert.deepStrictEqual(
-    [0, 1, 2, 3, 4, 5, 6, 9].map(index => settingsSection(baseState, index)),
-    [null, 'theme', 'clock', null, null, null, null, null]
+    [0, 1, 2, 3, 4, 5, 6, 7, 10].map(index => settingsSection(baseState, index)),
+    [null, 'theme', 'wallpaper', 'clock', null, null, null, null, null]
 );
-assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[6].toggle, false);
-assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[5].value, '°C');
-assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[4].toggle, true);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[7].toggle, false);
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[6].value, '°C');
+assert.strictEqual(buildRows('settings', baseState, Nav.initialView(), 0)[5].toggle, true);
+assert(/^Off · /.test(buildRows('settings', baseState, Nav.initialView(), 0)[2].detail), 'Wallpaper starts Off');
 // The details panel's nodes: a Settings section's options or theme cards, the Dirigera tree.
 const nodesView = (page, region, rowIndex) => ({ ...Nav.initialView(), page, region, rowIndex });
 assert.deepStrictEqual(
-    panelTree(baseState, nodesView('settings', 'panel', 2)).map(node => node.clockOption),
+    panelTree(baseState, nodesView('settings', 'panel', 3)).map(node => node.clockOption),
     ['timeFormat', 'showSeconds']
+);
+assert.deepStrictEqual(
+    panelTree(baseState, nodesView('settings', 'panel', 2)).map(node => [node.wallpaperMode, node.selected]),
+    [
+        ['off', true],
+        ['static', false],
+        ['animated', false]
+    ],
+    'the wallpaper section offers the three modes, the current one marked'
+);
+assert.strictEqual(
+    sectionStart(
+        { ...baseState, settings: { ...baseState.settings, wallpaperMode: 'animated' } },
+        nodesView('settings', 'content', 2)
+    ),
+    2,
+    'the wallpaper section opens on the mode in use'
 );
 assert.strictEqual(
     panelTree(baseState, nodesView('settings', 'panel', 1)).length,
     24,
     'the theme section lists every theme'
 );
-assert.deepStrictEqual(panelTree(baseState, nodesView('settings', 'content', 2)), [], 'a closed section has no nodes');
+assert.deepStrictEqual(panelTree(baseState, nodesView('settings', 'content', 3)), [], 'a closed section has no nodes');
 assert.deepStrictEqual(panelTree(baseState, nodesView('settings', 'panel', 0)), [], 'a row without a section has none');
 assert.strictEqual(
     panelTree(baseState, nodesView('dirigera', 'content', 0))[0].kind,
@@ -913,6 +942,28 @@ async function run() {
     // Clock options live together in one section and persist independently.
     await press(K.BACK);
     assert.strictEqual($('.panel'), null, 'Back hides the Theme section');
+    // Wallpaper: Off, Static and Animated, saved as soon as one is chosen.
+    await press(K.DOWN);
+    assert.strictEqual($('.panel'), null, 'focusing Wallpaper does not open it');
+    assert(/^Off · /.test(text('.row.focused .detail')), 'Wallpaper is off until chosen');
+    await press(K.RIGHT);
+    assert.strictEqual(text('.panel h2'), 'Wallpaper');
+    assert.deepStrictEqual(
+        Array.from(document.querySelectorAll('.choice-row .option-title')).map(node => node.textContent),
+        ['Off', 'Static', 'Animated']
+    );
+    assert.strictEqual(text('.choice-row.focused .option-title'), 'Off', 'the section opens on the mode in use');
+    assert.strictEqual(text('.choice-row.selected .choice-mark'), 'In use');
+    assert(/Static/.test(text('#hint')) === false && /OK: use this wallpaper/.test(text('#hint')));
+    await press(K.DOWN);
+    await press(K.ENTER); // Static
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperMode, 'static');
+    assert.strictEqual(text('.choice-row.selected .option-title'), 'Static');
+    assert.strictEqual($('.wallpaper'), null, 'the wallpaper only shows on Home');
+    await press(K.BACK);
+    assert.strictEqual($('.panel'), null, 'Back hides the Wallpaper section');
+    assert(/^Static · /.test(text('.row.focused .detail')));
+
     await press(K.DOWN);
     assert.strictEqual($('.panel'), null, 'focusing Clock does not open it');
     await press(K.RIGHT); // Clock section
@@ -1349,6 +1400,70 @@ async function run() {
     assert.strictEqual(document.querySelectorAll('.day-row').length, 14, 'weather is clickable in preview');
     await press(K.BACK);
     assert($('.weather.focused'));
+
+    // The wallpaper (Static, chosen in Settings above): behind the Home dashboard only, never
+    // focused, and one timer and listener however often Home is left and shown again.
+    const wallpaper = () => document.querySelectorAll('.wallpaper');
+    await settle(60); // effects run after the next frame
+    assert.strictEqual(wallpaper().length, 1, 'the wallpaper is behind the Home dashboard');
+    assert(wallpaper()[0].classList.contains('static'));
+    assert.strictEqual(wallpaper()[0].getAttribute('aria-hidden'), 'true');
+    assert.strictEqual(wallpaper()[0].querySelector('[tabindex], button, a'), null, 'nothing in it can take focus');
+    assert(
+        /^(clear|partly|overcast|fog|rain|snow|storm|neutral) (night|dawn|day|dusk|twilight)$/.test(
+            wallpaper()[0].getAttribute('data-scene')
+        ),
+        'the scene follows the sample weather and daylight: ' + wallpaper()[0].getAttribute('data-scene')
+    );
+    const intervals = new Set();
+    const listeners = { count: 0 };
+    const { setInterval: realSetInterval, clearInterval: realClearInterval } = window;
+    const realAdd = document.addEventListener.bind(document);
+    const realRemove = document.removeEventListener.bind(document);
+    window.setInterval = (callback, ms) => {
+        const timer = realSetInterval(callback, ms);
+        intervals.add(timer);
+        return timer;
+    };
+    window.clearInterval = timer => {
+        intervals.delete(timer);
+        realClearInterval(timer);
+    };
+    document.addEventListener = (type, listener, options) => {
+        if (type === 'visibilitychange') listeners.count++;
+        realAdd(type, listener, options);
+    };
+    document.removeEventListener = (type, listener, options) => {
+        if (type === 'visibilitychange') listeners.count--;
+        realRemove(type, listener, options);
+    };
+    for (let trip = 0; trip < 20; trip++) {
+        await press(K.ENTER); // the expanded forecast
+        assert.strictEqual(wallpaper().length, 0, 'no wallpaper behind the expanded forecast');
+        await press(K.BACK);
+        assert.strictEqual(wallpaper().length, 1);
+    }
+    assert(intervals.size <= 1, "at most the shown wallpaper's own timer is running: " + intervals.size);
+    assert(listeners.count <= 1, 'at most one wallpaper visibility listener: ' + listeners.count);
+    Object.assign(window, { setInterval: realSetInterval, clearInterval: realClearInterval });
+    document.addEventListener = realAdd;
+    document.removeEventListener = realRemove;
+    // Animated and Off, chosen with the mouse; Off restores the theme's own background.
+    const chooseWallpaper = async index => {
+        document.querySelectorAll('.tab')[1].click();
+        await settle();
+        row('Wallpaper').click();
+        await settle();
+        document.querySelectorAll('.choice-row')[index].click();
+        await settle();
+        document.querySelectorAll('.tab')[0].click();
+        await settle();
+    };
+    await chooseWallpaper(2);
+    assert(wallpaper()[0].classList.contains('animated'), 'Animated, where the engine does not ask for less motion');
+    await chooseWallpaper(0);
+    assert.strictEqual(wallpaper().length, 0, 'Off shows the theme background');
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperMode, 'off');
 
     document.querySelectorAll('.tab')[1].click();
     await settle();

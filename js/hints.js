@@ -24,7 +24,9 @@ function hintText(view, hasTree, settingsSection) {
         return view.page === PAGE.SETTINGS
             ? settingsSection === 'clock'
                 ? 'Up/Down: move · OK: change · Left/Back: choices'
-                : 'Arrows: move · OK: use this theme · CH▲/▼: jump · Left/Back: choices'
+                : settingsSection === 'wallpaper'
+                  ? 'Up/Down: move · OK: use this wallpaper · Left/Back: choices'
+                  : 'Arrows: move · OK: use this theme · CH▲/▼: jump · Left/Back: choices'
             : 'Up/Down: move · OK/Right: open · Left: close · Back: choices';
     if (View.inPanel(view)) return 'Up/Down: scroll · CH▲/▼: page · Left/Back: choices';
     if (View.inContent(view)) {

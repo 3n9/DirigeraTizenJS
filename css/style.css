@@ -1727,6 +1727,27 @@ footer {
 .option-title {
     font-size: 1.05rem;
 }
+/* A choice among several (wallpaper modes): its name and what it does, and whether it is in use. */
+.choice-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-right: 1rem;
+}
+.choice-detail {
+    margin-top: 0.2rem;
+    color: var(--theme-muted);
+    font-size: 0.85rem;
+}
+.choice-mark {
+    flex-shrink: 0;
+    color: var(--theme-accent);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.choice-row.selected {
+    border-color: var(--theme-accent);
+}
 .segmented {
     display: inline-flex;
     padding: 0.2rem;
@@ -1851,5 +1872,152 @@ footer {
     .home .device-sections {
         flex: none;
         max-height: 60vh;
+    }
+}
+
+/* ---------- wallpaper ---------- */
+/* The illustrated Home background (js/components/Wallpaper.jsx). Fixed behind everything (the
+   body's theme background is painted on the canvas below it), never focused or clicked. Each
+   layer's shape is a mask and its colour a background colour set from js/wallpaper.js. Motion is
+   transform only (composited); colours blend by transition in Animated mode. */
+.wallpaper {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+.wp-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+}
+.wp-glow {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 5%, #000 70%);
+    mask-image: linear-gradient(to bottom, transparent 5%, #000 70%);
+}
+.wp-fog {
+    top: 40%;
+    height: 45%;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%, #000 60%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 45%, #000 60%, transparent);
+}
+/* Cloud layers are two screens wide and repeat sideways; drifting by half their width loops. */
+.wp-cloud {
+    width: 200%;
+    -webkit-mask-size: 50% 100%;
+    mask-size: 50% 100%;
+    -webkit-mask-repeat: repeat-x;
+    mask-repeat: repeat-x;
+}
+.wp-orb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 7vh;
+    height: 7vh;
+    margin: -3.5vh 0 0 -3.5vh;
+    border-radius: 50%;
+}
+.wp-sun {
+    box-shadow: 0 0 6vh 2vh currentColor;
+}
+.wp-moon {
+    width: 5vh;
+    height: 5vh;
+    margin: -2.5vh 0 0 -2.5vh;
+    box-shadow: 0 0 3vh 0.5vh currentColor;
+    transform: translate(78vw, 17vh);
+}
+/* Rain or snow: one tiled layer, a tile taller than the screen, that falls by one tile. */
+.wp-precip {
+    position: absolute;
+    top: -160px;
+    left: 0;
+    width: 100%;
+    height: calc(100% + 160px);
+    -webkit-mask-size: 160px 160px;
+    mask-size: 160px 160px;
+    -webkit-mask-repeat: repeat;
+    mask-repeat: repeat;
+}
+.wp-precip[data-kind='none'] {
+    display: none;
+}
+.wallpaper.animated .wp-layer,
+.wallpaper.animated .wp-orb,
+.wallpaper.animated .wp-precip {
+    transition:
+        background-color 10s linear,
+        color 10s linear,
+        opacity 10s linear;
+}
+.wallpaper.animated .wp-sun {
+    transition:
+        background-color 10s linear,
+        color 10s linear,
+        opacity 10s linear,
+        transform 10s linear;
+}
+.wallpaper.animated .wp-cloud {
+    animation: wp-drift linear infinite;
+    will-change: transform;
+}
+.wallpaper.animated .wp-cloud-0 {
+    animation-duration: 900s;
+}
+.wallpaper.animated .wp-cloud-1 {
+    animation-duration: 640s;
+}
+.wallpaper.animated .wp-cloud-2 {
+    animation-duration: 420s;
+}
+.wallpaper.animated .wp-cloud-3 {
+    animation-duration: 300s;
+}
+.wallpaper.animated .wp-precip[data-kind='rain'] {
+    animation: wp-fall 0.9s linear infinite;
+    will-change: transform;
+}
+.wallpaper.animated .wp-precip[data-kind='snow'] {
+    animation: wp-fall 9s linear infinite;
+    will-change: transform;
+}
+/* Coming back to Home: the current scene at once. Hidden app: nothing moves. */
+.wallpaper[data-settling] * {
+    transition: none !important;
+}
+.wallpaper[data-paused] * {
+    animation-play-state: paused !important;
+}
+@keyframes wp-drift {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+@keyframes wp-fall {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(0, 160px, 0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wallpaper * {
+        animation: none !important;
+        transition: none !important;
     }
 }

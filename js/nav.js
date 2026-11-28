@@ -119,7 +119,10 @@ function handleTreeKey(view, code, nodes, result) {
     if (code === KEY.ENTER)
         return node.kind === 'group'
             ? result(toggleGroup(view, node.groupId, index))
-            : result({ ...view, panelIndex: index }, node.themeId || node.clockOption ? 'activateNode' : null);
+            : result(
+                  { ...view, panelIndex: index },
+                  node.themeId || node.clockOption || node.wallpaperMode ? 'activateNode' : null
+              );
     if (code === KEY.RIGHT) {
         if (node.kind !== 'group') return result();
         if (!node.expanded) return result(toggleGroup(view, node.groupId, index));

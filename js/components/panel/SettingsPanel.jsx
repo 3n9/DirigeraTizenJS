@@ -26,7 +26,48 @@ function OptionRow({ node, focused, onClick }) {
     );
 }
 
+// One of a set of choices (a wallpaper mode), with what it does and whether it is in use.
+function ChoiceRow({ node, focused, onClick }) {
+    const element = useKeepInView(focused);
+    return (
+        <div
+            ref={element}
+            class={'option-row choice-row' + (focused ? ' focused' : '') + (node.selected ? ' selected' : '')}
+            role="button"
+            aria-pressed={node.selected ? 'true' : 'false'}
+            onClick={onClick}
+        >
+            <span class="choice-text">
+                <span class="option-title">{node.title}</span>
+                <span class="choice-detail">{node.detail}</span>
+            </span>
+            <span class="choice-mark">{node.selected ? 'In use' : ''}</span>
+        </div>
+    );
+}
+
 export function SettingsPanel({ state, section, tree, focusedNode, onClickNode }) {
+    if (section === 'wallpaper') {
+        return (
+            <>
+                <h2>Wallpaper</h2>
+                <p class="muted">
+                    An illustrated background behind the Home dashboard. The theme still sets the colours. Screen
+                    movement is a separate setting.
+                </p>
+                <div class="options">
+                    {tree.map((node, index) => (
+                        <ChoiceRow
+                            key={node.key}
+                            node={node}
+                            focused={index === focusedNode}
+                            onClick={() => onClickNode(node, index)}
+                        />
+                    ))}
+                </div>
+            </>
+        );
+    }
     if (section === 'clock') {
         return (
             <>

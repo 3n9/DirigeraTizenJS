@@ -3,6 +3,7 @@
 
 const Tiles = require('./tiles.js');
 const Themes = require('./themes.js');
+const Wallpaper = require('./wallpaper.js');
 const { buildTree } = require('./tree.js');
 
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
@@ -27,6 +28,14 @@ function settingsRows(state) {
             opens: true
         },
         {
+            key: 'wallpaper',
+            id: 'wallpaper',
+            section: 'Home screen',
+            title: 'Wallpaper',
+            detail: Wallpaper.MODE_LABELS[settings.wallpaperMode || 'off'] + ' · illustrated background on Home',
+            opens: true
+        },
+        {
             key: 'clock',
             id: 'clock',
             section: 'Home screen',
@@ -44,7 +53,7 @@ function settingsRows(state) {
             section: 'App',
             title: 'Screen movement',
             toggle: settings.screenMovement,
-            detail: 'Shifts the screen slightly to help reduce burn-in from static content'
+            detail: 'Moves the dashboard a few pixels every few minutes to reduce burn-in; separate from Wallpaper'
         },
         {
             key: 'temperatureUnit',
@@ -214,7 +223,7 @@ function pageRows(page, state, view, now) {
 // The Settings section opened by the row at `index`, if any.
 function settingsSection(state, index) {
     const row = settingsRows(state)[index];
-    return row && (row.id === 'theme' || row.id === 'clock') ? row.id : null;
+    return row && (row.id === 'theme' || row.id === 'wallpaper' || row.id === 'clock') ? row.id : null;
 }
 
 function buildRows(page, state, view, now) {
@@ -231,6 +240,15 @@ function panelTree(state, view) {
     if (view.page === 'dirigera') return buildTree(state.inventory, view.expanded, settings.temperatureUnit);
     const section = view.page === 'settings' && view.region === 'panel' ? settingsSection(state, view.rowIndex) : null;
     if (section === 'theme') return Themes.buildCards(settings.theme);
+    if (section === 'wallpaper')
+        return Wallpaper.MODES.map(mode => ({
+            key: 'wallpaper-' + mode,
+            kind: 'choice',
+            wallpaperMode: mode,
+            title: Wallpaper.MODE_LABELS[mode],
+            detail: Wallpaper.MODE_NOTES[mode],
+            selected: (settings.wallpaperMode || 'off') === mode
+        }));
     if (section !== 'clock') return [];
     return [
         {
@@ -253,9 +271,13 @@ function panelTree(state, view) {
     ];
 }
 
-// Where the focus starts when a Settings section opens: its first option, or the current theme.
+// Where the focus starts when a Settings section opens: the current theme or wallpaper mode, or
+// the first option.
 function sectionStart(state, view) {
-    return settingsSection(state, view.rowIndex) === 'theme' ? Themes.cardIndex(state.settings.theme) : 0;
+    const section = settingsSection(state, view.rowIndex);
+    if (section === 'theme') return Themes.cardIndex(state.settings.theme);
+    if (section === 'wallpaper') return Math.max(0, Wallpaper.MODES.indexOf(state.settings.wallpaperMode));
+    return 0;
 }
 
 module.exports = { buildRows, settingsSection, panelTree, sectionStart, capitalize, groupedFingerprint };

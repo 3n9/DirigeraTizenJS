@@ -277,7 +277,8 @@ function create(env) {
                 'showSeconds',
                 'navigationSounds',
                 'navigationSoundLevel',
-                'screenMovement'
+                'screenMovement',
+                'wallpaperMode'
             ];
             const saved = {};
             kept.forEach(key => {

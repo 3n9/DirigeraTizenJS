@@ -21,6 +21,8 @@ import { RowList } from './RowList.jsx';
 import { Panel } from './Panel.jsx';
 import { Home } from './Home.jsx';
 import { LightSettings } from './LightSettings.jsx';
+import { Wallpaper } from './Wallpaper.jsx';
+import WallpaperScene from '../wallpaper.js';
 
 // Tab pages are named by the menu; only Diagnostics (opened from Dirigera) gets a heading.
 const HEADINGS = {
@@ -61,6 +63,16 @@ export function App({ store, platform }) {
     const sound = useNavigationSound(settings, message => store.notice('Navigation audio: ' + message, 'error'));
     const feedback = (kind, repeat) => sound.play(kind || 'move', repeat);
     const [, setTick] = useState(0); // redraw for timed text (forget confirmation, pairing countdown)
+    // A wallpaper that could not be drawn stays off for this session, with one log entry.
+    const [wallpaperFailed, setWallpaperFailed] = useState(false);
+    const reportWallpaperError = message => {
+        setWallpaperFailed(true);
+        store.notice('Wallpaper could not be drawn, so the theme background is shown: ' + message, 'error');
+    };
+    // ?scene=rain,dusk in the browser preview: a fixed wallpaper scene, for checking each look.
+    const [sceneOverride] = useState(() =>
+        platform.preview && typeof location !== 'undefined' ? WallpaperScene.parseOverride(location.search) : null
+    );
 
     const rows = buildRows(view.page, state, view, Date.now());
     const rowIndex = Math.min(view.rowIndex, Math.max(rows.length - 1, 0));
@@ -115,6 +127,7 @@ export function App({ store, platform }) {
         title: () => startEdit('title'),
         address: () => startEdit('address'),
         theme: () => setView(openSection),
+        wallpaper: () => setView(openSection),
         clock: () => setView(openSection),
         movement: () => store.setScreenMovement(!settings.screenMovement),
         temperatureUnit: () => store.setTemperatureUnit(settings.temperatureUnit === 'F' ? 'C' : 'F'),
@@ -156,10 +169,12 @@ export function App({ store, platform }) {
         }
     }
 
-    // A choice in the Settings panel (a theme card or a clock option), chosen by OK or a click.
+    // A choice in the Settings panel (a theme card, wallpaper mode or clock option), chosen by OK
+    // or a click.
     function applyNode(node) {
         if (!node) return;
         if (node.themeId) store.setTheme(node.themeId);
+        if (node.wallpaperMode) store.setWallpaperMode(node.wallpaperMode);
         if (node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
         if (node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
     }
@@ -397,7 +412,22 @@ export function App({ store, platform }) {
             ) : null}
         </div>
     );
+    // The wallpaper shows only behind the Home dashboard itself: not on other pages, the expanded
+    // forecast or a light's settings.
+    const wallpaperMode = WallpaperScene.normalizeMode(settings.wallpaperMode);
+    const showWallpaper =
+        wallpaperMode !== 'off' && View.onHome(view) && !View.inForecast(view) && !lightDevice && !wallpaperFailed;
     return [
+        showWallpaper ? (
+            <Wallpaper
+                key="wallpaper"
+                mode={wallpaperMode}
+                settings={settings}
+                weather={state.weather}
+                override={sceneOverride}
+                onError={reportWallpaperError}
+            />
+        ) : null,
         <header
             key="top"
             class={'topbar' + (homeMenu.hidden ? ' is-hidden' : '')}

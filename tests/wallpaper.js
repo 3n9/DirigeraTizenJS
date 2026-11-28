@@ -1,0 +1,172 @@
+'use strict';
+// The Home wallpaper's scene rules (js/wallpaper.js): modes, weather codes, daylight at the
+// weather location, fallbacks, and readability of the dashboard on every scene colour.
+const assert = require('assert');
+const Wallpaper = require('../js/wallpaper.js');
+const Themes = require('../js/themes.js');
+
+// ---------- modes ----------
+assert.deepStrictEqual(Wallpaper.MODES, ['off', 'static', 'animated']);
+assert.strictEqual(Wallpaper.normalizeMode('animated'), 'animated');
+['', 'video', null, undefined, 3, { mode: 'static' }].forEach(value =>
+    assert.strictEqual(Wallpaper.normalizeMode(value), 'off', 'unknown or corrupt modes are Off')
+);
+
+// ---------- weather codes ----------
+const conditions = {
+    clear: [0, 1],
+    partly: [2],
+    overcast: [3],
+    fog: [45, 48],
+    rain: [51, 55, 61, 65, 66, 67, 80, 82],
+    snow: [71, 75, 77, 85, 86],
+    storm: [95, 96, 99],
+    neutral: [4, 100, -1, null, undefined, NaN, '0']
+};
+Object.keys(conditions).forEach(condition =>
+    conditions[condition].forEach(code =>
+        assert.strictEqual(Wallpaper.conditionOf(code), condition, 'code ' + code + ' is ' + condition)
+    )
+);
+
+// ---------- daylight at the weather location ----------
+// A place nine hours ahead of UTC, so the TV's own time zone never matters: every time below is
+// built in UTC.
+const OFFSET = 9 * 3600;
+const at = (date, time) => Date.parse(date + 'T' + time + ':00Z') - OFFSET * 1000; // place-local → ms
+const forecast = (extra, current) =>
+    Object.assign(
+        {
+            utcOffset: OFFSET,
+            current: Object.assign({ code: 0, isDay: true }, current),
+            daily: [
+                { date: '2026-11-28', sunrise: '2026-11-28T06:30', sunset: '2026-11-28T16:30' },
+                { date: '2026-11-29', sunrise: '2026-11-29T06:31', sunset: '2026-11-29T16:29' }
+            ]
+        },
+        extra
+    );
+const light = time => Wallpaper.daylight(at('2026-11-28', time), forecast(), true);
+assert.deepStrictEqual(light('03:00'), { level: 0, phase: 'night', arc: -0.05 });
+assert.strictEqual(light('06:00').phase, 'night', 'dawn starts half an hour before sunrise');
+assert.strictEqual(light('06:15').phase, 'dawn');
+assert.strictEqual(light('06:15').level, 0.25);
+assert.strictEqual(light('06:30').level, 0.5, 'sunrise is the middle of dawn');
+assert.strictEqual(light('07:00').phase, 'day');
+assert.strictEqual(light('11:30').arc, 0.5, 'the sun is highest halfway through the day');
+assert.strictEqual(light('16:30').phase, 'dusk');
+assert.strictEqual(light('16:45').level, 0.25);
+assert.strictEqual(light('17:00').phase, 'night');
+assert.strictEqual(
+    Wallpaper.daylight(at('2026-11-29', '06:31'), forecast(), true).level,
+    0.5,
+    "after midnight the place's new date is used"
+);
+const sun = Wallpaper.sunTimes(forecast(), at('2026-11-28', '12:00'));
+assert.strictEqual(new Date(sun.sunrise).toISOString(), '2026-11-27T21:30:00.000Z', 'place time minus its offset');
+
+// Without sun times for today (polar day or night, an old forecast): a fresh day/night flag,
+// then a neutral twilight rather than invented daylight.
+const polar = forecast({ daily: [{ date: '2026-11-28', sunrise: null, sunset: null }] }, { isDay: false });
+assert.strictEqual(Wallpaper.sunTimes(polar, at('2026-11-28', '12:00')), null);
+assert.strictEqual(Wallpaper.daylight(at('2026-11-28', '12:00'), polar, true).phase, 'night');
+assert.strictEqual(Wallpaper.daylight(at('2026-11-28', '12:00'), polar, false).phase, 'twilight');
+assert.strictEqual(
+    Wallpaper.daylight(at('2026-11-28', '12:00'), forecast({ utcOffset: undefined }, { isDay: undefined }), true).phase,
+    'twilight',
+    'no offset and no flag: twilight'
+);
+assert.strictEqual(
+    Wallpaper.sunTimes(
+        forecast({ daily: [{ date: '2026-11-28', sunrise: '2026-11-28T18:00', sunset: '2026-11-28T06:00' }] }),
+        at('2026-11-28', '12:00')
+    ),
+    null,
+    'a sunset before sunrise is not used'
+);
+
+// ---------- the scene ----------
+const now = at('2026-11-28', '12:00');
+const settings = { location: 'Vilnius' };
+const weather = (extra, current) =>
+    Object.assign({ location: 'Vilnius', fetchedAt: now - 60000, forecast: forecast({}, current) }, extra);
+assert.deepStrictEqual(Wallpaper.sceneOf(settings, weather({}, { code: 63 }), now), {
+    condition: 'rain',
+    light: { level: 1, phase: 'day', arc: 0.55 } // noon is 5.5 of the day's 10 hours of light
+});
+assert.strictEqual(
+    Wallpaper.sceneOf(settings, weather({ fetchedAt: now - Wallpaper.MAX_AGE_MS }, { code: 63 }), now).condition,
+    'rain',
+    'conditions two hours old still count'
+);
+const stale = Wallpaper.sceneOf(settings, weather({ fetchedAt: now - Wallpaper.MAX_AGE_MS - 1 }, { code: 63 }), now);
+assert.strictEqual(stale.condition, 'neutral', 'older conditions give a neutral sky');
+assert.strictEqual(stale.light.phase, 'day', 'sunrise and sunset do not go stale');
+assert.strictEqual(
+    Wallpaper.sceneOf({ location: 'Riga' }, weather({}, { code: 63 }), now).condition,
+    'neutral',
+    "a changed location stops using the previous location's weather at once"
+);
+assert.deepStrictEqual(Wallpaper.sceneOf({ location: '' }, weather({}, { code: 63 }), now), {
+    condition: 'neutral',
+    light: { level: 0.5, phase: 'twilight', arc: 0.5 }
+});
+assert.strictEqual(Wallpaper.sceneOf(settings, null, now).condition, 'neutral');
+assert.strictEqual(Wallpaper.sceneOf(settings, weather({ forecast: null }), now).condition, 'neutral', 'still loading');
+
+// The browser preview's fixed scenes.
+assert.deepStrictEqual(Wallpaper.parseOverride('?scene=snow,dusk'), { condition: 'snow', phase: 'dusk' });
+assert.deepStrictEqual(Wallpaper.parseOverride('?a=1&scene=storm'), { condition: 'storm', phase: 'day' });
+assert.strictEqual(Wallpaper.parseOverride('?scene=lightning,night'), null);
+assert.strictEqual(Wallpaper.parseOverride(''), null);
+assert.deepStrictEqual(Wallpaper.sceneOf({}, null, now, { condition: 'fog', phase: 'night' }).condition, 'fog');
+
+// ---------- drawing ----------
+const draw = (condition, phase) =>
+    Wallpaper.render(Wallpaper.sceneOf({}, null, now, { condition, phase }), Themes.get('midnight').colors);
+assert.strictEqual(draw('clear', 'day').precip, null);
+assert.deepStrictEqual(draw('rain', 'day').precip, { kind: 'rain', opacity: 0.3 });
+assert.deepStrictEqual(draw('snow', 'night').precip, { kind: 'snow', opacity: 0.55 });
+assert.strictEqual(draw('storm', 'dusk').precip.kind, 'rain', 'storms rain, without flashes');
+assert.strictEqual(draw('neutral', 'day').precip, null, 'unknown weather has no precipitation');
+assert.strictEqual(draw('clear', 'night').sun.opacity, 0);
+assert(draw('clear', 'night').moon.opacity > 0.9);
+assert(draw('clear', 'day').sun.opacity > 0.9);
+assert.strictEqual(draw('rain', 'day').sun.opacity, 0, 'no sun through rain');
+assert(
+    draw('overcast', 'day').clouds.every(cover => cover > 0.8),
+    'overcast fills the sky'
+);
+assert(draw('fog', 'day').fog > 0.8);
+assert.strictEqual(draw('clear', 'dawn').sun.x, 10, 'the sun rises on the left');
+assert.strictEqual(draw('clear', 'dusk').sun.x, 90, 'and sets on the right');
+
+// Every scene colour, for every theme, phase and condition, keeps the dashboard as readable as
+// the theme's own page (text 7:1, secondary and accent 4.5:1, focus 3:1, tiles and cards).
+let checked = 0;
+Themes.themes.forEach(theme => {
+    const parsed = Wallpaper.themeColors(theme.colors);
+    ['night', 'dawn', 'day', 'dusk', 'twilight'].forEach(phase =>
+        Object.keys(conditions).forEach(condition => {
+            const drawn = Wallpaper.render(Wallpaper.sceneOf({}, null, now, { condition, phase }), theme.colors);
+            Object.keys(drawn.colors).forEach(name => {
+                checked++;
+                assert(
+                    Wallpaper.readable(Wallpaper.parse(drawn.colors[name]), parsed),
+                    theme.id +
+                        ' ' +
+                        condition +
+                        ' ' +
+                        phase +
+                        ': ' +
+                        name +
+                        ' ' +
+                        drawn.colors[name] +
+                        ' is not readable'
+                );
+            });
+        })
+    );
+});
+
+console.log('Wallpaper tests passed (' + checked + ' scene colours checked)');

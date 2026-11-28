@@ -3,6 +3,7 @@
 
 const Validate = require('../shared/validate.js');
 const Themes = require('./themes.js');
+const Wallpaper = require('./wallpaper.js');
 const DEFAULT_TITLE = 'DIRIGERA';
 const TITLE_MAX_LENGTH = 16;
 const normalizeTitle = value =>
@@ -34,7 +35,8 @@ function normalize(saved) {
         navigationSounds: saved.navigationSounds === true,
         navigationSoundLevel:
             ['low', 'medium', 'high'].indexOf(saved.navigationSoundLevel) >= 0 ? saved.navigationSoundLevel : 'medium',
-        screenMovement: saved.screenMovement !== false
+        screenMovement: saved.screenMovement !== false,
+        wallpaperMode: Wallpaper.normalizeMode(saved.wallpaperMode)
     };
 }
 
@@ -51,7 +53,8 @@ function publicState(settings) {
         showSeconds: settings.showSeconds,
         navigationSounds: settings.navigationSounds,
         navigationSoundLevel: settings.navigationSoundLevel,
-        screenMovement: settings.screenMovement
+        screenMovement: settings.screenMovement,
+        wallpaperMode: settings.wallpaperMode
     };
 }
 

@@ -1,8 +1,9 @@
-/* Store part: display and app settings (theme, clock, title, sounds, units). */
+/* Store part: display and app settings (theme, wallpaper, clock, title, sounds, units). */
 'use strict';
 
 const Model = require('../model.js');
 const Themes = require('../themes.js');
+const Wallpaper = require('../wallpaper.js');
 
 function create(core) {
     const { state, persist, notice } = core;
@@ -18,6 +19,13 @@ function create(core) {
         state.settings.theme = name;
         persist();
         notice(Themes.fullLabel(name) + ' theme selected.');
+    }
+
+    function setWallpaperMode(mode) {
+        if (Wallpaper.MODES.indexOf(mode) < 0) return;
+        state.settings.wallpaperMode = mode;
+        persist();
+        notice('Wallpaper: ' + Wallpaper.MODE_LABELS[mode] + '.');
     }
 
     function setTimeFormat(format) {
@@ -65,6 +73,7 @@ function create(core) {
     return {
         setTitle,
         setTheme,
+        setWallpaperMode,
         setTimeFormat,
         setShowSeconds,
         setNavigationSounds,
