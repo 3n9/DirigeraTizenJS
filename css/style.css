@@ -1937,13 +1937,6 @@ footer {
 .wp-precip[data-kind='none'] {
     display: none;
 }
-.wallpaper.animated .wp-cloud,
-.wallpaper.animated .wp-precip {
-    transition:
-        background-color 10s linear,
-        color 10s linear,
-        opacity 10s linear;
-}
 .wallpaper.animated .wp-cloud {
     animation: wp-drift linear infinite;
     will-change: transform;
@@ -1962,12 +1955,10 @@ footer {
     animation: wp-fall 9s linear infinite;
     will-change: transform;
 }
-/* Coming back to Home: the current scene at once. Hidden app: nothing moves. */
-.wallpaper[data-settling] * {
-    transition: none !important;
-}
+/* Hidden app: nothing moves or requests a compositing layer for animation. */
 .wallpaper[data-paused] * {
     animation-play-state: paused !important;
+    will-change: auto !important;
 }
 @keyframes wp-drift {
     from {

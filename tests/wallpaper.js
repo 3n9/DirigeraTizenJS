@@ -261,6 +261,93 @@ async function checkBitmaps(window) {
     console.log('Wallpaper bitmap cache tests passed');
 }
 
+function checkPresenter(window) {
+    const container = window.document.createElement('div');
+    window.document.body.appendChild(container);
+    const timers = new Map();
+    let id = 0;
+    const host = {
+        setTimeout(callback) {
+            timers.set(++id, callback);
+            return id;
+        },
+        clearTimeout(key) {
+            timers.delete(key);
+        }
+    };
+    const released = [];
+    const view = window.wallpaperRendering.createScenePresenter(
+        container,
+        {
+            release(canvas) {
+                released.push(canvas);
+                canvas.width = canvas.height = 0;
+            }
+        },
+        host
+    );
+    const canvases = Array.from({ length: 4 }, () => window.document.createElement('canvas'));
+    view.show(canvases[0], true);
+    assert.strictEqual(timers.size, 0, 'first draw has no fade');
+    view.show(canvases[1], true);
+    assert.strictEqual(container.children.length, 2);
+    assert.strictEqual(timers.size, 1);
+    Array.from(timers.values())[0]();
+    assert.strictEqual(container.children.length, 1, 'fade expiry removes outgoing surface');
+    assert.strictEqual(canvases[0].width, 0, 'fade expiry releases its backing store');
+    assert.strictEqual(canvases[1].style.willChange, '', 'fade expiry releases the compositing hint');
+    view.show(canvases[2], true);
+    view.show(canvases[3], true);
+    assert.strictEqual(container.children.length, 2, 'rapid updates retain at most two scene surfaces');
+    assert(released.includes(canvases[1]), 'rapid update releases the oldest surface');
+    assert.strictEqual(timers.size, 1, 'rapid update has only one fade timer');
+    view.dispose();
+    assert.strictEqual(container.children.length, 0, 'unmount detaches all scene surfaces');
+    assert.strictEqual(timers.size, 0, 'unmount cancels fade completion');
+    container.remove();
+    console.log('Wallpaper fade cleanup tests passed');
+}
+
+async function checkDelayedRendering(window, props, rain, settle) {
+    const control = require('./wallpaper-canvas.js')(window, true);
+    window.drawWallpaper(props);
+    await settle();
+    assert.strictEqual(control.images.length, 1, 'a changed scene starts one decode');
+    const obsolete = control.images[0];
+    window.drawWallpaper(rain);
+    await settle();
+    assert.strictEqual(obsolete.src, '', 'a prop change cancels the old decode');
+    assert.strictEqual(obsolete.onload, null, 'a late hub/weather scene cannot paint');
+    assert.strictEqual(control.images.length, 2);
+    control.images[1].onload();
+    await settle();
+    assert.strictEqual(window.document.querySelectorAll('canvas').length, 1, 'only the latest decode is presented');
+    window.drawWallpaper({ ...props, mode: 'static' });
+    await settle();
+    control.images[2].onload();
+    await settle();
+    assert.strictEqual(window.document.querySelectorAll('canvas').length, 1, 'Static switches without a fade');
+    window.drawWallpaper(rain);
+    await settle();
+    const pending = control.images[3];
+    window.drawWallpaper(null);
+    assert.strictEqual(pending.src, '', 'unmount cancels pending decoding');
+    assert.strictEqual(pending.onload, null);
+    const errors = [];
+    window.drawWallpaper({ ...rain, onError: message => errors.push(message) });
+    await settle();
+    control.images[4].onerror();
+    await settle();
+    assert.strictEqual(
+        window.document.querySelector('.wallpaper'),
+        null,
+        'decode failure restores the theme background'
+    );
+    assert.strictEqual(errors.length, 1, 'decode failure is reported once');
+    window.drawWallpaper(null);
+    console.log('Wallpaper delayed rendering tests passed');
+}
+
 async function checkLifecycle() {
     const path = require('path');
     const esbuild = require('esbuild');
@@ -271,7 +358,8 @@ async function checkLifecycle() {
             contents: `import { h, render } from 'preact';
                 import { Wallpaper } from './components/Wallpaper.jsx';
                 import { createBitmapCache, sceneSvg } from './components/wallpaper-bitmap.js';
-                window.wallpaperRendering = { createBitmapCache, sceneSvg };
+                import { createScenePresenter } from './components/wallpaper-presenter.js';
+                window.wallpaperRendering = { createBitmapCache, sceneSvg, createScenePresenter };
                 window.drawWallpaper = props => render(props ? h(Wallpaper, props) : null, document.body);`,
             resolveDir: path.join(__dirname, '../js'),
             loader: 'jsx'
@@ -343,6 +431,8 @@ async function checkLifecycle() {
         window.drawWallpaper(props);
         await settle();
         assert(root().querySelector('.wp-precip').hidden, 'clear weather removes precipitation from rendering');
+        assert.strictEqual(root().querySelectorAll('canvas').length, 2, 'a scene update briefly keeps two bitmaps');
+        assert(root().querySelector('.wp-scene').hasAttribute('data-blending'));
         assert.strictEqual(root().querySelectorAll('.wp-cloud').length, 2, 'only two cloud surfaces');
         root()
             .querySelectorAll('.wp-cloud')
@@ -353,8 +443,16 @@ async function checkLifecycle() {
         assert(root().querySelector('.wp-cloud-0').hidden, 'invisible clouds are removed from rendering');
         window.drawWallpaper(rain);
         await settle();
+        assert.strictEqual(
+            root().querySelectorAll('canvas').length,
+            2,
+            'an interrupted fade never accumulates surfaces'
+        );
+        assert.strictEqual(firstBitmap.width, 0, 'interrupted fade releases its oldest bitmap');
         const queued = Array.from(timers.values())[0];
         show(false);
+        assert.strictEqual(root().querySelectorAll('canvas').length, 1, 'hiding finishes an active fade');
+        assert(!root().querySelector('.wp-scene').hasAttribute('data-blending'));
         assert.strictEqual(timers.size, 0, 'hiding stops the timer');
         const snow = {
             ...rain,
@@ -378,6 +476,7 @@ async function checkLifecycle() {
         assert.strictEqual(root().getAttribute('data-scene'), 'snow day');
         assert.strictEqual(timers.size, 1, 'resume after an update still starts only one timer');
         await settle();
+        assert.strictEqual(root().querySelectorAll('canvas').length, 1, 'resume shows one bitmap without fading');
         const lastBitmap = root().querySelector('canvas');
         const beforeRemount = rendering.draws.length;
         window.drawWallpaper(null);
@@ -393,6 +492,8 @@ async function checkLifecycle() {
         assert.strictEqual(lastBitmap.width, 0, 'replaced bitmap storage is released');
         window.drawWallpaper(null);
         await checkBitmaps(window);
+        checkPresenter(window);
+        await checkDelayedRendering(window, props, rain, settle);
     } finally {
         window.close();
     }

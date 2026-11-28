@@ -3,6 +3,7 @@ import WallpaperScene from '../wallpaper.js';
 import Themes from '../themes.js';
 import { ART } from './wallpaper-art.js';
 import { bitmapCache } from './wallpaper-bitmap.js';
+import { createScenePresenter } from './wallpaper-presenter.js';
 
 const UPDATE_EVERY_MS = 60 * 1000; // daylight moves slowly: recompute the scene once a minute
 
@@ -49,6 +50,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
     const root = useRef(null);
     const layers = useRef({});
     const latest = useRef(null);
+    const presenter = useRef(null);
     const [failed, setFailed] = useState(false);
     const animated = mode === 'animated' && !reducedMotion();
     latest.current = { settings, weather, override, onError };
@@ -61,6 +63,15 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
     const weatherLocation = weather ? weather.location : null;
     const fetchedAt = weather ? weather.fetchedAt : 0;
     const overrideKey = override ? [override.condition, override.phase, override.landscape].join(',') : '';
+    useEffect(() => {
+        if (failed) return undefined;
+        const view = createScenePresenter(layers.current.scene, bitmapCache(), window);
+        presenter.current = view;
+        return () => {
+            view.dispose();
+            presenter.current = null;
+        };
+    }, [failed]);
     useEffect(() => {
         if (failed) return undefined;
         let timer = null;
@@ -78,9 +89,9 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
             setFailed(true);
             if (latest.current.onError) latest.current.onError(error.message);
         };
-        const draw = () => {
+        const draw = instant => {
             const element = root.current;
-            if (!element || document.hidden) return;
+            if (!active || !element || document.hidden) return;
             try {
                 const { settings: now, weather: conditions, override: fixed } = latest.current;
                 const scene = WallpaperScene.sceneOf(now, conditions, Date.now(), fixed);
@@ -93,61 +104,60 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
                 const width = Math.max(1, Math.round(window.innerWidth));
                 const height = Math.max(1, Math.round(window.innerHeight));
                 request = cache.load(drawn, width, height);
-                request.promise.then(bitmap => {
-                    if (!active || version !== generation || document.hidden || !bitmap) return;
-                    if (bitmap.error) {
-                        fail(bitmap.error);
-                        return;
-                    }
-                    const container = layers.current.scene;
-                    const previous = container.firstChild;
-                    if (bitmap !== previous) {
-                        container.appendChild(bitmap);
-                        if (previous) {
-                            container.removeChild(previous);
-                            cache.release(previous);
+                request.promise
+                    .then(bitmap => {
+                        if (!active || version !== generation || document.hidden || !bitmap) return;
+                        if (bitmap.error) {
+                            fail(bitmap.error);
+                            return;
                         }
-                    }
-                });
+                        presenter.current.show(bitmap, animated && !instant);
+                    })
+                    .catch(fail);
             } catch (error) {
                 fail(error);
             }
         };
         const start = () => {
             clearInterval(timer);
-            timer = document.hidden ? null : setInterval(draw, UPDATE_EVERY_MS);
+            timer = document.hidden ? null : setInterval(() => draw(false), UPDATE_EVERY_MS);
         };
         const visibility = () => {
             if (document.hidden) {
                 cancel();
+                presenter.current.finish();
                 clearInterval(timer);
                 timer = null;
                 if (root.current) root.current.setAttribute('data-paused', '');
                 return;
             }
             if (root.current) root.current.removeAttribute('data-paused');
-            draw(); // the current scene, without replaying what was missed
+            draw(true); // the current scene, without replaying what was missed
             start();
         };
         // Rasterization is asynchronous; the previous scene stays visible until the new one is ready.
         if (document.hidden) visibility();
         else {
-            draw();
+            draw(false);
             start();
         }
-        const resize = () => draw();
+        const resize = () => {
+            presenter.current.finish();
+            draw(true);
+        };
         document.addEventListener('visibilitychange', visibility);
         window.addEventListener('resize', resize);
         return () => {
             active = false;
             cancel();
+            if (presenter.current) presenter.current.finish();
             clearInterval(timer);
             document.removeEventListener('visibilitychange', visibility);
             window.removeEventListener('resize', resize);
         };
         // Redraws when what the scene depends on changes (the values themselves are read through
         // `latest`); device and clock updates do not.
-    }, [failed, theme, landscape, location, weatherLocation, fetchedAt, code, overrideKey]);
+    }, [failed, theme, landscape, location, weatherLocation, fetchedAt, code, overrideKey, animated]);
 
     if (failed) return null;
     const keep = name => element => {
