@@ -4,6 +4,7 @@
 // npm run preview  -> live browser preview from the project root (sample data)
 const esbuild = require('esbuild');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 const { zipSync } = require('fflate');
 
@@ -100,8 +101,38 @@ async function serve() {
             inject: [PREVIEW_DEBUG]
         })
     );
-    const server = await context.serve({ servedir: root, host: '127.0.0.1', port: 8000 });
-    console.log('Browser preview (sample data): http://' + server.hosts[0] + ':' + server.port + '/');
+    const esbuildServer = await context.serve({ servedir: root, host: '127.0.0.1', port: 0 });
+    // A small front server: index.html loads Samsung's TV APIs from $WEBAPIS, a path only the TV
+    // resolves, so the preview answers it with an empty script (the app already runs without
+    // them) instead of a 404 in the console. Everything else goes to esbuild.
+    const server = http.createServer((request, response) => {
+        if (decodeURIComponent(request.url).indexOf('/$WEBAPIS/') === 0) {
+            response.writeHead(200, { 'Content-Type': 'text/javascript' });
+            response.end('/* Samsung TV APIs exist only on the TV */');
+            return;
+        }
+        const forward = http.request(
+            {
+                host: esbuildServer.hosts[0],
+                port: esbuildServer.port,
+                path: request.url,
+                method: request.method,
+                headers: request.headers
+            },
+            reply => {
+                response.writeHead(reply.statusCode, reply.headers);
+                reply.pipe(response);
+            }
+        );
+        forward.on('error', error => {
+            response.writeHead(502, { 'Content-Type': 'text/plain' });
+            response.end('Preview build server unavailable: ' + error.message);
+        });
+        request.pipe(forward);
+    });
+    server.listen(Number(process.env.PREVIEW_PORT) || 8000, '127.0.0.1', () =>
+        console.log('Browser preview (sample data): http://127.0.0.1:' + server.address().port + '/')
+    );
 }
 
 async function build() {

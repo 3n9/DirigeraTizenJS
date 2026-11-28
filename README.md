@@ -167,12 +167,14 @@ Device control uses `PATCH /v1/devices/{id}` with `[{"attributes": {...}}]` and 
 
 ```sh
 npm install
-npm run preview   # http://127.0.0.1:8000/, rebuilt on every reload
+npm run preview   # http://127.0.0.1:8000/ (PREVIEW_PORT=8001 for another port), rebuilt on every reload
 ```
 
 Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVIEW** and uses reserved sample hub data. It sends no hub or weather network requests: the weather card is named after the location typed in Settings, with a sample forecast. Location and theme choices are saved under a separate preview settings key; the sample token and hub identity are never saved. This supports local layout and navigation work, while hub behavior still requires the TV.
 
 The layout fills the viewport and adapts to narrower browser windows.
+
+`index.html` loads Samsung's TV APIs from `$WEBAPIS/webapis/webapis.js`, a path only the TV resolves. The preview server answers it with an empty script, so the console stays clean; the app runs without those APIs in the browser.
 
 The preview also loads `preact/debug`, so Preact reports mistakes (bad keys, hook misuse, invalid nesting) in the browser console. The TV build leaves it out; `tests/ui.js` checks that.
 
