@@ -1,6 +1,6 @@
 # Themes for an always-on TV dashboard
 
-These are the design notes behind `js/themes.js` and the `style-*` rules in `css/style.css`. They record what the themes have to achieve and why. `tests/themes.js` checks the numeric rules for every theme.
+These are the design notes behind the theme files in `themes/` (see [themes/README.md](../themes/README.md) for adding one), the style defaults in `js/themes.js`, and the `style-*` rules in `css/style.css`. They record what the themes have to achieve and why. `tests/themes.js` checks the numeric rules for every theme.
 
 ## What a TV changes
 
