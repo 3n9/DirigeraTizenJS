@@ -17,39 +17,34 @@ const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'share
 const PREVIEW_DEBUG = path.join(root, 'js', 'components', 'preview-debug.js');
 const ThemeFiles = require('../js/theme-files.js');
 
-// The TV cannot list a folder, so js/theme-files.js is bundled as a require of each file in
-// themes/ and themes/styles/, and the styles' CSS files are bundled into app.css (imported as
+// The TV cannot list a folder, so js/theme-files.js is bundled as a require of each family file
+// in themes/ plus the list of styles, and the style files (themes/*.css) are bundled into app.css (imported as
 // 'theme-styles' by js/main.jsx). Both are read again on every preview rebuild, so a new file
 // shows up on reload.
-const requireOf = file => 'require(' + JSON.stringify(file) + ')';
 const themeFilesPlugin = {
     name: 'theme-files',
     setup(build) {
-        build.onLoad({ filter: /[\\/]js[\\/]theme-files\.js$/ }, () => {
-            const families = ThemeFiles.names().map(name => requireOf('../themes/' + name));
-            const styles = ThemeFiles.styleNames().map(
-                name => JSON.stringify(name.replace(/\.json$/, '')) + ': ' + requireOf('../themes/styles/' + name)
-            );
-            return {
-                contents:
-                    'module.exports = { load: () => [' +
-                    families.join(', ') +
-                    '], loadStyles: () => ({ ' +
-                    styles.join(', ') +
-                    ' }) };',
-                resolveDir: path.join(root, 'js'),
-                loader: 'js',
-                watchDirs: [ThemeFiles.DIR, ThemeFiles.STYLES_DIR]
-            };
-        });
+        build.onLoad({ filter: /[\\/]js[\\/]theme-files\.js$/ }, () => ({
+            contents:
+                'module.exports = { load: () => [' +
+                ThemeFiles.names()
+                    .map(name => 'require(' + JSON.stringify('../themes/' + name) + ')')
+                    .join(', ') +
+                '], styleNames: () => ' +
+                JSON.stringify(ThemeFiles.styleNames()) +
+                ' };',
+            resolveDir: path.join(root, 'js'),
+            loader: 'js',
+            watchDirs: [ThemeFiles.DIR]
+        }));
         build.onResolve({ filter: /^theme-styles$/ }, () => ({ path: 'theme-styles', namespace: 'theme-styles' }));
         build.onLoad({ filter: /.*/, namespace: 'theme-styles' }, () => ({
             contents: ThemeFiles.styleNames()
-                .map(name => '@import ' + JSON.stringify('./' + name.replace(/\.json$/, '.css')) + ';')
+                .map(style => '@import ' + JSON.stringify('./' + style + '.css') + ';')
                 .join('\n'),
-            resolveDir: ThemeFiles.STYLES_DIR,
+            resolveDir: ThemeFiles.DIR,
             loader: 'css',
-            watchDirs: [ThemeFiles.STYLES_DIR]
+            watchDirs: [ThemeFiles.DIR]
         }));
     }
 };

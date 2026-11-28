@@ -1,34 +1,30 @@
-/* The theme files at the repository root: themes/*.json (one family per gallery line) and
-   themes/styles/*.json (each style's default colours; its look is the .css file beside it).
-   Node (tests, the build) reads the folders. The TV cannot list a folder, so the build replaces
-   this module with a require of each file (themeFilesPlugin in scripts/build.js). */
+/* The theme files at the repository root, all in themes/: each .json file is a family (one
+   gallery line of themes and their colours), each .css file a style (the look its themes use).
+   Node (tests, the build) reads the folder. The TV cannot list a folder, so the build replaces
+   this module with a require of each family file (themeFilesPlugin in scripts/build.js) and
+   bundles the style files into app.css. */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'themes');
-const STYLES_DIR = path.join(DIR, 'styles');
-// Every .json file except a schema.
-const isDataFile = name => /\.json$/.test(name) && !/\.schema\.json$/.test(name);
-const names = () => fs.readdirSync(DIR).filter(isDataFile).sort();
-const styleNames = () => fs.readdirSync(STYLES_DIR).filter(isDataFile).sort();
+const files = () => fs.readdirSync(DIR).sort();
+// Family files: every .json file except the schema.
+const names = () => files().filter(name => /\.json$/.test(name) && !/\.schema\.json$/.test(name));
+// Style ids: the .css file names.
+const styleNames = () =>
+    files()
+        .filter(name => /\.css$/.test(name))
+        .map(name => name.replace(/\.css$/, ''));
 
-function read(dir, name) {
+function read(name) {
     try {
-        return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+        return JSON.parse(fs.readFileSync(path.join(DIR, name), 'utf8'));
     } catch (error) {
-        throw new Error(path.relative(path.join(DIR, '..'), path.join(dir, name)) + ': ' + error.message);
+        throw new Error('themes/' + name + ': ' + error.message);
     }
 }
-const load = () => names().map(name => read(DIR, name));
-// { metro: { description, colors }, ... } by style id (the file name).
-function loadStyles() {
-    const styles = {};
-    styleNames().forEach(name => {
-        styles[name.replace(/\.json$/, '')] = read(STYLES_DIR, name);
-    });
-    return styles;
-}
+const load = () => names().map(read);
 
-module.exports = { DIR, STYLES_DIR, names, styleNames, load, loadStyles };
+module.exports = { DIR, names, styleNames, load };

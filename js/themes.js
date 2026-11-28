@@ -1,5 +1,5 @@
 /* TV themes, loaded from the family files in themes/ (see themes/README.md). Each theme is a
-   palette plus a style (shape, focus and surface treatment, from themes/styles/). The palettes
+   palette plus a style (shape, focus and surface treatment, from themes/<style>.css). The palettes
    are tuned for viewing from across a room on an always-on screen; tests/themes.js checks the rules below for every theme:
    - no pure white on pure black: body text stays a little softer than white, backgrounds are
      never #000 (smearing on VA panels, harsh halation for astigmatic eyes);
@@ -36,26 +36,21 @@ const COLOR_NAMES = [
     'focus'
 ];
 
-// The styles, from themes/styles/: each one's default colours (the colours it fills in, so a
-// theme file lists only what it changes). Its look is the .css file beside it.
-const styleFiles = ThemeFiles.loadStyles();
-const STYLES = Object.keys(styleFiles);
-const STYLE_COLORS = {};
-STYLES.forEach(style => {
-    STYLE_COLORS[style] = styleFiles[style].colors || {};
-});
+// The styles: one .css file each in themes/, named after the style. A style is only a look; the
+// colours all come from the family files.
+const STYLES = ThemeFiles.styleNames();
 
-// A theme from its family file: style and light come from the family unless the theme sets
-// them, and the style fills in the colours the theme leaves out.
+// A theme from its family file: its own colours over the colours its family shares, and style
+// and light from the family unless the theme sets them.
 function themeOf(family, entry) {
-    const style = entry.style || family.style;
+    const shared = family.colors || {};
     const colors = {};
     COLOR_NAMES.forEach(name => {
-        const value = entry.colors[name] || (STYLE_COLORS[style] || {})[name];
+        const value = entry.colors[name] || shared[name];
         if (value) colors[name] = value;
     });
     const light = entry.light === undefined ? !!family.light : !!entry.light;
-    return { id: entry.id, label: entry.label, style, light, colors };
+    return { id: entry.id, label: entry.label, style: entry.style || family.style, light, colors };
 }
 
 // Families in gallery order: by `order`, then by id.
@@ -133,7 +128,6 @@ function apply(element, id) {
 module.exports = {
     STYLES,
     COLOR_NAMES,
-    STYLE_COLORS,
     CARDS_PER_LINE,
     groups,
     themes,

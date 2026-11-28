@@ -1,7 +1,0 @@
-{
-  "$schema": "./style.schema.json",
-  "description": "Editor palettes: gentle radius, flat page. Themes give every colour.",
-  "colors": {
-    "border": "transparent"
-  }
-}

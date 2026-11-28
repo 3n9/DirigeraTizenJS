@@ -5,6 +5,9 @@
   "note": "Editor palette",
   "order": 70,
   "style": "soft",
+  "colors": {
+    "border": "transparent"
+  },
   "themes": [
     {
       "id": "rose-pine-main",

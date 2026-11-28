@@ -5,6 +5,16 @@
   "note": "The original colours",
   "order": 10,
   "style": "classic",
+  "colors": {
+    "border": "transparent",
+    "text": "#e7ebf0",
+    "muted": "#adb9c6",
+    "accent": "#e9ab55",
+    "success": "#b4d9bc",
+    "danger": "#ff9a8d",
+    "tileOnText": "#fbe9cc",
+    "focus": "#e9ab55"
+  },
   "themes": [
     {
       "id": "midnight",

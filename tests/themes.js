@@ -47,67 +47,33 @@ const schema = JSON.parse(fs.readFileSync(path.join(ThemeFiles.DIR, 'theme.schem
 const themeSchema = schema.properties.themes.items;
 if (schema.definitions.style.enum.join() !== Themes.STYLES.join())
     failures.push(
-        'themes/theme.schema.json: definitions.style.enum must list the styles in themes/styles/, sorted: ' +
+        'themes/theme.schema.json: definitions.style.enum must list the styles (themes/*.css), sorted: ' +
             JSON.stringify(Themes.STYLES)
     );
 assert.deepStrictEqual(
-    Object.keys(themeSchema.properties.colors.properties),
+    Object.keys(schema.definitions.colors.properties),
     Themes.COLOR_NAMES,
     'the schema lists the colour names in js/themes.js'
 );
 assert.strictEqual(schema.properties.themes.maxItems, Themes.CARDS_PER_LINE, 'a family fills at most one gallery line');
 const ID = new RegExp(schema.definitions.id.pattern);
 const COLOR = new RegExp(schema.definitions.color.pattern);
-// The styles (themes/styles/): a .json file of default colours and a .css file of rules that
-// apply only under the style's own body class.
-const styleSchema = JSON.parse(fs.readFileSync(path.join(ThemeFiles.STYLES_DIR, 'style.schema.json'), 'utf8'));
-assert.deepStrictEqual(
-    styleSchema.properties.colors.propertyNames.enum,
-    Themes.COLOR_NAMES,
-    'the style schema lists the colour names in js/themes.js'
-);
-const styleFiles = fs.readdirSync(ThemeFiles.STYLES_DIR);
+// The styles (themes/*.css): rules that apply only under the style's own body class.
 Themes.STYLES.forEach(style => {
-    const where = 'themes/styles/' + style;
-    const problem = text => failures.push(where + text);
-    if (!ID.test(style)) problem('.json: the file name must be lowercase words joined by hyphens');
-    const file = JSON.parse(fs.readFileSync(path.join(ThemeFiles.STYLES_DIR, style + '.json'), 'utf8'));
-    Object.keys(file).forEach(key => {
-        if (!styleSchema.properties[key]) problem('.json: unknown field "' + key + '"');
-    });
-    if (typeof file.description !== 'string' || !file.description) problem('.json: "description" must be text');
-    const colors = file.colors && typeof file.colors === 'object' ? file.colors : {};
-    if (colors !== file.colors) problem('.json: "colors" must be an object');
-    Object.keys(colors).forEach(color => {
-        if (Themes.COLOR_NAMES.indexOf(color) < 0) problem('.json: colors: unknown field "' + color + '"');
-        else if (!COLOR.test(colors[color]))
-            problem('.json: ' + color + ' "' + colors[color] + '" is not a valid colour');
-    });
-    if (styleFiles.indexOf(style + '.css') < 0) {
-        problem('.css is missing (a style needs both files)');
-        return;
-    }
-    const css = fs
-        .readFileSync(path.join(ThemeFiles.STYLES_DIR, style + '.css'), 'utf8')
-        .replace(/\/\*[\s\S]*?\*\//g, '');
+    const problem = text => failures.push('themes/' + style + '.css: ' + text);
+    if (!ID.test(style)) problem('the file name must be lowercase words joined by hyphens');
+    const css = fs.readFileSync(path.join(ThemeFiles.DIR, style + '.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const own = new RegExp('^\\.style-' + style + '(?![\\w-])');
     (css.match(/[^{}]+(?=\{)/g) || []).forEach(selectors => {
         if (/^\s*@/.test(selectors)) return;
         selectors.split(',').forEach(selector => {
             if (!own.test(selector.trim()))
                 problem(
-                    '.css: "' +
-                        selector.trim() +
-                        '" must start with .style-' +
-                        style +
-                        ', so it only affects this style'
+                    '"' + selector.trim() + '" must start with .style-' + style + ', so it only affects this style'
                 );
         });
     });
 });
-styleFiles
-    .filter(name => /\.css$/.test(name) && Themes.STYLES.indexOf(name.replace(/\.css$/, '')) < 0)
-    .forEach(name => failures.push('themes/styles/' + name + ': has no .json file beside it'));
 
 const seen = {};
 ThemeFiles.names().forEach(name => {
@@ -134,6 +100,16 @@ ThemeFiles.names().forEach(name => {
     if (typeof family.order !== 'number') problem('"order" must be a number');
     if (Themes.STYLES.indexOf(family.style) < 0) problem('"style" must be one of ' + Themes.STYLES.join(', '));
     if (family.light !== undefined && typeof family.light !== 'boolean') problem('"light" must be true or false');
+    const checkColors = (colors, label) => {
+        unknown(colors, Themes.COLOR_NAMES, label + 'colors: ');
+        Object.keys(colors).forEach(color => {
+            if (!COLOR.test(colors[color]))
+                problem(label + color + ' "' + colors[color] + '" is not #rrggbb, rgba(r, g, b, a) or transparent');
+        });
+    };
+    const shared = family.colors && typeof family.colors === 'object' ? family.colors : {};
+    if (family.colors !== undefined && shared !== family.colors) problem('"colors" must be an object');
+    checkColors(shared, '');
     const list = Array.isArray(family.themes) ? family.themes : [];
     if (!list.length || list.length > Themes.CARDS_PER_LINE)
         problem('"themes" must hold 1 to ' + Themes.CARDS_PER_LINE + ' themes');
@@ -147,14 +123,10 @@ ThemeFiles.names().forEach(name => {
         if (theme.style !== undefined && Themes.STYLES.indexOf(theme.style) < 0) problem(label + 'unknown "style"');
         const colors = theme.colors && typeof theme.colors === 'object' ? theme.colors : {};
         if (colors !== theme.colors) problem(label + '"colors" must be an object');
-        unknown(colors, Themes.COLOR_NAMES, label + 'colors: ');
-        Object.keys(colors).forEach(color => {
-            if (!COLOR.test(colors[color]))
-                problem(label + color + ' "' + colors[color] + '" is not #rrggbb, rgba(r, g, b, a) or transparent');
-        });
-        const style = Themes.STYLE_COLORS[theme.style || family.style] || {};
-        const missing = Themes.COLOR_NAMES.filter(color => !colors[color] && !style[color]);
-        if (missing.length) problem(label + 'colors: missing ' + missing.join(', ') + ' (the style does not set them)');
+        checkColors(colors, label);
+        const missing = Themes.COLOR_NAMES.filter(color => !colors[color] && !shared[color]);
+        if (missing.length)
+            problem(label + 'colors: missing ' + missing.join(', ') + " (set them here or in the family's colors)");
     });
 });
 if (failures.length) {

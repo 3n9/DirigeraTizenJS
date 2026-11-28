@@ -6,6 +6,9 @@
   "order": 90,
   "style": "soft",
   "light": true,
+  "colors": {
+    "border": "transparent"
+  },
   "themes": [
     {
       "id": "rose-pine-dawn",

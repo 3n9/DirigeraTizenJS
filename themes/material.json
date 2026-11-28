@@ -5,6 +5,11 @@
   "note": "Tonal and rounded",
   "order": 30,
   "style": "material",
+  "colors": {
+    "border": "transparent",
+    "success": "#a9d291",
+    "danger": "#ffb4ab"
+  },
   "themes": [
     {
       "id": "material-violet",

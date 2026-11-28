@@ -6,7 +6,7 @@ import { TV_KEYS, OPTIONAL_TV_KEYS } from './nav.js';
 import TizenPlatform from './platform/tizen.js';
 import PreviewPlatform from './platform/preview.js';
 import { App } from './components/App.jsx';
-// Each style's CSS (themes/styles/*.css), bundled into app.css by scripts/build.js.
+// Each style's CSS (themes/*.css), bundled into app.css by scripts/build.js.
 import 'theme-styles';
 
 const platform =

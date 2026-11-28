@@ -11,7 +11,7 @@ html {
     font-size: 22px;
 }
 /* Colours come from js/themes.js (set on <body> as --theme-*; these defaults are Midnight).
-   Shapes and focus treatment come from the body's style-* class (themes/styles/*.css). */
+   Shapes and focus treatment come from the body's style-* class (themes/*.css). */
 body {
     --theme-base: #0b0e13;
     --theme-glow-a: #121b2a;

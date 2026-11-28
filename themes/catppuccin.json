@@ -5,6 +5,9 @@
   "note": "Editor palette",
   "order": 80,
   "style": "soft",
+  "colors": {
+    "border": "transparent"
+  },
   "themes": [
     {
       "id": "catppuccin-frappe",
