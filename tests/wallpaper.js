@@ -214,6 +214,53 @@ Themes.themes.forEach(theme =>
 console.log('Wallpaper tests passed (' + checked + ' scene colours checked)');
 
 // Component lifecycle: refreshing weather while hidden must not restart background work.
+async function checkBitmaps(window) {
+    const { createBitmapCache, sceneSvg } = window.wallpaperRendering;
+    const control = require('./wallpaper-canvas.js')(window, true);
+    const cache = createBitmapCache(window);
+    const scene = draw('clear', 'day');
+    const city = draw('rain', 'night', 'city');
+    const svg = sceneSvg(city, 1920, 1080);
+    const xml = new window.DOMParser().parseFromString(svg, 'image/svg+xml');
+    assert.strictEqual(xml.querySelector('parsererror'), null, 'composed scenery is valid SVG');
+    assert(xml.querySelectorAll('rect').length > 100, 'city windows are included in the bitmap');
+    assert.strictEqual(xml.querySelectorAll('mask, filter, image').length, 0, 'no nested masks or image decoding');
+    const first = cache.load(scene, 1920, 1080);
+    const obsolete = control.images[0];
+    const second = cache.load(city, 1920, 1080);
+    assert.strictEqual(await first.promise, null, 'superseded rasterization is cancelled');
+    assert.strictEqual(obsolete.src, '', 'cancelled image releases its decoded source');
+    control.images[1].onload();
+    const canvas = await second.promise;
+    assert.strictEqual(canvas.width, 1920);
+    assert.strictEqual(control.images[1].src, '', 'successful decode releases its SVG image');
+    assert.strictEqual(await cache.load(city, 1920, 1080).promise, canvas, 'cache hit returns the same bitmap');
+    assert.strictEqual(control.images.length, 2, 'cache hit does not decode an image');
+    window.document.body.appendChild(canvas);
+    const next = cache.load(scene, 1280, 720);
+    control.images[2].onload();
+    const replacement = await next.promise;
+    assert.strictEqual(canvas.width, 1920, 'a visible outgoing bitmap survives until its presenter releases it');
+    canvas.remove();
+    cache.release(canvas);
+    assert.strictEqual(canvas.width, 0, 'retired bitmap backing store is released');
+    cache.release(replacement);
+    assert.strictEqual(replacement.width, 1280, 'the current cached bitmap survives a Home unmount');
+    const cancelled = cache.load(city, 1280, 720);
+    cancelled.cancel();
+    assert.strictEqual(await cancelled.promise, null);
+    const bad = cache.load(city, 1280, 720);
+    control.images[4].onerror();
+    assert((await bad.promise).error, 'decode errors reach the component fallback');
+    const retry = cache.load(city, 1280, 720);
+    const getContext = window.HTMLCanvasElement.prototype.getContext;
+    window.HTMLCanvasElement.prototype.getContext = () => null;
+    control.images[5].onload();
+    assert((await retry.promise).error, 'missing canvas support reaches the fallback');
+    window.HTMLCanvasElement.prototype.getContext = getContext;
+    console.log('Wallpaper bitmap cache tests passed');
+}
+
 async function checkLifecycle() {
     const path = require('path');
     const esbuild = require('esbuild');
@@ -223,6 +270,8 @@ async function checkLifecycle() {
         stdin: {
             contents: `import { h, render } from 'preact';
                 import { Wallpaper } from './components/Wallpaper.jsx';
+                import { createBitmapCache, sceneSvg } from './components/wallpaper-bitmap.js';
+                window.wallpaperRendering = { createBitmapCache, sceneSvg };
                 window.drawWallpaper = props => render(props ? h(Wallpaper, props) : null, document.body);`,
             resolveDir: path.join(__dirname, '../js'),
             loader: 'jsx'
@@ -233,6 +282,7 @@ async function checkLifecycle() {
     const output = await esbuild.build(options);
     const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
     const window = dom.window;
+    const rendering = require('./wallpaper-canvas.js')(window);
     let hidden = true;
     Object.defineProperty(window.document, 'hidden', { get: () => hidden });
     let timerId = 0;
@@ -280,6 +330,15 @@ async function checkLifecycle() {
         assert.strictEqual(timers.size, 1, 'resume starts exactly one timer');
         assert.strictEqual(root().getAttribute('data-scene'), 'rain day', 'resume draws the newest conditions');
         assert(!root().hasAttribute('data-paused'));
+        await settle();
+        assert.strictEqual(root().querySelectorAll('canvas').length, 1, 'one flattened scenery surface');
+        assert.strictEqual(root().querySelectorAll('.wp-far, .wp-near, .wp-front, .wp-windows, .wp-orb').length, 0);
+        const firstBitmap = root().querySelector('canvas');
+        const before = rendering.draws.length;
+        Array.from(timers.values())[0]();
+        await settle();
+        assert.strictEqual(rendering.draws.length, before, 'unchanged scene reuses its bitmap');
+        assert.strictEqual(root().querySelector('canvas'), firstBitmap);
         assert(!root().querySelector('.wp-precip').hidden, 'rain remains visible when active');
         window.drawWallpaper(props);
         await settle();
@@ -318,8 +377,22 @@ async function checkLifecycle() {
         show(true);
         assert.strictEqual(root().getAttribute('data-scene'), 'snow day');
         assert.strictEqual(timers.size, 1, 'resume after an update still starts only one timer');
+        await settle();
+        const lastBitmap = root().querySelector('canvas');
+        const beforeRemount = rendering.draws.length;
         window.drawWallpaper(null);
         assert.strictEqual(timers.size, 0, 'unmount clears the remaining timer');
+        window.drawWallpaper(snow);
+        await settle();
+        assert.strictEqual(rendering.draws.length, beforeRemount, 'returning to Home reuses the last bitmap');
+        assert.strictEqual(root().querySelector('canvas'), lastBitmap);
+        Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+        window.dispatchEvent(new window.Event('resize'));
+        await settle();
+        assert.strictEqual(root().querySelector('canvas').width, 1280, 'resize rasterizes for the actual viewport');
+        assert.strictEqual(lastBitmap.width, 0, 'replaced bitmap storage is released');
+        window.drawWallpaper(null);
+        await checkBitmaps(window);
     } finally {
         window.close();
     }

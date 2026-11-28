@@ -1,7 +1,5 @@
-// The wallpaper's artwork as SVG masks (data URIs), generated once from fixed seeds so every
-// TV draws the same landscape. A layer's shape is its mask; its colour is a background colour,
-// so colours can change with a CSS transition. Drawn on a 1920 × 1080 canvas and stretched to
-// the screen.
+// Deterministic SVG artwork for the cached scenery and the cropped moving masks.
+// Coordinates use a 1920 × 1080 viewBox and scale with the viewport.
 
 const W = 1920;
 const H = 1080;

@@ -506,6 +506,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<sc
 const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
 const { window } = dom;
 const { document } = window;
+require('./wallpaper-canvas.js')(window);
 window.console.log = () => {};
 window.XMLHttpRequest = function () {
     throw new Error('Preview must not open a hub request');
@@ -1488,14 +1489,14 @@ async function run() {
         document.querySelectorAll('.choice-row')[index].click();
         await settle();
         document.querySelectorAll('.tab')[0].click();
-        await settle();
+        await settle(120);
     };
     await chooseWallpaper(2);
     assert(wallpaper()[0].classList.contains('animated'), 'Animated, where the engine does not ask for less motion');
-    assert.strictEqual($('.wp-windows').style.display, 'none', 'the forest has no window layer');
+    assert.strictEqual(wallpaper()[0].getAttribute('data-landscape'), 'forest');
     await chooseWallpaper(4);
     assert(wallpaper()[0].classList.contains('animated'));
-    assert.notStrictEqual($('.wp-windows').style.display, 'none', 'Cityscape draws its lit windows');
+    assert.strictEqual(wallpaper()[0].getAttribute('data-landscape'), 'city', 'Cityscape is baked into the bitmap');
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'city');
     await chooseWallpaper(0);
     assert.strictEqual(wallpaper().length, 0, 'Off shows the theme background');

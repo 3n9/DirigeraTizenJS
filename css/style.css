@@ -1877,9 +1877,9 @@ footer {
 
 /* ---------- wallpaper ---------- */
 /* The illustrated Home background (js/components/Wallpaper.jsx). Fixed behind everything (the
-   body's theme background is painted on the canvas below it), never focused or clicked. Each
-   layer's shape is a mask and its colour a background colour set from js/wallpaper.js. Motion is
-   transform only (composited); colours blend by transition in Animated mode. */
+   body's theme background is painted below it), never focused or clicked. Stationary scenery
+   is one cached canvas; only cropped cloud bands and tiled precipitation use masks. Motion
+   uses CSS transforms. */
 .wallpaper {
     position: fixed;
     top: 0;
@@ -1901,15 +1901,13 @@ footer {
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
 }
-.wp-glow {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 5%, #000 70%);
-    mask-image: linear-gradient(to bottom, transparent 5%, #000 70%);
-}
-.wp-fog {
-    top: 40%;
-    height: 45%;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%, #000 60%, transparent);
-    mask-image: linear-gradient(to bottom, transparent, #000 45%, #000 60%, transparent);
+.wp-scene,
+.wp-scene canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
 }
 /* Cloud layers are two screens wide and repeat sideways; drifting by half their width loops. */
 .wp-cloud {
@@ -1918,25 +1916,6 @@ footer {
     mask-size: 50% 100%;
     -webkit-mask-repeat: repeat-x;
     mask-repeat: repeat-x;
-}
-.wp-orb {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 7vh;
-    height: 7vh;
-    margin: -3.5vh 0 0 -3.5vh;
-    border-radius: 50%;
-}
-.wp-sun {
-    box-shadow: 0 0 6vh 2vh currentColor;
-}
-.wp-moon {
-    width: 5vh;
-    height: 5vh;
-    margin: -2.5vh 0 0 -2.5vh;
-    box-shadow: 0 0 3vh 0.5vh currentColor;
-    transform: translate(78vw, 17vh);
 }
 /* Rain or snow: one tiled layer, a tile taller than the screen, that falls by one tile. */
 .wp-precip {
@@ -1958,20 +1937,12 @@ footer {
 .wp-precip[data-kind='none'] {
     display: none;
 }
-.wallpaper.animated .wp-layer,
-.wallpaper.animated .wp-orb,
+.wallpaper.animated .wp-cloud,
 .wallpaper.animated .wp-precip {
     transition:
         background-color 10s linear,
         color 10s linear,
         opacity 10s linear;
-}
-.wallpaper.animated .wp-sun {
-    transition:
-        background-color 10s linear,
-        color 10s linear,
-        opacity 10s linear,
-        transform 10s linear;
 }
 .wallpaper.animated .wp-cloud {
     animation: wp-drift linear infinite;
