@@ -285,7 +285,8 @@ function flagBands(hours, step) {
 }
 
 // A day's hours as a chart in a 0–100 box (SVG viewBox and HTML overlay share it): the
-// temperature line, rain-chance bars, daylight bands, time labels every three hours, and where
+// temperature line, rain-chance bars, daylight bands, time labels (with the hour's weather icon)
+// every three hours, and where
 // the warmest and coldest hours are. null with fewer than two hours.
 // context (optional): { days, now, utcOffset } — the daily forecast for sunrise and sunset, and
 // for today the time now (ms) and the place's offset (s), to mark now.
@@ -360,7 +361,11 @@ function chart(hours, context) {
         rainPeak,
         daylight: daylightBands(hours, step, options.days, position),
         labels: hours
-            .map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))
+            .map((hour, index) => ({
+                x: x(index),
+                hour: Number(hour.time.slice(11, 13)),
+                icon: isNumber(hour.code) ? Weather.iconName(hour.code, hour.isDay) : null
+            }))
             .filter(label => label.hour % LABEL_EVERY === 0 && clear(label)),
         marks,
         // The 0 °C level, when the day's temperatures reach it from both sides.

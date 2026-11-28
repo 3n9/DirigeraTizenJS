@@ -202,6 +202,14 @@ assert.deepStrictEqual(
     [21, 0],
     'a label every three hours'
 );
+assert.deepStrictEqual(
+    Forecast.chart([
+        { time: '2026-11-26T21:00', temperature: 1, code: 0, isDay: false },
+        { time: '2026-11-27T00:00', temperature: 2 }
+    ]).labels.map(label => label.icon),
+    ['weatherMoon', null],
+    'hour labels carry the weather icon, when the hour has a code'
+);
 assert.strictEqual(Forecast.chart(hours.slice(0, 1)), null);
 assert.strictEqual(Forecast.compass(225), 'SW');
 assert.strictEqual(Forecast.compass(350), 'N');

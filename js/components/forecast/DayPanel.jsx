@@ -113,6 +113,7 @@ export function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts, 
                 days={forecast.daily}
                 now={today ? now : null}
                 utcOffset={forecast.utcOffset}
+                moon={moon}
                 unit={unit}
                 timeFormat={timeFormat}
             />

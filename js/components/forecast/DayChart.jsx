@@ -1,5 +1,5 @@
 import ClockText from '../../clock.js';
-import { Icon } from '../Icon.jsx';
+import { Icon, WeatherIcon } from '../Icon.jsx';
 import { placeClock } from './dates.js';
 import Forecast from '../../forecast.js';
 import Temperature from '../../temperature.js';
@@ -27,7 +27,8 @@ function AxisMark({ mark, timeFormat }) {
 // The hours of the focused day as a chart: temperature line, rain-chance bars, a soft tint for
 // daylight, a line at now (today), and labels for the warmest and coldest hour, sunrise and
 // sunset, and every third hour.
-export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
+// moon: the day's moon phase, for night icons.
+export function DayChart({ hours, days, now, utcOffset, moon, unit, timeFormat }) {
     const drawn = Forecast.chart(hours, { days, now, utcOffset });
     const nowMark = drawn && drawn.marks.filter(mark => mark.kind === 'now')[0];
     if (!drawn)
@@ -118,6 +119,7 @@ export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
             ))}
             {drawn.labels.map(label => (
                 <span key={label.x} class="chart-hour" style={{ left: label.x + '%' }}>
+                    {label.icon ? <WeatherIcon name={label.icon} className="chart-hour-icon" moon={moon} /> : null}
                     {ClockText.hourText(label.hour, timeFormat)}
                 </span>
             ))}

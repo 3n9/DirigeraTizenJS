@@ -1013,10 +1013,16 @@ body.light {
     position: absolute;
     top: 100%;
     margin-top: 0.2rem;
+    line-height: 1.1rem;
     color: var(--theme-muted);
     font-size: 0.7rem;
     transform: translateX(-50%);
     white-space: nowrap;
+}
+.chart-hour .chart-hour-icon {
+    margin-right: 0.25rem;
+    font-size: 1rem;
+    vertical-align: middle;
 }
 .chart-now-label {
     color: var(--theme-text);
@@ -1027,6 +1033,8 @@ body.light {
 }
 .chart-sun .icon {
     margin-right: 0.2rem;
+    font-size: 0.9rem;
+    vertical-align: middle;
     color: var(--wx-sun);
 }
 .day-facts {
