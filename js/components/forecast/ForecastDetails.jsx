@@ -34,7 +34,7 @@ export function ForecastDetails(props) {
             <div class="forecast-expanded-head">
                 <div class="forecast-title">
                     <h1>{title || 'Weather forecast'}</h1>
-                    <p class="forecast-credit">Weather data by Open-Meteo.com</p>
+                    <p class="forecast-credit">Weather data by Open-Meteo.com · CC BY 4.0</p>
                 </div>
                 {days.length ? <p class="forecast-summary">{Forecast.summary(days, unit)}</p> : null}
             </div>

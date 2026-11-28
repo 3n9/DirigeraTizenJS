@@ -7,13 +7,24 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { zipSync } = require('fflate');
+const { assertPackageLicenses } = require('./package-licenses.js');
 
 const root = path.join(__dirname, '..');
 const buildDir = path.join(root, 'build');
 const outDir = path.join(buildDir, 'app');
 const WGT = path.join(buildDir, 'DirigeraJS.wgt');
 // Everything the WGT needs besides the bundle. The service and shared code ship as source.
-const STATIC = ['config.xml', 'index.html', 'icon.png', 'css', 'service', 'shared', 'licenses'];
+const STATIC = [
+    'config.xml',
+    'index.html',
+    'icon.png',
+    'css',
+    'service',
+    'shared',
+    'LICENSE',
+    'THIRD_PARTY_NOTICES.md',
+    'licenses'
+];
 
 const PREVIEW_DEBUG = path.join(root, 'js', 'components', 'preview-debug.js');
 const ThemeFiles = require('../js/theme-files.js');
@@ -86,7 +97,9 @@ function collectFiles(dir, prefix, files) {
 }
 
 function packageWgt() {
-    fs.writeFileSync(WGT, zipSync(collectFiles(outDir, '', {}), { level: 9 }));
+    const files = collectFiles(outDir, '', {});
+    assertPackageLicenses(files);
+    fs.writeFileSync(WGT, zipSync(files, { level: 9 }));
     console.log('Package: ' + path.relative(root, WGT) + ' (unsigned; sign and install it with apps2Samsung-cli)');
 }
 

@@ -134,7 +134,7 @@ Adapting an editor palette usually means keeping its hues but using wider steps 
 
 ## Upstream palette credits
 
-Fox palettes adapt [Nightfox](https://github.com/EdenEast/nightfox.nvim); Kanagawa adapts [Kanagawa](https://github.com/rebelot/kanagawa.nvim); Rosé Pine and its Dawn variant adapt [Rosé Pine](https://github.com/rose-pine/neovim) and its [palette](https://github.com/rose-pine/palette); Catppuccin variants, including Latte, adapt [Catppuccin](https://github.com/catppuccin/catppuccin). Their MIT notices are retained in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the license files it links. Colours have been adjusted to meet the TV contrast rules; these adaptations do not replace upstream license terms.
+Fox palettes adapt [Nightfox](https://github.com/EdenEast/nightfox.nvim); Kanagawa adapts [Kanagawa](https://github.com/rebelot/kanagawa.nvim); Rosé Pine and its Dawn variant adapt [Rosé Pine](https://github.com/rose-pine/neovim) and its [palette](https://github.com/rose-pine/palette); Catppuccin variants, including Latte, adapt [Catppuccin](https://github.com/catppuccin/catppuccin). Their MIT notices are retained in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the license files it links. Colours have been adjusted to meet the TV contrast rules; these adaptations do not replace upstream license terms. When adding an adapted palette, retain its source and notice in `THIRD_PARTY_NOTICES.md` and `licenses/`, and add the notice path to `scripts/package-licenses.js` so packaging checks cover it.
 
 ## Why: designing for an always-on TV
 

@@ -370,7 +370,7 @@ Calculations adapt [SunCalc v1.9.0's moon illumination formulas](https://github.
 
 ## License and credits
 
-Original project code, artwork and documentation are licensed under the [MIT License](LICENSE), copyright © 2026 3n9. Third-party components and adapted material retain their own licenses; see [Third-party notices](THIRD_PARTY_NOTICES.md) for Preact, Google Material Icons, SunCalc and the editor palettes. These notices and license texts are included in the WGT.
+Original project code, artwork and documentation are licensed under the [MIT License](LICENSE), copyright © 2026 3n9. Third-party components and adapted material retain their own licenses; see [Third-party notices](THIRD_PARTY_NOTICES.md) for Preact, Google Material Icons, SunCalc and the editor palettes. These notices and license texts are included in the WGT. The build rejects missing notices and checks that the packaged Preact notice matches the installed dependency. After building, `node scripts/package-licenses.js` checks the generated WGT; `node tests/licenses.js` builds and verifies the package and exercises missing/corrupted notice failures.
 
 Weather data is provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The API has separate [usage terms](https://open-meteo.com/en/terms); the project's MIT license does not change those service terms.
 

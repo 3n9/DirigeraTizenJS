@@ -1407,7 +1407,7 @@ async function run() {
     assert($('.day-row.today .day-now'), "today's bar marks the current temperature");
     assert.strictEqual(text('.forecast-expanded-head h1'), 'Test city');
     assert(/translate\(/.test($('.forecast-expanded').style.transform), 'expanded forecast shifts against burn-in');
-    assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com');
+    assert.strictEqual(text('.forecast-credit'), 'Weather data by Open-Meteo.com · CC BY 4.0');
     assert.strictEqual($('.forecast-expanded-head button'), null);
     assert(
         document.querySelectorAll('.day-row .wx-weatherSnow').length > 0,
