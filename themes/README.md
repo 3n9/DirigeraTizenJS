@@ -132,6 +132,10 @@ The app runs on a TV that is always on and is read from across a room (see [Why]
 
 Adapting an editor palette usually means keeping its hues but using wider steps between `base`, `surface` and `raised`, and brighter `muted` text, than the editor uses. Editors are read close up and only need small steps between background shades; a TV is read from three metres away. Bright light variants (Dayfox, Dawnfox, Kanagawa Lotus) were left out for that reason; the two dimmed light themes are in **Daylight**.
 
+## Upstream palette credits
+
+Fox palettes adapt [Nightfox](https://github.com/EdenEast/nightfox.nvim); Kanagawa adapts [Kanagawa](https://github.com/rebelot/kanagawa.nvim); Rosé Pine and its Dawn variant adapt [Rosé Pine](https://github.com/rose-pine/neovim) and its [palette](https://github.com/rose-pine/palette); Catppuccin variants, including Latte, adapt [Catppuccin](https://github.com/catppuccin/catppuccin). Their MIT notices are retained in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the license files it links. Colours have been adjusted to meet the TV contrast rules; these adaptations do not replace upstream license terms.
+
 ## Why: designing for an always-on TV
 
 - **Distance and size.** People read the screen from about 3 m (10 ft). Samsung's guidance is to check legibility at that distance and to use large type wherever possible. Android TV advises against thin fonts and fonts with very uneven stroke widths. ([Samsung][samsung-layout], [Android TV layouts][atv-layouts])

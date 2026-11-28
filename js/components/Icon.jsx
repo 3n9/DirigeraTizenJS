@@ -1,5 +1,6 @@
-// A few Material Icons (Google, Apache License 2.0) as inline SVG paths: no icon font to load,
-// and they take the text colour (fill: currentColor), so every theme colours them.
+// Selected Material Icons by Google (Apache-2.0), adapted as inline SVG paths and combined
+// with weather-specific shapes and moon geometry for this app. Original component code is MIT.
+// See THIRD_PARTY_NOTICES.md and licenses/material-icons-apache-2.0.txt. No icon font is bundled.
 import Moon from '../moon.js';
 
 const PATHS = {

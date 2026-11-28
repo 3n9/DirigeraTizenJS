@@ -367,3 +367,11 @@ After installing a signed WGT, check that Diagnostics shows the service and the 
 Clear and partly cloudy night icons use a locally calculated moon phase rather than a fixed crescent. Hourly icons use the forecast hour converted with the weather location's UTC offset; today's phase uses the current instant, and future daily details use place-local noon. The illustrated disc shows the calculated illuminated fraction, with conventional orientation reversed for southern latitudes. This is a hemisphere convention, not a simulation of the moon's changing tilt above the horizon. Whole-day weather rows keep daytime condition symbols; "Today · Now" in the day panel describes current conditions.
 
 Calculations adapt [SunCalc v1.9.0's moon illumination formulas](https://github.com/mourner/suncalc/blob/v1.9.0/suncalc.js), using approximate solar and lunar positions. They work offline and add no API calls. Results are suitable for weather icons, not exact astronomical event timing. Missing hourly timezone information uses a generic night symbol, and missing future-day phase information is labelled unavailable. The [SunCalc licence](licenses/suncalc.txt) is included in the app package. Regression tests compare primary phases against [US Naval Observatory reference times](https://aa.usno.navy.mil/calculated/moon/phases?date=2024-04-06&format=p&nump=4).
+
+## License and credits
+
+Original project code, artwork and documentation are licensed under the [MIT License](LICENSE), copyright © 2026 3n9. Third-party components and adapted material retain their own licenses; see [Third-party notices](THIRD_PARTY_NOTICES.md) for Preact, Google Material Icons, SunCalc and the editor palettes. These notices and license texts are included in the WGT.
+
+Weather data is provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The API has separate [usage terms](https://open-meteo.com/en/terms); the project's MIT license does not change those service terms.
+
+This is an independent community project, not affiliated with or endorsed by IKEA or Samsung.
