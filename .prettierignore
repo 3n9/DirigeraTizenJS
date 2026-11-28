@@ -4,7 +4,6 @@ node_modules/
 /app.js
 package-lock.json
 licenses/
-docs/
 *.md
 *.html
 *.xml

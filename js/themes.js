@@ -1,17 +1,6 @@
-/* TV themes, loaded from the family files in themes/ (see themes/README.md). Each theme is a
-   palette plus a style (shape, focus and surface treatment, from themes/<style>.css). The palettes
-   are tuned for viewing from across a room on an always-on screen; tests/themes.js checks the rules below for every theme:
-   - no pure white on pure black: body text stays a little softer than white, backgrounds are
-     never #000 (smearing on VA panels, harsh halation for astigmatic eyes);
-   - body text reaches 7:1 against every surface it sits on, smaller muted/accent/status text
-     4.5:1, focus outlines 3:1 (WCAG AAA / AA / non-text contrast);
-   - large surfaces are dark and low in saturation; strong colour is kept for small accents and
-     the "on" state of tiles, whose text also says On/Off so colour is never the only cue;
-   - light themes use a dimmed paper tone rather than white, for daytime use only.
-   Editor palettes (Kanagawa, Nightfox, Rosé Pine, Catppuccin) keep their hues but get wider
-   steps between surfaces and brighter secondary text, which editors do not need but a TV does.
-   Tizen 5 (Chromium 63) has no backdrop-filter, so the Glass style is translucency over a
-   soft, already blurry background rather than a live blur. */
+/* TV themes, loaded from themes/: each theme is a palette from a family file (<family>.json)
+   plus a style (<style>.css). The rules every palette meets, and why, are in themes/README.md;
+   tests/themes.js checks them. */
 'use strict';
 
 const ThemeFiles = require('./theme-files.js');

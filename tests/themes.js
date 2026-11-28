@@ -1,5 +1,5 @@
 'use strict';
-// Readability rules for every built-in theme (see the comment at the top of js/themes.js).
+// Readability rules for every built-in theme (see themes/README.md).
 // Contrast is the WCAG 2 ratio; translucent colours are blended over each background they
 // can appear on (the page colour and both background glows).
 const assert = require('assert');
