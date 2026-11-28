@@ -5,7 +5,7 @@ A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Pre
 ## Screens
 
 - **Home:** an always-on dashboard: clock and date, current weather, outdoor stats and the next six hours for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and the hub's devices laid out like a Home Assistant area dashboard: scenes as a row of chips, then a section per room (with how many lights are on) holding a tile for each light and outlet, with a round icon that fills in when it is on and a brightness bar (sensors and remotes are left out). Holding OK on a light opens its settings for power, brightness, warmth and, on colour bulbs, colour presets, hue and saturation. Indoor climate from the hub's sensors appears in Inside stat boxes below the hourly forecast and a warning line above the scenes that shows only while a reading needs attention (see [Indoor climate](#indoor-climate)). Clock and weather share an open column without a weather panel background or an independent scrollbar. The weather outline appears on focus. The column adapts to its measured height: outdoor statistics are hidden when space is limited; on shorter screens the clock and section spacing become more compact and the feels-like line is also hidden. The six-hour forecast and indoor summary stay on Home. The next six hours are picked when the card is drawn, so hours that have passed drop out even while the TV is offline; when a refresh fails the last forecast stays, and the card says "Update failed · from HH:MM" in red. Extremely small windows can scroll the page as a whole. The clock shows 12-hour time by default, with a smaller am/pm label on the same line. The hourly forecast and the weather update time follow the same 12/24-hour setting. Focus the weather card and press OK for the expanded forecast (see [Expanded forecast](#expanded-forecast)). The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes to help reduce burn-in; Settings → App → Screen movement turns this off. An optional illustrated wallpaper can sit behind the dashboard (see [Wallpaper](#wallpaper)).
-- **Settings:** location for the weather (the part after a comma chooses between places with the same name), Theme and Clock sections, and room/accessory placeholders. Rows marked › open options on the right. Clock shows a 12-hour/24-hour choice and a Show seconds switch; OK changes the focused one. Theme opens a gallery: one line of preview cards per group, each a miniature of the theme (page, top bar, a tile that is on and one that is off). There are 24 themes in nine groups, each with its own look as well as colours. **Default** is Midnight, Deep blue and Forest. **Metro** (flat, square, typographic, solid colour for lights that are on) has Cobalt, Teal and Emerald. **Material** (Material 3 dark tonal palettes, pill tabs, rounded cards that grow on focus) has Violet, Green and Blue. **Glass** (translucent panes over soft colour glows, focus lifts the pane, lights that are on glow in the accent colour) has Dusk, Graphite and Aurora. Kanagawa, Fox (Nightfox, Nordfox, Carbonfox), Rosé Pine and Catppuccin keep their editor colours, adjusted for a TV. **Daylight** holds the two light themes (Rosé Pine Dawn and Catppuccin Latte) for bright rooms. Every theme meets the readability rules in [themes/README.md](themes/README.md), and `tests/themes.js` checks them. A previously saved theme that no longer exists switches to Midnight. Themes are JSON files in [themes/](themes/README.md), one per gallery line, so a new one can be added without touching the code.
+- **Settings:** location for the weather (the part after a comma chooses between places with the same name), Theme, Wallpaper and Clock sections, and room/accessory placeholders. Rows marked › open options on the right. Clock shows a 12-hour/24-hour choice and a Show seconds switch; OK changes the focused one. Theme opens a gallery: one line of preview cards per group, each a miniature of the theme (page, top bar, a tile that is on and one that is off). There are 24 themes in nine groups, each with its own look as well as colours. **Default** is Midnight, Deep blue and Forest. **Metro** (flat, square, typographic, solid colour for lights that are on) has Cobalt, Teal and Emerald. **Material** (Material 3 dark tonal palettes, pill tabs, rounded cards that grow on focus) has Violet, Green and Blue. **Glass** (translucent panes over soft colour glows, focus lifts the pane, lights that are on glow in the accent colour) has Dusk, Graphite and Aurora. Kanagawa, Fox (Nightfox, Nordfox, Carbonfox), Rosé Pine and Catppuccin keep their editor colours, adjusted for a TV. **Daylight** holds the two light themes (Rosé Pine Dawn and Catppuccin Latte) for bright rooms. Every theme meets the readability rules in [themes/README.md](themes/README.md), and `tests/themes.js` checks them. A previously saved theme that no longer exists switches to Midnight. Themes are JSON files in [themes/](themes/README.md), one per gallery line, so a new one can be added without touching the code.
 - **Dirigera:** choices grouped into Connect (mDNS discovery or manual IPv4 address, hub status and certificate trust, pairing with automatic completion after the hub button press) and Manage (refresh, forget, diagnostics). On the right, a status card shows whether the hub is paired, the next setup step, the hub address and the pinned certificate, and below it the rooms and devices as a tree: rooms (with their device count; a device's state, readings and battery show when its room is opened), devices without a room, and scenes, each with an icon. Devices that report a battery (remotes, sensors, blinds) show its level; 15% or less is marked red, and the heading counts low batteries. Device counts treat a sensor that the hub lists as several devices as one.
 - **Diagnostics:** service version and interfaces, estimated Chromium version, every sensor's numeric attributes under the hub's own names (to check what the hub really sends), a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
 
@@ -108,7 +108,7 @@ Settings starts with no subsection open. Focus **Theme** or **Clock** (marked �
 
 Leaving the field in any other way also discards the text. **Forget pairing** needs OK twice within 5 seconds.
 
-In the desktop preview, use the arrow keys, Enter for OK, Esc for Back and Page Up/Down for CH▲/CH▼. The mouse also works: click tabs, rows, tiles, weather and rooms, and scroll the panel with the wheel.
+In the desktop preview, use the arrow keys, Enter for OK, Esc for Back, Page Up/Down for CH▲/CH▼ and P for ▶❚❚; the mouse also works (see [Desktop browser preview](#desktop-browser-preview)).
 
 ## Indoor climate
 
@@ -153,7 +153,7 @@ Settings → Home screen → Wallpaper puts an illustrated landscape behind the 
 - **Behaviour:** the wallpaper shows only behind the Home dashboard (not other pages, the expanded forecast or a light's settings), never takes focus, and pauses while the app is hidden. In Animated mode a new scene blends in over about ten seconds; Static switches at once. Where the engine reports a reduced-motion preference, Animated draws as Static. If it cannot be drawn, the theme background stays and one error is logged.
 - **Rendering:** a few full-screen layers whose shapes are bundled SVG masks and whose colours are plain background colours, so colour changes are CSS transitions; movement is CSS transform animation only (four cloud layers and one tiled rain or snow layer, the same count whatever the weather). No images are downloaded.
 
-In the browser preview, `?scene=<condition>,<phase>[,<landscape>]` fixes the scene for checking a look, for example `http://127.0.0.1:8000/?scene=snow,dusk,city` (conditions: `clear`, `partly`, `overcast`, `fog`, `rain`, `snow`, `storm`, `neutral`; phases: `night`, `dawn`, `day`, `dusk`, `twilight`; landscapes: `forest`, `city`, or the one chosen in Settings). Wallpaper must be Static or Animated in Settings.
+In the browser preview, `?scene=<condition>,<phase>[,<landscape>]` fixes the scene for checking a look (see [Options](#options)).
 
 **Measuring on the TV.** Build with `npm run build -- --sourcemap`, install, and attach the TV's remote Web Inspector. With Animated on Home, record 10 minutes in the Performance panel while pressing arrows across the tiles every few seconds: the time from each key event to the focus outline's paint should stay under 100 ms, and frames should hold about 30 fps or better without long stalls. Repeat with Wallpaper Off for comparison. Then move between Home, Settings and the expanded forecast at least 20 times and take heap snapshots after warm-up and after 30 minutes: there should be at most one `.wallpaper` element, one wallpaper interval and no growth that remains after garbage collection. These measurements have not been taken on a TV yet; record the results here when they are.
 
@@ -166,17 +166,61 @@ Device control uses `PATCH /v1/devices/{id}` with `[{"attributes": {...}}]` and 
 ## Desktop browser preview
 
 ```sh
-npm install
-npm run preview   # http://127.0.0.1:8000/ (PREVIEW_PORT=8001 for another port), rebuilt on every reload
+npm install       # once
+npm run preview   # http://127.0.0.1:8000/
 ```
 
-Without Tizen APIs, the app clearly labels itself **SAMPLE DATA · BROWSER PREVIEW** and uses reserved sample hub data. It sends no hub or weather network requests: the weather card is named after the location typed in Settings, with a sample forecast. Location and theme choices are saved under a separate preview settings key; the sample token and hub identity are never saved. This supports local layout and navigation work, while hub behavior still requires the TV.
+The preview runs the real UI in a desktop browser with sample data, for layout, navigation, themes and wallpaper work. Hub behaviour still needs the TV. The bundle is rebuilt on every reload, and theme files in `themes/` are read again, so a change shows up on refresh.
 
-The layout fills the viewport and adapts to narrower browser windows.
+### What is sample data
 
-`index.html` loads Samsung's TV APIs from `$WEBAPIS/webapis/webapis.js`, a path only the TV resolves. The preview server answers it with an empty script, so the console stays clean; the app runs without those APIs in the browser.
+Without Tizen APIs the app labels itself **Sample data · browser preview** and makes no hub or weather network requests:
 
-The preview also loads `preact/debug`, so Preact reports mistakes (bad keys, hook misuse, invalid nesting) in the browser console. The TV build leaves it out; `tests/ui.js` checks that.
+- **Hub:** a sample DIRIGERA at `192.0.2.10` (a documentation address, never a real hub), already paired, with lights (one with colour), outlets, two scenes and indoor sensors (temperature, humidity, CO₂, PM2.5 and VOC). Discovery, status, pairing and device commands are answered locally, so the Dirigera screens can be walked through.
+- **Weather:** a 14-day sample forecast in the browser's own time zone, named after the location typed in Settings (overcast today, then rain, snow and clear days in turn). Sunrise is around 08:10 and sunset around 16:05, so the expanded forecast's daylight and the wallpaper's time of day follow the computer's clock.
+- **Secrets:** the sample token and hub identity are never saved.
+
+### Keys and mouse
+
+| Remote | Keyboard |
+|---|---|
+| Arrows | Arrow keys |
+| OK | Enter |
+| Back | Esc |
+| CH▲ / CH▼ | Page Up / Page Down |
+| ▶❚❚ (light settings) | P |
+
+The mouse works too: click tabs, rows, tiles, scenes, the weather card, days and rooms, and scroll the details panel with the wheel.
+
+### Options
+
+| Option | What it does |
+|---|---|
+| `PREVIEW_PORT=8001 npm run preview` | Serves on another port (default 8000). |
+| `?scene=<condition>,<phase>[,<landscape>]` | Fixes the wallpaper's scene, e.g. `http://127.0.0.1:8000/?scene=snow,dusk,city`. Conditions: `clear`, `partly`, `overcast`, `fog`, `rain`, `snow`, `storm`, `neutral`. Phases: `night`, `dawn`, `day`, `dusk`, `twilight`. Landscapes: `forest`, `city` (without one, the landscape chosen in Settings). Wallpaper must be Static or Animated in Settings. |
+| `localStorage` `dirigerajs.preview.settings` | The preview's saved preferences, kept apart from the TV's: `title`, `location`, `theme`, `temperatureUnit`, `timeFormat`, `showSeconds`, `navigationSounds`, `navigationSoundLevel`, `screenMovement`, `wallpaperMode`, `wallpaperScene`. Set them from the browser console to open the app in a given state (example below). |
+| `localStorage` `dirigerajs.preview.cache.weather` | The cached sample forecast. Remove it to start the weather over. |
+| Reduced motion | Where the system asks for less motion (macOS: Accessibility → Display → Reduce motion; Chrome DevTools: Rendering → Emulate CSS media feature `prefers-reduced-motion`), an Animated wallpaper is drawn as Static. Turn it off to see the movement. |
+| Window size | The layout fills the window and adapts to narrower ones. For the TV's layout, use a 1920 × 1080 window or the DevTools device toolbar at that size. |
+
+Open the app in a given state, then reset it:
+
+```js
+// In the browser console:
+localStorage.setItem(
+    'dirigerajs.preview.settings',
+    JSON.stringify({ location: 'Vilnius', theme: 'catppuccin-latte', wallpaperMode: 'animated', wallpaperScene: 'city' })
+);
+location.reload();
+
+localStorage.clear(); // back to the defaults (also clears the cached sample forecast)
+location.reload();
+```
+
+### Developer checks
+
+- The preview loads `preact/debug`, so Preact reports mistakes (bad keys, hook misuse, invalid nesting) in the browser console. The TV build leaves it out; `tests/ui.js` checks that.
+- `index.html` loads Samsung's TV APIs from `$WEBAPIS/webapis/webapis.js`, a path only the TV resolves. The preview server answers it with an empty script, so the console stays clean; the app runs without those APIs in the browser.
 
 ## Build and install
 
@@ -191,7 +235,7 @@ Sign and install `build/DirigeraJS.wgt` with apps2Samsung-cli, using the same ce
 
 The package ID remains `DrgTzJS001`, so an update signed with the same certificate keeps the app's saved state. The TV will not install the unsigned WGT.
 
-The app stores the hub address, SHA-256 certificate pin, app title, location label, theme, clock preferences, temperature unit, and screen movement preference in its private `localStorage` under `dirigerajs.state`. An existing Midnight, Deep blue, or Forest wallpaper selection carries over to the new Theme setting. The bearer token is stored in the TV's [KeyManager secure repository](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/security/secure-key.md), not in `localStorage`. KeyManager provides platform protection; this app does not add a separate password prompt. Any old plaintext token is discarded on launch and is **not migrated**; pair once again after updating from version 0.2.0. If KeyManager is unavailable or saving fails, the app reports the error and does not fall back to plaintext storage. No personal location or hub address is included in source defaults.
+The app stores the hub address, SHA-256 certificate pin, app title, location label, theme, wallpaper (mode and landscape), clock preferences, temperature unit, navigation sound preferences, and screen movement preference in its private `localStorage` under `dirigerajs.state`. An existing Midnight, Deep blue, or Forest wallpaper selection carries over to the new Theme setting. The bearer token is stored in the TV's [KeyManager secure repository](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/security/secure-key.md), not in `localStorage`. KeyManager provides platform protection; this app does not add a separate password prompt. Any old plaintext token is discarded on launch and is **not migrated**; pair once again after updating from version 0.2.0. If KeyManager is unavailable or saving fails, the app reports the error and does not fall back to plaintext storage. No personal location or hub address is included in source defaults.
 
 ## Runtime targets
 
