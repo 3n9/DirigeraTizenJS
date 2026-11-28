@@ -666,6 +666,18 @@ async function run() {
         assert(!$('.topbar.is-hidden') && menuTimers.size === 0, name + ' keeps the menu visible');
     }
     await press(K.RIGHT);
+    for (const back of [K.BACK, K.ESC]) {
+        for (const index of [1, 2]) {
+            document.querySelectorAll('.tab')[index].click();
+            await settle();
+            assert.strictEqual(text('.tab.selected'), index === 1 ? 'Settings' : 'Dirigera');
+            assert(/Back: Home/.test(text('#hint')));
+            await press(back);
+            assert.strictEqual(text('.tab.selected'), 'Home', 'Back/Escape returns from either menu to Home');
+            assert.strictEqual(text('.tab.focused'), 'Home', 'Home menu receives the remote focus');
+            assert(!$('.topbar.is-hidden'), 'the Home menu stays visible on return');
+        }
+    }
     expireMenu();
     await settle();
     await press(49);

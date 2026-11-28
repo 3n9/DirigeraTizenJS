@@ -275,11 +275,12 @@ function handlePanelKey(view, code, context) {
     return null;
 }
 
-// Back from the menu or the choices: Diagnostics returns to Dirigera, the choices to the menu,
-// and the menu quits the app.
+// Back from the choices focuses their menu. From the Settings/Dirigera menu it returns to
+// Home; only the Home menu quits. Diagnostics returns to Dirigera.
 function handleBack(view, result) {
     if (view.page === PAGE.DIAGNOSTICS) return result(showPage(view, PAGE.DIRIGERA));
     if (View.inContent(view)) return result({ ...view, region: REGION.TABS });
+    if (view.page === PAGE.SETTINGS || view.page === PAGE.DIRIGERA) return result(selectTab(view, 0));
     return result(null, 'quit');
 }
 

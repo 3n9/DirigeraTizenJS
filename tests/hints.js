@@ -12,7 +12,9 @@ assert.strictEqual(hint({ region: 'weather' }), 'OK: 14-day forecast · Right: d
 assert.strictEqual(hint({ region: 'light' }), 'Up/Down: choose · Left/Right: adjust · OK: on/off · Back: close');
 assert(/hold OK or ▶❚❚: light settings/.test(hint({ region: 'content' })), 'Home tiles name the long press');
 assert.strictEqual(hint({}), 'Left/Right: menu · Down: weather · OK: hide menu · Back: exit');
-assert.strictEqual(hint({ page: 'settings' }), 'Left/Right: menu · Down: choices · OK: select · Back: exit');
+assert.strictEqual(hint({ page: 'settings' }), 'Left/Right: menu · Down: choices · OK: select · Back: Home');
+
+assert(/Back: Home$/.test(hint({ page: 'dirigera' })), 'Dirigera menu names Home as the Back destination');
 
 // The details panel: Settings sections, the Dirigera tree, and plain scrolling panels.
 assert.strictEqual(

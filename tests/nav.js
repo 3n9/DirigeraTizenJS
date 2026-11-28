@@ -11,6 +11,18 @@ let view = Nav.initialView();
 assert.strictEqual(Nav.handleKey(view, K.LEFT, 0).view.page, 'dirigera', 'Left wraps to the last tab');
 assert.strictEqual(Nav.handleKey(view, K.DOWN, 0).view.region, 'weather', 'weather remains reachable without devices');
 assert.strictEqual(Nav.handleKey(view, K.BACK, 0).effect, 'quit');
+[K.BACK, K.ESC].forEach(code => {
+    [1, 2].forEach(index => {
+        const tab = Nav.selectTab({ ...Nav.initialView(), rowIndex: 4 }, index);
+        const result = Nav.handleKey(tab, code, 3);
+        assert.deepStrictEqual(
+            [result.view.page, result.view.region, result.view.tabIndex, result.effect],
+            ['home', 'tabs', 0, null],
+            'Back/Escape on Settings or Dirigera returns focus to Home without quitting'
+        );
+        assert.strictEqual(result.view.rowIndex, 4, 'returning Home preserves its remembered tile');
+    });
+});
 assert.strictEqual(Nav.handleKey(view, 49, 0), null, 'unhandled keys keep browser defaults');
 view = Nav.handleKey(Nav.selectTab(view, 1), K.DOWN, 3).view;
 assert.deepStrictEqual([view.region, view.rowIndex], ['content', 0]);

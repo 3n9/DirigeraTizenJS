@@ -23,7 +23,7 @@ Focus is in the **top menu**, the **weather card**, a **scene chip** or **device
 |---|---|
 | Left / Right | Previous / next screen (wraps around) |
 | Down | Into the screen: the choices, or the weather card on Home |
-| Back | Exit the app (in the browser preview the tab stays open) |
+| Back / Esc | From Settings or Dirigera: return to the Home menu. From Home: exit the app (the browser preview tab stays open). |
 
 **Choices list** (Settings, Dirigera, Diagnostics)
 

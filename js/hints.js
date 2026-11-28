@@ -48,7 +48,10 @@ function hintText(view, hasTree, settingsSection) {
         );
     }
     if (View.onHome(view)) return 'Left/Right: menu · Down: weather · OK: hide menu · Back: exit';
-    return 'Left/Right: menu · Down: choices · OK: select · Back: exit';
+    return (
+        'Left/Right: menu · Down: choices · OK: select · Back: ' +
+        (view.page === PAGE.DIAGNOSTICS ? 'Dirigera' : 'Home')
+    );
 }
 
 module.exports = { modeText, hintText };
