@@ -280,6 +280,13 @@ async function checkLifecycle() {
         assert.strictEqual(timers.size, 1, 'resume starts exactly one timer');
         assert.strictEqual(root().getAttribute('data-scene'), 'rain day', 'resume draws the newest conditions');
         assert(!root().hasAttribute('data-paused'));
+        assert(!root().querySelector('.wp-precip').hidden, 'rain remains visible when active');
+        window.drawWallpaper(props);
+        await settle();
+        assert(root().querySelector('.wp-precip').hidden, 'clear weather removes precipitation from rendering');
+        assert(root().querySelector('.wp-cloud-0').hidden, 'invisible clouds are removed from rendering');
+        window.drawWallpaper(rain);
+        await settle();
         const queued = Array.from(timers.values())[0];
         show(false);
         assert.strictEqual(timers.size, 0, 'hiding stops the timer');

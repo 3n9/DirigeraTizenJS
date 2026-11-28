@@ -1950,6 +1950,11 @@ footer {
     -webkit-mask-repeat: repeat;
     mask-repeat: repeat;
 }
+.wallpaper [hidden] {
+    display: none !important;
+    animation: none !important;
+    will-change: auto !important;
+}
 .wp-precip[data-kind='none'] {
     display: none;
 }

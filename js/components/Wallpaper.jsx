@@ -23,6 +23,7 @@ function paint(layers, drawn) {
     const colors = drawn.colors;
     const set = (element, color, opacity) => {
         if (!element) return;
+        element.hidden = opacity === 0;
         element.style.backgroundColor = color;
         element.style.opacity = opacity === undefined ? '' : String(opacity);
     };
