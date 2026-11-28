@@ -117,16 +117,44 @@ platform.call(Protocol.COMMANDS.PING, null, 1000, (error, result) => {
             assert.strictEqual(memory[TizenPlatform.CACHE_PREFIX + 'weather'], undefined);
             assert.strictEqual(platform.cache.load('missing'), null);
 
-            assert(/unavailable/.test(platform.keepScreenOn()), 'missing webapis is reported, not thrown');
+            const missing = [];
+            platform.keepScreenOn(message => missing.push(message));
+            assert(/unavailable/.test(missing[0]), 'missing webapis is reported, not thrown');
             const screenSaver = [];
+            let callbacks;
             const webapis = {
                 appcommon: {
                     AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
-                    setScreenSaver: state => screenSaver.push(state)
+                    setScreenSaver: (state, success, failure) => {
+                        screenSaver.push(state);
+                        callbacks = { success, failure };
+                    }
                 }
             };
-            assert.strictEqual(TizenPlatform.create({ tizen, webapis, localStorage }).keepScreenOn(), null);
+            const screens = TizenPlatform.create({ tizen, webapis, localStorage });
+            const reports = [];
+            screens.keepScreenOn(message => reports.push(message));
             assert.deepStrictEqual(screenSaver, [0]);
+            assert.deepStrictEqual(reports, [], 'no success is reported before the API completes');
+            callbacks.failure({ name: 'UnknownError', message: 'TV rejected the request' });
+            callbacks.success();
+            assert.deepStrictEqual(
+                reports,
+                ['Screen saver could not be turned off: TV rejected the request'],
+                'async rejection is reported exactly once'
+            );
+            screens.keepScreenOn(message => reports.push(message));
+            callbacks.success();
+            assert.strictEqual(reports[1], null, 'confirmed success is reported');
+            webapis.appcommon.setScreenSaver = () => {
+                throw new Error('Unavailable on this TV');
+            };
+            screens.keepScreenOn(message => reports.push(message));
+            assert.strictEqual(
+                reports[2],
+                'Screen saver could not be turned off: Unavailable on this TV',
+                'synchronous API failures are reported too'
+            );
 
             assert.strictEqual(platform.quit(), true);
             setTimeout(() => {

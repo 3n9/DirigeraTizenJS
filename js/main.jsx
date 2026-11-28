@@ -49,13 +49,16 @@ if (!platform.preview) {
         }
     });
     setInterval(store.heartbeat, Protocol.HEARTBEAT_MS);
-    const screenSaverError = platform.keepScreenOn();
-    if (screenSaverError) store.notice(screenSaverError, 'error');
+    const keepScreenOn = () =>
+        platform.keepScreenOn(error => {
+            if (error) store.notice(error, 'error');
+        });
+    keepScreenOn();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;
         store.heartbeat(); // resumed from background: restart the service promptly
         store.refreshWeather();
         store.syncDevices();
-        platform.keepScreenOn(); // the TV may restore its screen saver while the app is hidden
+        keepScreenOn(); // the TV may restore its screen saver while the app is hidden
     });
 }

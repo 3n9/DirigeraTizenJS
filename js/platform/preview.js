@@ -313,7 +313,7 @@ function create(env) {
                 REPLY_DELAY_MS
             );
         },
-        keepScreenOn: () => null,
+        keepScreenOn: callback => callback(null),
         directHttpsTest(address, callback) {
             callback(null, { skipped: 'Browser preview uses sample data; no hub request was sent.' });
         },

@@ -190,20 +190,26 @@ function create(env) {
         xhr.send();
     }
 
-    // Turns the TV's screen saver off while the app is open, so the dashboard stays visible.
-    // Returns null, or a message when the Samsung API is unavailable.
-    function keepScreenOn() {
-        const appcommon = env.webapis && env.webapis.appcommon;
-        if (!appcommon) return 'Screen saver stays on: Samsung webapis unavailable.';
-        try {
-            appcommon.setScreenSaver(
-                appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF,
-                () => {},
-                () => {}
+    // Turns the TV's screen saver off while the app is visible. callback(message) receives
+    // null only after Samsung confirms success, or an error message (including async failures).
+    function keepScreenOn(callback) {
+        let finished = false;
+        const finish = message => {
+            if (finished) return;
+            finished = true;
+            callback(message);
+        };
+        const fail = error =>
+            finish(
+                'Screen saver could not be turned off: ' +
+                    ((error && (error.message || error.name)) || 'Unknown Samsung API error.')
             );
-            return null;
+        const appcommon = env.webapis && env.webapis.appcommon;
+        if (!appcommon) return finish('Screen saver stays on: Samsung webapis unavailable.');
+        try {
+            appcommon.setScreenSaver(appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF, () => finish(null), fail);
         } catch (error) {
-            return 'Screen saver could not be turned off: ' + (error && error.message);
+            fail(error);
         }
     }
 
