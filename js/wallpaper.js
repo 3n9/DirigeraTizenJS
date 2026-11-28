@@ -6,13 +6,40 @@ const Weather = require('./weather.js');
 
 const MODES = ['off', 'static', 'animated'];
 const MODE_LABELS = { off: 'Off', static: 'Static', animated: 'Animated' };
-// What each mode does, as the Settings choices explain it.
-const MODE_NOTES = {
-    off: "The theme's own background",
-    static: 'An illustrated landscape that changes with the weather and time of day',
-    animated: 'The same landscape with gently moving clouds, rain and snow'
+// The Settings choices: Off, then each landscape still and moving, with what each does.
+const CHOICES = [{ mode: 'off', landscape: null, detail: "The theme's own background" }].concat(
+    [].concat.apply(
+        [],
+        ['forest', 'city'].map(landscape => [
+            {
+                mode: 'static',
+                landscape,
+                detail:
+                    (landscape === 'city' ? 'A city skyline that changes' : 'Mountains and a forest that change') +
+                    ' with the weather and time of day'
+            },
+            {
+                mode: 'animated',
+                landscape,
+                detail:
+                    'The same ' +
+                    (landscape === 'city' ? 'skyline' : 'landscape') +
+                    ' with gently moving clouds, rain and snow'
+            }
+        ])
+    )
+);
+// "Off", or "Forest · Animated".
+const describe = settings => {
+    const mode = normalizeMode(settings.wallpaperMode);
+    return mode === 'off'
+        ? MODE_LABELS.off
+        : LANDSCAPE_LABELS[normalizeLandscape(settings.wallpaperScene)] + ' · ' + MODE_LABELS[mode];
 };
 const normalizeMode = value => (MODES.indexOf(value) >= 0 ? value : 'off');
+const LANDSCAPES = ['forest', 'city'];
+const LANDSCAPE_LABELS = { forest: 'Forest', city: 'Cityscape' };
+const normalizeLandscape = value => (LANDSCAPES.indexOf(value) >= 0 ? value : 'forest');
 
 const MAX_AGE_MS = 2 * 60 * 60 * 1000; // older conditions give a neutral sky
 const TWILIGHT_MS = 30 * 60 * 1000; // dawn and dusk: this long either side of sunrise and sunset
@@ -92,25 +119,29 @@ const PHASE_LIGHT = {
     twilight: { level: 0.5, phase: 'twilight', arc: 0.5 }
 };
 
-// "?scene=rain,dusk" in the browser preview: a fixed condition and phase for checking a scene.
+// "?scene=rain,dusk" (or "?scene=rain,dusk,city") in the browser preview: a fixed condition,
+// phase and landscape for checking a scene. Without a landscape, the one chosen in Settings.
 function parseOverride(search) {
-    const match = /[?&]scene=([a-z]+)(?:,([a-z]+))?/.exec(String(search || ''));
+    const match = /[?&]scene=([a-z]+)(?:,([a-z]+))?(?:,([a-z]+))?/.exec(String(search || ''));
     if (!match || !LOOKS[match[1]]) return null;
-    return { condition: match[1], phase: PHASE_LIGHT[match[2]] ? match[2] : 'day' };
+    const override = { condition: match[1], phase: PHASE_LIGHT[match[2]] ? match[2] : 'day' };
+    if (LANDSCAPES.indexOf(match[3]) >= 0) override.landscape = match[3];
+    return override;
 }
 
 // What the wallpaper shows: the weather condition (current conditions for the saved location,
 // at most two hours old) and the daylight there. override: from parseOverride, for the preview.
 function sceneOf(settings, weather, nowMs, override) {
-    if (override) return { condition: override.condition, light: PHASE_LIGHT[override.phase] };
+    const landscape = normalizeLandscape(override && override.landscape ? override.landscape : settings.wallpaperScene);
+    if (override) return { landscape, condition: override.condition, light: PHASE_LIGHT[override.phase] };
     const forecast =
         settings.location && weather && weather.location === settings.location && weather.forecast
             ? weather.forecast
             : null;
-    if (!forecast) return { condition: 'neutral', light: PHASE_LIGHT.twilight };
+    if (!forecast) return { landscape, condition: 'neutral', light: PHASE_LIGHT.twilight };
     const fresh = typeof weather.fetchedAt === 'number' && nowMs - weather.fetchedAt <= MAX_AGE_MS;
     const condition = fresh && forecast.current ? conditionOf(forecast.current.code) : 'neutral';
-    return { condition, light: daylight(nowMs, forecast, fresh) };
+    return { landscape, condition, light: daylight(nowMs, forecast, fresh) };
 }
 
 // ---------- colours ----------
@@ -214,7 +245,8 @@ const SKY = {
         horizon: '#24335a',
         far: '#18223d',
         near: '#10182b',
-        forest: '#080d18',
+        front: '#080d18',
+        windows: '#ffd27a',
         cloud: '#2b3653',
         sun: '#ffcf7a',
         moon: '#e3e9f6',
@@ -227,7 +259,8 @@ const SKY = {
         horizon: '#e88fa0', // rose rather than orange: darkened, orange turns brown
         far: '#5a4a70',
         near: '#352d4c',
-        forest: '#1a1729',
+        front: '#1a1729',
+        windows: '#ffc66e',
         cloud: '#8a7192',
         sun: '#ffb072',
         moon: '#f2e8d2',
@@ -240,7 +273,8 @@ const SKY = {
         horizon: '#acd3ef',
         far: '#5d7898',
         near: '#3b5269',
-        forest: '#1f3328',
+        front: '#1f3328',
+        windows: '#f2d9a0',
         cloud: '#eef3fa',
         sun: '#fff1b3',
         moon: '#f4f6fb',
@@ -249,7 +283,16 @@ const SKY = {
         snow: '#ffffff'
     }
 };
+// The city's buildings in place of the forest's ridges and trees: cooler, greyer and, in front,
+// without the forest's green.
+const CITY = {
+    night: { far: '#1c2440', near: '#121a30', front: '#0a0f1c' },
+    twilight: { far: '#4d4867', near: '#302c48', front: '#1a1828' },
+    day: { far: '#6f8199', near: '#45566c', front: '#252e3b' }
+};
 const NAMES = Object.keys(SKY.day);
+const paletteOf = (landscape, phase) =>
+    landscape === 'city' ? Object.assign({}, SKY[phase], CITY[phase]) : SKY[phase];
 
 // Colours that take their hue from the sky (with at least this share of its colourfulness), so
 // clouds, fog, rain and snow are never colourless grey.
@@ -258,14 +301,14 @@ const SKY_TINTED = { cloud: 0.35, fog: 0.4, rain: 0.45, snow: 0.25 };
 // The scene's colours (OKLCH) for a daylight level (0 night – 1 day) and a condition's greyness
 // and darkness, before the theme. Grey weather lowers colourfulness and lightness but keeps the
 // hue: slate rather than mud.
-function rawColors(level, look) {
-    const low = level < 0.5 ? SKY.night : SKY.twilight;
-    const high = level < 0.5 ? SKY.twilight : SKY.day;
+function rawColors(level, look, landscape) {
+    const low = paletteOf(landscape, level < 0.5 ? 'night' : 'twilight');
+    const high = paletteOf(landscape, level < 0.5 ? 'twilight' : 'day');
     const t = level < 0.5 ? level * 2 : (level - 0.5) * 2;
     const colors = {};
     NAMES.forEach(name => {
         const color = blend(oklch(parse(low[name])), oklch(parse(high[name])), t);
-        if (name !== 'sun' && name !== 'moon') {
+        if (name !== 'sun' && name !== 'moon' && name !== 'windows') {
             color.C *= 1 - look.grey * 0.65;
             color.L *= 1 - look.dark * 0.5;
         }
@@ -373,9 +416,9 @@ function render(scene, colors) {
     const look = LOOKS[scene.condition] || LOOKS.neutral;
     const light = scene.light;
     const theme = themeColors(colors);
-    const raw = rawColors(light.level, look);
+    const raw = rawColors(light.level, look, scene.landscape);
     // The landscape's range (not the sun, moon, rain or snow, which are accents on top of it).
-    const lights = ['sky', 'horizon', 'far', 'near', 'forest', 'cloud', 'fog'].map(name => luminance(rgbOf(raw[name])));
+    const lights = ['sky', 'horizon', 'far', 'near', 'front', 'cloud', 'fog'].map(name => luminance(rgbOf(raw[name])));
     const spread = {
         low: Math.min.apply(null, lights),
         high: Math.max.apply(null, lights),
@@ -389,6 +432,7 @@ function render(scene, colors) {
     const arc = clamp(light.arc, 0, 1);
     const precip = look.precip;
     return {
+        landscape: scene.landscape || 'forest',
         condition: scene.condition,
         phase: light.phase,
         colors: css,
@@ -400,6 +444,8 @@ function render(scene, colors) {
             opacity: Math.round(look.sun * sunUp * 100) / 100
         },
         moon: { opacity: Math.round(look.sun * (1 - sunUp) * 100) / 100 },
+        // City windows light up from mid-dusk and are out by mid-dawn.
+        windows: scene.landscape === 'city' ? Math.round(clamp(1 - light.level * 1.6, 0, 1) * 85) / 100 : 0,
         precip: precip
             ? { kind: precip, opacity: PRECIP_STRENGTH[scene.condition === 'storm' ? 'storm' : precip] }
             : null
@@ -409,7 +455,11 @@ function render(scene, colors) {
 module.exports = {
     MODES,
     MODE_LABELS,
-    MODE_NOTES,
+    CHOICES,
+    describe,
+    LANDSCAPES,
+    LANDSCAPE_LABELS,
+    normalizeLandscape,
     MAX_AGE_MS,
     TWILIGHT_MS,
     normalizeMode,

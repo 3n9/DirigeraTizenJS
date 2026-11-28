@@ -91,6 +91,7 @@ const settings = { location: 'Vilnius' };
 const weather = (extra, current) =>
     Object.assign({ location: 'Vilnius', fetchedAt: now - 60000, forecast: forecast({}, current) }, extra);
 assert.deepStrictEqual(Wallpaper.sceneOf(settings, weather({}, { code: 63 }), now), {
+    landscape: 'forest',
     condition: 'rain',
     light: { level: 1, phase: 'day', arc: 0.55 } // noon is 5.5 of the day's 10 hours of light
 });
@@ -108,22 +109,46 @@ assert.strictEqual(
     "a changed location stops using the previous location's weather at once"
 );
 assert.deepStrictEqual(Wallpaper.sceneOf({ location: '' }, weather({}, { code: 63 }), now), {
+    landscape: 'forest',
     condition: 'neutral',
     light: { level: 0.5, phase: 'twilight', arc: 0.5 }
 });
 assert.strictEqual(Wallpaper.sceneOf(settings, null, now).condition, 'neutral');
 assert.strictEqual(Wallpaper.sceneOf(settings, weather({ forecast: null }), now).condition, 'neutral', 'still loading');
 
+// The landscape: Forest unless the city is chosen; unknown values are the forest.
+assert.strictEqual(Wallpaper.sceneOf({ ...settings, wallpaperScene: 'city' }, weather(), now).landscape, 'city');
+['', 'beach', null, 7].forEach(value => assert.strictEqual(Wallpaper.normalizeLandscape(value), 'forest'));
+assert.strictEqual(Wallpaper.describe({ wallpaperMode: 'animated', wallpaperScene: 'city' }), 'Cityscape · Animated');
+assert.strictEqual(Wallpaper.describe({ wallpaperMode: 'static' }), 'Forest · Static');
+assert.strictEqual(Wallpaper.describe({ wallpaperMode: 'off', wallpaperScene: 'city' }), 'Off');
+assert.deepStrictEqual(
+    Wallpaper.CHOICES.map(choice => choice.mode + ' ' + choice.landscape),
+    ['off null', 'static forest', 'animated forest', 'static city', 'animated city'],
+    'Settings offers Off, then each landscape still and moving'
+);
+
 // The browser preview's fixed scenes.
 assert.deepStrictEqual(Wallpaper.parseOverride('?scene=snow,dusk'), { condition: 'snow', phase: 'dusk' });
 assert.deepStrictEqual(Wallpaper.parseOverride('?a=1&scene=storm'), { condition: 'storm', phase: 'day' });
 assert.strictEqual(Wallpaper.parseOverride('?scene=lightning,night'), null);
+assert.deepStrictEqual(Wallpaper.parseOverride('?scene=rain,night,city'), {
+    condition: 'rain',
+    phase: 'night',
+    landscape: 'city'
+});
+assert.strictEqual(
+    Wallpaper.sceneOf({ wallpaperScene: 'forest' }, null, now, { condition: 'clear', phase: 'day', landscape: 'city' })
+        .landscape,
+    'city',
+    'a preview scene can pick the landscape'
+);
 assert.strictEqual(Wallpaper.parseOverride(''), null);
 assert.deepStrictEqual(Wallpaper.sceneOf({}, null, now, { condition: 'fog', phase: 'night' }).condition, 'fog');
 
 // ---------- drawing ----------
-const draw = (condition, phase) =>
-    Wallpaper.render(Wallpaper.sceneOf({}, null, now, { condition, phase }), Themes.get('midnight').colors);
+const draw = (condition, phase, landscape) =>
+    Wallpaper.render(Wallpaper.sceneOf({}, null, now, { condition, phase, landscape }), Themes.get('midnight').colors);
 assert.strictEqual(draw('clear', 'day').precip, null);
 assert.deepStrictEqual(draw('rain', 'day').precip, { kind: 'rain', opacity: 0.3 });
 assert.deepStrictEqual(draw('snow', 'night').precip, { kind: 'snow', opacity: 0.55 });
@@ -140,54 +165,50 @@ assert(
 assert(draw('fog', 'day').fog > 0.8);
 assert.strictEqual(draw('clear', 'dawn').sun.x, 10, 'the sun rises on the left');
 assert.strictEqual(draw('clear', 'dusk').sun.x, 90, 'and sets on the right');
+assert.strictEqual(draw('clear', 'night').windows, 0, 'the forest has no windows');
+assert.strictEqual(draw('clear', 'night', 'city').windows, 0.85, 'city windows are lit at night');
+assert.strictEqual(draw('clear', 'day', 'city').windows, 0, 'and dark by day');
+assert(draw('clear', 'dusk', 'city').windows > 0, 'and come on at dusk');
+assert.notStrictEqual(draw('clear', 'day', 'city').colors.front, draw('clear', 'day').colors.front, 'city colours');
 
-// Every scene colour, for every theme, phase and condition, keeps the dashboard as readable as
-// the theme's own page (text 7:1, secondary and accent 4.5:1, focus 3:1, tiles and cards).
+// Every scene colour, for every theme, landscape, phase and condition, keeps the dashboard as
+// readable as the theme's own page (text 7:1, secondary and accent 4.5:1, focus 3:1, tiles and
+// cards).
 let checked = 0;
 Themes.themes.forEach(theme => {
     const parsed = Wallpaper.themeColors(theme.colors);
-    ['night', 'dawn', 'day', 'dusk', 'twilight'].forEach(phase =>
-        Object.keys(conditions).forEach(condition => {
-            const drawn = Wallpaper.render(Wallpaper.sceneOf({}, null, now, { condition, phase }), theme.colors);
-            Object.keys(drawn.colors).forEach(name => {
-                checked++;
-                assert(
-                    Wallpaper.readable(Wallpaper.parse(drawn.colors[name]), parsed),
-                    theme.id +
-                        ' ' +
-                        condition +
-                        ' ' +
-                        phase +
-                        ': ' +
-                        name +
-                        ' ' +
-                        drawn.colors[name] +
-                        ' is not readable'
-                );
-            });
-        })
+    Wallpaper.LANDSCAPES.forEach(landscape =>
+        ['night', 'dawn', 'day', 'dusk', 'twilight'].forEach(phase =>
+            Object.keys(conditions).forEach(condition => {
+                const scene = Wallpaper.sceneOf({}, null, now, { condition, phase, landscape });
+                const drawn = Wallpaper.render(scene, theme.colors);
+                Object.keys(drawn.colors).forEach(name => {
+                    checked++;
+                    const where = [theme.id, landscape, condition, phase].join(' ');
+                    assert(
+                        Wallpaper.readable(Wallpaper.parse(drawn.colors[name]), parsed),
+                        where + ': ' + name + ' ' + drawn.colors[name] + ' is not readable'
+                    );
+                });
+            })
+        )
     );
 });
 
-// And the scene stays visible: clouds and forest apart on every theme by day and night, including
-// light themes, whose dark text leaves little room below their page colour.
+// And the scene stays visible: clouds and the front layer apart on every theme and landscape by
+// day and night, including light themes, whose dark text leaves little room below their page.
 Themes.themes.forEach(theme =>
-    ['day', 'night'].forEach(phase => {
-        const c = Wallpaper.render(
-            Wallpaper.sceneOf({}, null, now, { condition: 'clear', phase }),
-            theme.colors
-        ).colors;
-        const apart = Wallpaper.contrast(Wallpaper.parse(c.cloud), Wallpaper.parse(c.forest));
-        assert(
-            apart >= 1.04,
-            theme.id + ' ' + phase + ': clouds and forest are almost the same (' + apart.toFixed(3) + ')'
-        );
-        if (theme.light)
-            assert(
-                c.sky !== theme.colors.base && c.forest !== c.sky,
-                theme.id + ' ' + phase + ': the landscape is drawn'
-            );
-    })
+    Wallpaper.LANDSCAPES.forEach(landscape =>
+        ['day', 'night'].forEach(phase => {
+            const scene = Wallpaper.sceneOf({}, null, now, { condition: 'clear', phase, landscape });
+            const c = Wallpaper.render(scene, theme.colors).colors;
+            const where = [theme.id, landscape, phase].join(' ');
+            const apart = Wallpaper.contrast(Wallpaper.parse(c.cloud), Wallpaper.parse(c.front));
+            assert(apart >= 1.04, where + ': clouds and front are almost the same (' + apart.toFixed(3) + ')');
+            if (theme.light)
+                assert(c.sky !== theme.colors.base && c.front !== c.sky, where + ': the landscape is drawn');
+        })
+    )
 );
 
 console.log('Wallpaper tests passed (' + checked + ' scene colours checked)');

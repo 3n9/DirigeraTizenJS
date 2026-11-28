@@ -32,7 +32,7 @@ function settingsRows(state) {
             id: 'wallpaper',
             section: 'Home screen',
             title: 'Wallpaper',
-            detail: Wallpaper.MODE_LABELS[settings.wallpaperMode || 'off'] + ' · illustrated background on Home',
+            detail: Wallpaper.describe(settings) + ' · illustrated background on Home',
             opens: true
         },
         {
@@ -220,6 +220,15 @@ function pageRows(page, state, view, now) {
     return Tiles.buildTiles(state); // home
 }
 
+// Whether a wallpaper choice is the one in use (Off matches whatever landscape is kept).
+const isChosen = (settings, choice) => {
+    const mode = Wallpaper.normalizeMode(settings.wallpaperMode);
+    return (
+        mode === choice.mode &&
+        (mode === 'off' || Wallpaper.normalizeLandscape(settings.wallpaperScene) === choice.landscape)
+    );
+};
+
 // The Settings section opened by the row at `index`, if any.
 function settingsSection(state, index) {
     const row = settingsRows(state)[index];
@@ -241,13 +250,16 @@ function panelTree(state, view) {
     const section = view.page === 'settings' && view.region === 'panel' ? settingsSection(state, view.rowIndex) : null;
     if (section === 'theme') return Themes.buildCards(settings.theme);
     if (section === 'wallpaper')
-        return Wallpaper.MODES.map(mode => ({
-            key: 'wallpaper-' + mode,
+        return Wallpaper.CHOICES.map(choice => ({
+            key: 'wallpaper-' + choice.mode + '-' + choice.landscape,
             kind: 'choice',
-            wallpaperMode: mode,
-            title: Wallpaper.MODE_LABELS[mode],
-            detail: Wallpaper.MODE_NOTES[mode],
-            selected: (settings.wallpaperMode || 'off') === mode
+            wallpaperMode: choice.mode,
+            wallpaperScene: choice.landscape,
+            title: choice.landscape
+                ? Wallpaper.LANDSCAPE_LABELS[choice.landscape] + ' · ' + Wallpaper.MODE_LABELS[choice.mode]
+                : Wallpaper.MODE_LABELS.off,
+            detail: choice.detail,
+            selected: isChosen(settings, choice)
         }));
     if (section !== 'clock') return [];
     return [
@@ -276,7 +288,11 @@ function panelTree(state, view) {
 function sectionStart(state, view) {
     const section = settingsSection(state, view.rowIndex);
     if (section === 'theme') return Themes.cardIndex(state.settings.theme);
-    if (section === 'wallpaper') return Math.max(0, Wallpaper.MODES.indexOf(state.settings.wallpaperMode));
+    if (section === 'wallpaper')
+        return Math.max(
+            0,
+            Wallpaper.CHOICES.findIndex(choice => isChosen(state.settings, choice))
+        );
     return 0;
 }
 

@@ -172,10 +172,155 @@ function snow(seed) {
     return svg(TILE, TILE, flakes.join(''), false);
 }
 
+// A city skyline standing on `base` (y): buildings `low`–`high` tall and `narrow`–`wide` across,
+// some with a stepped top, a spire or an antenna, filled down to the bottom. Returns the path and
+// the buildings (for windows).
+function skyline(seed, base, low, high, narrow, wide, gap) {
+    const next = random(seed);
+    const parts = [];
+    const buildings = [];
+    for (let x = -30; x < W + 30;) {
+        const width = narrow + next() * (wide - narrow);
+        const height = low + next() * (high - low);
+        const top = base - height;
+        const left = round(x);
+        const right = round(x + width);
+        parts.push(
+            'M' +
+                left +
+                ',' +
+                H +
+                ' L' +
+                left +
+                ',' +
+                round(top) +
+                ' L' +
+                right +
+                ',' +
+                round(top) +
+                ' L' +
+                right +
+                ',' +
+                H +
+                ' Z'
+        );
+        const roof = next();
+        if (roof < 0.25) {
+            // a stepped top
+            const inset = width * 0.2;
+            parts.push(
+                'M' +
+                    round(x + inset) +
+                    ',' +
+                    round(top + 1) +
+                    ' L' +
+                    round(x + inset) +
+                    ',' +
+                    round(top - height * 0.08) +
+                    ' L' +
+                    round(x + width - inset) +
+                    ',' +
+                    round(top - height * 0.08) +
+                    ' L' +
+                    round(x + width - inset) +
+                    ',' +
+                    round(top + 1) +
+                    ' Z'
+            );
+        } else if (roof < 0.37) {
+            // a spire
+            parts.push(
+                'M' +
+                    round(x + width * 0.35) +
+                    ',' +
+                    round(top + 1) +
+                    ' L' +
+                    round(x + width / 2) +
+                    ',' +
+                    round(top - height * 0.22) +
+                    ' L' +
+                    round(x + width * 0.65) +
+                    ',' +
+                    round(top + 1) +
+                    ' Z'
+            );
+        } else if (roof < 0.5) {
+            // an antenna
+            const mast = x + width * (0.3 + next() * 0.4);
+            parts.push(
+                'M' +
+                    round(mast - 1.5) +
+                    ',' +
+                    round(top + 1) +
+                    ' L' +
+                    round(mast - 1.5) +
+                    ',' +
+                    round(top - 28 - next() * 30) +
+                    ' L' +
+                    round(mast + 1.5) +
+                    ',' +
+                    round(top - 28) +
+                    ' L' +
+                    round(mast + 1.5) +
+                    ',' +
+                    round(top + 1) +
+                    ' Z'
+            );
+        }
+        buildings.push({ left: x, width, top });
+        x += width + next() * gap;
+    }
+    return { path: '<path d="' + parts.join(' ') + '"/>', buildings };
+}
+
+// Lit windows on buildings: small panes on a grid, about `share` of them lit.
+function windows(seed, buildings, base, share) {
+    const next = random(seed);
+    const panes = [];
+    buildings.forEach(building => {
+        for (let y = building.top + 14; y < base - 16; y += 22) {
+            for (let x = building.left + 10; x < building.left + building.width - 14; x += 18) {
+                if (next() < share)
+                    panes.push('<rect x="' + round(x) + '" y="' + round(y) + '" width="7" height="10"/>');
+            }
+        }
+    });
+    return panes.join('');
+}
+
+// Low buildings in front, on `base` (y), with the street below.
+function streetFront(seed, base) {
+    return (
+        skyline(seed, base, 40, 110, 60, 160, 30).path +
+        '<rect x="0" y="' +
+        round(base) +
+        '" width="' +
+        W +
+        '" height="' +
+        H +
+        '"/>'
+    );
+}
+
+const towers = skyline(71, 760, 160, 430, 50, 130, 12);
+const midrise = skyline(83, 830, 110, 280, 80, 190, 20);
+
 export const ART = {
-    far: svg(W, H, ridge(11, 600, 250, 10), true),
-    near: svg(W, H, ridge(27, 770, 150, 12), true),
-    forest: svg(W, H, forest(43, 860, 120), true),
+    // Each landscape: its far, near and front layers, and (the city) lit windows on the near one.
+    landscapes: {
+        forest: {
+            far: svg(W, H, ridge(11, 600, 250, 10), true),
+            near: svg(W, H, ridge(27, 770, 150, 12), true),
+            front: svg(W, H, forest(43, 860, 120), true),
+            windows: null
+        },
+        city: {
+            far: svg(W, H, towers.path, true),
+            near: svg(W, H, midrise.path, true),
+            front: svg(W, H, streetFront(97, 900), true),
+            windows: svg(W, H, windows(89, midrise.buildings, 900, 0.32), true)
+        }
+    },
     clouds: [
         clouds(101, 70, 170, 5, 220),
         clouds(202, 120, 280, 4, 320),

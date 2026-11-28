@@ -32,8 +32,16 @@ assert.deepStrictEqual(Model.normalize({}), {
     navigationSounds: false,
     navigationSoundLevel: 'medium',
     screenMovement: true,
-    wallpaperMode: 'off'
+    wallpaperMode: 'off',
+    wallpaperScene: 'forest'
 });
+assert.strictEqual(Model.normalize({ wallpaperScene: 'city' }).wallpaperScene, 'city');
+assert.strictEqual(
+    Model.normalize({ wallpaperScene: 'moon' }).wallpaperScene,
+    'forest',
+    'unknown landscapes are the forest'
+);
+assert.strictEqual(Model.publicState(Model.normalize({ wallpaperScene: 'city' })).wallpaperScene, 'city');
 assert.strictEqual(Model.normalize({ wallpaperMode: 'animated' }).wallpaperMode, 'animated');
 assert.strictEqual(Model.normalize({ wallpaperMode: 'video' }).wallpaperMode, 'off', 'unknown wallpaper modes are off');
 assert.strictEqual(Model.normalize({ wallpaperMode: { mode: 'static' } }).wallpaperMode, 'off');
@@ -258,13 +266,20 @@ assert.deepStrictEqual(
     ['timeFormat', 'showSeconds']
 );
 assert.deepStrictEqual(
-    panelTree(baseState, nodesView('settings', 'panel', 2)).map(node => [node.wallpaperMode, node.selected]),
+    panelTree(baseState, nodesView('settings', 'panel', 2)).map(node => [
+        node.title,
+        node.wallpaperMode,
+        node.wallpaperScene,
+        node.selected
+    ]),
     [
-        ['off', true],
-        ['static', false],
-        ['animated', false]
+        ['Off', 'off', null, true],
+        ['Forest · Static', 'static', 'forest', false],
+        ['Forest · Animated', 'animated', 'forest', false],
+        ['Cityscape · Static', 'static', 'city', false],
+        ['Cityscape · Animated', 'animated', 'city', false]
     ],
-    'the wallpaper section offers the three modes, the current one marked'
+    'the wallpaper section offers Off and each landscape still and moving, the current one marked'
 );
 assert.strictEqual(
     sectionStart(
@@ -273,6 +288,14 @@ assert.strictEqual(
     ),
     2,
     'the wallpaper section opens on the mode in use'
+);
+assert.strictEqual(
+    sectionStart(
+        { ...baseState, settings: { ...baseState.settings, wallpaperMode: 'animated', wallpaperScene: 'city' } },
+        nodesView('settings', 'content', 2)
+    ),
+    4,
+    'and on the landscape in use'
 );
 assert.strictEqual(
     panelTree(baseState, nodesView('settings', 'panel', 1)).length,
@@ -950,19 +973,27 @@ async function run() {
     assert.strictEqual(text('.panel h2'), 'Wallpaper');
     assert.deepStrictEqual(
         Array.from(document.querySelectorAll('.choice-row .option-title')).map(node => node.textContent),
-        ['Off', 'Static', 'Animated']
+        ['Off', 'Forest · Static', 'Forest · Animated', 'Cityscape · Static', 'Cityscape · Animated']
     );
     assert.strictEqual(text('.choice-row.focused .option-title'), 'Off', 'the section opens on the mode in use');
     assert.strictEqual(text('.choice-row.selected .choice-mark'), 'In use');
     assert(/Static/.test(text('#hint')) === false && /OK: use this wallpaper/.test(text('#hint')));
     await press(K.DOWN);
-    await press(K.ENTER); // Static
+    await press(K.DOWN);
+    await press(K.DOWN);
+    await press(K.ENTER); // Cityscape · Static
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperMode, 'static');
-    assert.strictEqual(text('.choice-row.selected .option-title'), 'Static');
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'city');
+    assert.strictEqual(text('.choice-row.selected .option-title'), 'Cityscape · Static');
+    await press(K.UP);
+    await press(K.UP);
+    await press(K.ENTER); // Forest · Static
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'forest');
+    assert.strictEqual(text('.choice-row.selected .option-title'), 'Forest · Static');
     assert.strictEqual($('.wallpaper'), null, 'the wallpaper only shows on Home');
     await press(K.BACK);
     assert.strictEqual($('.panel'), null, 'Back hides the Wallpaper section');
-    assert(/^Static · /.test(text('.row.focused .detail')));
+    assert(/^Forest · Static · /.test(text('.row.focused .detail')));
 
     await press(K.DOWN);
     assert.strictEqual($('.panel'), null, 'focusing Clock does not open it');
@@ -1461,6 +1492,11 @@ async function run() {
     };
     await chooseWallpaper(2);
     assert(wallpaper()[0].classList.contains('animated'), 'Animated, where the engine does not ask for less motion');
+    assert.strictEqual($('.wp-windows').style.display, 'none', 'the forest has no window layer');
+    await chooseWallpaper(4);
+    assert(wallpaper()[0].classList.contains('animated'));
+    assert.notStrictEqual($('.wp-windows').style.display, 'none', 'Cityscape draws its lit windows');
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'city');
     await chooseWallpaper(0);
     assert.strictEqual(wallpaper().length, 0, 'Off shows the theme background');
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperMode, 'off');

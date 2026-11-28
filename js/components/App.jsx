@@ -174,7 +174,7 @@ export function App({ store, platform }) {
     function applyNode(node) {
         if (!node) return;
         if (node.themeId) store.setTheme(node.themeId);
-        if (node.wallpaperMode) store.setWallpaperMode(node.wallpaperMode);
+        if (node.wallpaperMode) store.setWallpaper(node.wallpaperMode, node.wallpaperScene || undefined);
         if (node.clockOption === 'timeFormat') store.setTimeFormat(settings.timeFormat === '24' ? '12' : '24');
         if (node.clockOption === 'showSeconds') store.setShowSeconds(!settings.showSeconds);
     }

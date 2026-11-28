@@ -36,7 +36,8 @@ function normalize(saved) {
         navigationSoundLevel:
             ['low', 'medium', 'high'].indexOf(saved.navigationSoundLevel) >= 0 ? saved.navigationSoundLevel : 'medium',
         screenMovement: saved.screenMovement !== false,
-        wallpaperMode: Wallpaper.normalizeMode(saved.wallpaperMode)
+        wallpaperMode: Wallpaper.normalizeMode(saved.wallpaperMode),
+        wallpaperScene: Wallpaper.normalizeLandscape(saved.wallpaperScene)
     };
 }
 
@@ -54,7 +55,8 @@ function publicState(settings) {
         navigationSounds: settings.navigationSounds,
         navigationSoundLevel: settings.navigationSoundLevel,
         screenMovement: settings.screenMovement,
-        wallpaperMode: settings.wallpaperMode
+        wallpaperMode: settings.wallpaperMode,
+        wallpaperScene: settings.wallpaperScene
     };
 }
 

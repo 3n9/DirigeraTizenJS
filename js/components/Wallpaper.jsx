@@ -30,7 +30,8 @@ function paint(layers, drawn) {
     set(layers.glow, colors.horizon);
     set(layers.far, colors.far);
     set(layers.near, colors.near);
-    set(layers.forest, colors.forest);
+    set(layers.front, colors.front);
+    set(layers.windows, colors.windows, drawn.windows);
     set(layers.fog, colors.fog, Math.round(drawn.fog * 80) / 100);
     CLOUD_LAYERS.forEach(index => set(layers['cloud' + index], colors.cloud, drawn.clouds[index]));
     if (layers.sun) {
@@ -54,8 +55,9 @@ function paint(layers, drawn) {
     }
 }
 
-// The illustrated Home background: sky, sun or moon, four cloud layers, mountains, fog and a
-// forest, with rain or snow. Drawn behind the dashboard; never focused, never handles keys.
+// The illustrated Home background: sky, sun or moon, four cloud layers, then a forest (mountain
+// ridges and fir trees) or a cityscape (towers, lit mid-rise buildings and a street), with fog and
+// rain or snow. Drawn behind the dashboard; never focused, never handles keys.
 // mode: 'static' or 'animated'. override: a fixed scene for the browser preview.
 // onError(message): called once if the scene cannot be drawn; the theme background shows instead.
 export function Wallpaper({ mode, settings, weather, override, onError }) {
@@ -70,10 +72,11 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
     const forecast = weather && weather.forecast;
     const code = forecast && forecast.current ? forecast.current.code : null;
     const theme = settings.theme;
+    const landscape = override && override.landscape ? override.landscape : settings.wallpaperScene;
     const location = settings.location;
     const weatherLocation = weather ? weather.location : null;
     const fetchedAt = weather ? weather.fetchedAt : 0;
-    const overrideKey = override ? override.condition + ',' + override.phase : '';
+    const overrideKey = override ? [override.condition, override.phase, override.landscape].join(',') : '';
     useEffect(() => {
         if (failed) return undefined;
         let timer = null;
@@ -124,9 +127,10 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
         };
         // Redraws when what the scene depends on changes (the values themselves are read through
         // `latest`); device and clock updates do not.
-    }, [failed, theme, location, weatherLocation, fetchedAt, code, overrideKey]);
+    }, [failed, theme, landscape, location, weatherLocation, fetchedAt, code, overrideKey]);
 
     if (failed) return null;
+    const art = ART.landscapes[WallpaperScene.normalizeLandscape(landscape)];
     const keep = name => element => {
         layers.current[name] = element;
     };
@@ -144,10 +148,15 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
                     style={mask(ART.clouds[index])}
                 />
             ))}
-            <div ref={keep('far')} class="wp-layer wp-far" style={mask(ART.far)} />
+            <div ref={keep('far')} class="wp-layer wp-far" style={mask(art.far)} />
             <div ref={keep('fog')} class="wp-layer wp-fog" />
-            <div ref={keep('near')} class="wp-layer wp-near" style={mask(ART.near)} />
-            <div ref={keep('forest')} class="wp-layer wp-forest" style={mask(ART.forest)} />
+            <div ref={keep('near')} class="wp-layer wp-near" style={mask(art.near)} />
+            <div
+                ref={keep('windows')}
+                class="wp-layer wp-windows"
+                style={art.windows ? mask(art.windows) : { display: 'none' }}
+            />
+            <div ref={keep('front')} class="wp-layer wp-front" style={mask(art.front)} />
             <div ref={keep('precip')} class="wp-precip" data-kind="none" />
         </div>
     );

@@ -21,11 +21,14 @@ function create(core) {
         notice(Themes.fullLabel(name) + ' theme selected.');
     }
 
-    function setWallpaperMode(mode) {
+    // mode: off, static or animated; landscape: forest or city (kept as it is when omitted).
+    function setWallpaper(mode, landscape) {
         if (Wallpaper.MODES.indexOf(mode) < 0) return;
+        if (landscape !== undefined && Wallpaper.LANDSCAPES.indexOf(landscape) < 0) return;
         state.settings.wallpaperMode = mode;
+        if (landscape) state.settings.wallpaperScene = landscape;
         persist();
-        notice('Wallpaper: ' + Wallpaper.MODE_LABELS[mode] + '.');
+        notice('Wallpaper: ' + Wallpaper.describe(state.settings) + '.');
     }
 
     function setTimeFormat(format) {
@@ -73,7 +76,7 @@ function create(core) {
     return {
         setTitle,
         setTheme,
-        setWallpaperMode,
+        setWallpaper,
         setTimeFormat,
         setShowSeconds,
         setNavigationSounds,
