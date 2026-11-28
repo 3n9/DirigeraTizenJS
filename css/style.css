@@ -958,7 +958,16 @@ body.light {
 }
 .chart-rain {
     fill: var(--wx-rain);
-    opacity: 0.45;
+}
+.chart-rain-peak {
+    position: absolute;
+    margin-top: -0.95rem;
+    color: var(--wx-rain);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 0.9rem;
+    transform: translateX(-50%);
+    white-space: nowrap;
 }
 .chart-line {
     fill: none;

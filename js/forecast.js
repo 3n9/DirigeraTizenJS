@@ -213,6 +213,8 @@ function soonAlerts(forecast, nowMs, unit) {
 const CHART_TOP = 14; // % of the chart's height: the warmest hour
 const CHART_BOTTOM = 62; // the coldest hour
 const RAIN_HEIGHT = 30; // rain-chance bars rise up to this % from the bottom
+const RAIN_BAR_MIN = 10; // % chance below which an hour gets no bar
+const RAIN_HEAVY = 2; // mm in an hour at which a bar is drawn at full strength
 const LABEL_EVERY = 3; // hours between time labels
 const HOUR_MS = 3600000;
 // The temperature colours (°C) run from HEAT_HOT at the top of the gradient to HEAT_COLD at the
@@ -288,6 +290,7 @@ function flagBands(hours, step) {
 // context (optional): { days, now, utcOffset } — the daily forecast for sunrise and sunset, and
 // for today the time now (ms) and the place's offset (s), to mark now.
 // marks: now, sunrise and sunset on the time axis; hour labels too close to one are left out.
+// bars: rain chance as height and amount as strength; rainPeak: the likeliest hour's label, or null.
 // freezing: the y of 0 °C when the day crosses or touches it, otherwise null.
 function chart(hours, context) {
     const n = hours.length;
@@ -318,6 +321,21 @@ function chart(hours, context) {
             if (coldest < 0 || hour.temperature < hours[coldest].temperature) coldest = index;
         }
     });
+    // Rain: bar height is the chance, strength (opacity, 0–1) the amount; the likeliest hour is labelled.
+    const bars = hours.map((hour, index) => {
+        const chance = hour.precipitationProbability;
+        const shown = isNumber(chance) && chance >= RAIN_BAR_MIN;
+        const amount = isNumber(hour.precipitation) ? Math.min(1, hour.precipitation / RAIN_HEAVY) : 0.25;
+        return {
+            x: x(index),
+            height: shown ? (chance / 100) * RAIN_HEIGHT : 0,
+            chance: shown ? chance : 0,
+            strength: round4(0.4 + 0.5 * amount)
+        };
+    });
+    const peak = bars.reduce((best, bar) => (bar.chance > best.chance ? bar : best), bars[0]);
+    const rainPeak =
+        peak.chance >= RAIN_CHANCE_SHOWN ? { x: peak.x, y: 100 - peak.height, chance: Math.round(peak.chance) } : null;
     const mark = index => ({ x: x(index), y: y(hours[index].temperature), value: hours[index].temperature });
     const inside = value => value >= 0 && value <= 100;
     const marks = [];
@@ -338,10 +356,8 @@ function chart(hours, context) {
     return {
         step,
         points,
-        bars: hours.map((hour, index) => ({
-            x: x(index),
-            height: isNumber(hour.precipitationProbability) ? (hour.precipitationProbability / 100) * RAIN_HEIGHT : 0
-        })),
+        bars,
+        rainPeak,
         daylight: daylightBands(hours, step, options.days, position),
         labels: hours
             .map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))

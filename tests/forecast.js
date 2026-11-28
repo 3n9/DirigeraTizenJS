@@ -122,6 +122,25 @@ assert.deepStrictEqual(
     drawn.bars.map(bar => bar.height),
     [0, 15, 30, 0]
 );
+assert.deepStrictEqual(drawn.rainPeak, { x: 62.5, y: 70, chance: 100 }, 'the likeliest hour is labelled');
+const drizzle = Forecast.chart(
+    [5, 15, 15].map((chance, index) => ({
+        time: '2026-11-26T0' + index + ':00',
+        temperature: index,
+        precipitationProbability: chance,
+        precipitation: [0, 0.2, 3][index]
+    }))
+);
+assert.deepStrictEqual(
+    drizzle.bars.map(bar => [bar.height, bar.strength]),
+    [
+        [0, 0.4],
+        [4.5, 0.45],
+        [4.5, 0.9]
+    ],
+    'no bar under 10%; heavier rain draws a stronger bar'
+);
+assert.strictEqual(drizzle.rainPeak, null, 'a peak under 20% is not labelled');
 assert.deepStrictEqual(
     drawn.daylight.map(band => [band.x, band.width]),
     [[0, 25]],

@@ -88,6 +88,7 @@ export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
                             y={100 - bar.height}
                             width={barWidth}
                             height={bar.height}
+                            style={{ opacity: bar.strength }}
                         />
                     ) : null
                 )}
@@ -102,6 +103,11 @@ export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
                     {Temperature.short(mark.value, unit)}
                 </span>
             ))}
+            {drawn.rainPeak ? (
+                <span class="chart-rain-peak" style={{ left: drawn.rainPeak.x + '%', top: drawn.rainPeak.y + '%' }}>
+                    {drawn.rainPeak.chance + '%'}
+                </span>
+            ) : null}
             {drawn.freezing === null ? null : (
                 <span class="chart-freezing-label" style={{ top: drawn.freezing + '%' }}>
                     {Temperature.short(0, unit)}
