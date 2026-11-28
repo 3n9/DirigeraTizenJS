@@ -215,6 +215,10 @@ const CHART_BOTTOM = 62; // the coldest hour
 const RAIN_HEIGHT = 30; // rain-chance bars rise up to this % from the bottom
 const LABEL_EVERY = 3; // hours between time labels
 const HOUR_MS = 3600000;
+// The temperature colours (°C) run from HEAT_HOT at the top of the gradient to HEAT_COLD at the
+// bottom, so a colour means the same temperature on every day.
+const HEAT_HOT = 30;
+const HEAT_COLD = -10;
 const LABEL_GAP = 7.5; // % of the width an hour label keeps from the now and sun marks
 const TWILIGHT_HOURS = 0.5; // daylight fades in and out over this long either side of sunrise/sunset
 
@@ -344,6 +348,8 @@ function chart(hours, context) {
             .filter(label => label.hour % LABEL_EVERY === 0 && clear(label)),
         marks,
         // The 0 °C level, when the day's temperatures reach it from both sides.
+        // Where the temperature gradient starts and ends in the chart's y (often outside 0–100).
+        heat: { top: y(HEAT_HOT), bottom: y(HEAT_COLD) },
         freezing: coldestTemp <= 0 && warmestTemp >= 0 ? y(0) : null,
         warmest: mark(warmest),
         coldest: mark(coldest)

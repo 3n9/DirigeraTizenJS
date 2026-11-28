@@ -114,6 +114,11 @@ const frosty = Forecast.chart([
 ]);
 assert.strictEqual(frosty.freezing, 38, 'the 0° line sits between the coldest and warmest hour');
 assert.deepStrictEqual(
+    frosty.heat,
+    { top: 38 - 30 * 12, bottom: 38 + 10 * 12 },
+    "the colour gradient spans 30° to -10° on the chart's own scale (12 per degree here)"
+);
+assert.deepStrictEqual(
     drawn.bars.map(bar => bar.height),
     [0, 15, 30, 0]
 );

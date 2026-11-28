@@ -919,6 +919,36 @@ body.light {
     height: 100%;
     overflow: visible;
 }
+/* The temperature line's colours: 30, 20, 10, 0 and -10 °C. Light themes get darker tones. */
+body {
+    --heat-hot: #ff7b6b;
+    --heat-warm: #f5a54a;
+    --heat-mild: #e3d46c;
+    --heat-freezing: #8fd3f0;
+    --heat-cold: #8a9dff;
+}
+body.light {
+    --heat-hot: #c8453a;
+    --heat-warm: #b96d12;
+    --heat-mild: #857a0c;
+    --heat-freezing: #2a86b0;
+    --heat-cold: #4660cc;
+}
+.heat-hot {
+    stop-color: var(--heat-hot);
+}
+.heat-warm {
+    stop-color: var(--heat-warm);
+}
+.heat-mild {
+    stop-color: var(--heat-mild);
+}
+.heat-freezing {
+    stop-color: var(--heat-freezing);
+}
+.heat-cold {
+    stop-color: var(--heat-cold);
+}
 /* Daylight: a faint warm wash that fades in at sunrise and out at sunset; nights stay the panel. */
 .chart-day {
     opacity: 0.13;
@@ -932,7 +962,7 @@ body.light {
 }
 .chart-line {
     fill: none;
-    stroke: var(--theme-accent);
+    stroke: url(#chart-heat);
     stroke-width: 3;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;

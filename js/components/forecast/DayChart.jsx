@@ -4,6 +4,9 @@ import { placeClock } from './dates.js';
 import Forecast from '../../forecast.js';
 import Temperature from '../../temperature.js';
 
+// The temperature gradient, hot to cold (30 °C to -10 °C, every 10°); colours in css/style.css.
+const HEAT_STOPS = ['hot', 'warm', 'mild', 'freezing', 'cold'];
+
 // A mark on the time axis: now, or a sunrise or sunset with its time.
 function AxisMark({ mark, timeFormat }) {
     const style = { left: mark.x + '%' };
@@ -40,6 +43,18 @@ export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
         <div class="day-chart" aria-hidden="true">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
                 <defs>
+                    <linearGradient
+                        id="chart-heat"
+                        gradientUnits="userSpaceOnUse"
+                        x1="0"
+                        x2="0"
+                        y1={drawn.heat.top}
+                        y2={drawn.heat.bottom}
+                    >
+                        {HEAT_STOPS.map((name, index) => (
+                            <stop key={name} class={'heat-' + name} offset={index / (HEAT_STOPS.length - 1)} />
+                        ))}
+                    </linearGradient>
                     {drawn.daylight.map((band, index) => (
                         <linearGradient key={index} id={'chart-day-' + index}>
                             {band.stops.map(stop => (
