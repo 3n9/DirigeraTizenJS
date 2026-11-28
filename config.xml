@@ -3,7 +3,7 @@
     <tizen:application id="DrgTzJS001.DirigeraJS" package="DrgTzJS001" required_version="5.0"/>
     <content src="index.html"/>
     <icon src="icon.png"/>
-    <name>DirigeraJS</name>
+    <name>DirigeraTizen</name>
     <tizen:profile name="tv-samsung"/>
     <access origin="*" subdomains="true"/>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
