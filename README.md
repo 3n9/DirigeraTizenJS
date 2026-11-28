@@ -192,30 +192,100 @@ Without Tizen APIs the app labels itself **Sample data · browser preview** and 
 
 The mouse works too: click tabs, rows, tiles, scenes, the weather card, days and rooms, and scroll the details panel with the wheel.
 
-### Options
+### Wallpaper URL parameter
 
-| Option | What it does |
+The only supported URL parameter is **`scene`**. It fixes the wallpaper's weather and time of day, and optionally its landscape:
+
+```text
+http://127.0.0.1:8000/?scene=CONDITION,PHASE,LANDSCAPE
+```
+
+To see it:
+
+1. Run `npm run preview` and open the preview in your browser.
+2. In **Settings → Home screen → Wallpaper**, choose **Forest** or **Cityscape**, either **Static** or **Animated**. Wallpaper is **Off** by default; `scene` does not turn it on.
+3. Open one of these URLs and return to **Home**, where the wallpaper is shown:
+
+| Example | Wallpaper shown |
 |---|---|
-| `PREVIEW_PORT=8001 npm run preview` | Serves on another port (default 8000). |
-| `?scene=<condition>,<phase>[,<landscape>]` | Fixes the wallpaper's scene, e.g. `http://127.0.0.1:8000/?scene=snow,dusk,city`. Conditions: `clear`, `partly`, `overcast`, `fog`, `rain`, `snow`, `storm`, `neutral`. Phases: `night`, `dawn`, `day`, `dusk`, `twilight`. Landscapes: `forest`, `city` (without one, the landscape chosen in Settings). Wallpaper must be Static or Animated in Settings. |
-| `localStorage` `dirigerajs.preview.settings` | The preview's saved preferences, kept apart from the TV's: `title`, `location`, `theme`, `temperatureUnit`, `timeFormat`, `showSeconds`, `navigationSounds`, `navigationSoundLevel`, `screenMovement`, `wallpaperMode`, `wallpaperScene`. Set them from the browser console to open the app in a given state (example below). |
-| `localStorage` `dirigerajs.preview.cache.weather` | The cached sample forecast. Remove it to start the weather over. |
-| Reduced motion | Where the system asks for less motion (macOS: Accessibility → Display → Reduce motion; Chrome DevTools: Rendering → Emulate CSS media feature `prefers-reduced-motion`), an Animated wallpaper is drawn as Static. Turn it off to see the movement. |
-| Window size | The layout fills the window and adapts to narrower ones. For the TV's layout, use a 1920 × 1080 window or the DevTools device toolbar at that size. |
+| [`?scene=clear,day,forest`](http://127.0.0.1:8000/?scene=clear,day,forest) | Clear daytime sky above the low forest silhouette. |
+| [`?scene=rain,night,city`](http://127.0.0.1:8000/?scene=rain,night,city) | Rain at night above the city silhouette. |
+| [`?scene=snow,dusk,city`](http://127.0.0.1:8000/?scene=snow,dusk,city) | Snow at dusk above the city silhouette. |
+| [`?scene=partly,dawn`](http://127.0.0.1:8000/?scene=partly,dawn) | Partly cloudy dawn, using the landscape selected in Settings. |
+| [`?scene=storm`](http://127.0.0.1:8000/?scene=storm) | Storm in daytime, using the landscape selected in Settings. |
 
-Open the app in a given state, then reset it:
+Use lowercase values, separated by commas in this order:
+
+| Position | Accepted values | If omitted or invalid |
+|---|---|---|
+| `CONDITION` | `clear`, `partly`, `overcast`, `fog`, `rain`, `snow`, `storm`, `neutral` | Required. An unknown condition disables the override. |
+| `PHASE` | `night`, `dawn`, `day`, `dusk`, `twilight` | Defaults to `day`. |
+| `LANDSCAPE` | `forest`, `city` | Uses the landscape selected in Settings. To specify a landscape, include a phase first. |
+
+**`scene` changes only the wallpaper.** It does not change the weather widget's sample forecast, the clock, the selected city, or saved settings. It works in both Static and Animated mode and is ignored on the TV. Reload after editing the URL; remove `?scene=...` and reload to follow the sample weather and the computer's time again.
+
+There are no `?theme=`, `?city=` or `?mode=` parameters. Choose those preferences in Settings, or use the browser console as described below.
+
+### Saved preview preferences
+
+Preferences are stored in this browser under `localStorage['dirigerajs.preview.settings']`, separately from the TV's settings. Use **Settings** for normal changes. For a repeatable preview setup, these are the supported saved fields:
+
+| Field | Values | Default |
+|---|---|---|
+| `title` | Text, up to 16 characters; displayed in capitals. | `"DIRIGERA"` |
+| `location` | City name, optionally followed by a country after a comma. Labels the sample weather; it does not fetch live weather. | `""` |
+| `theme` | A theme ID from the JSON files in [themes/](themes/README.md), e.g. `"midnight"`, `"forest"`, `"catppuccin-latte"`. | `"midnight"` |
+| `wallpaperMode` | `"off"`, `"static"`, `"animated"`. | `"off"` |
+| `wallpaperScene` | `"forest"`, `"city"`. | `"forest"` |
+| `temperatureUnit` | `"C"`, `"F"`. | `"C"` |
+| `timeFormat` | `"12"`, `"24"` (strings). | `"12"` |
+| `showSeconds` | `true`, `false`. | `false` |
+| `screenMovement` | `true`, `false`; periodic dashboard movement to reduce burn-in. | `true` |
+| `navigationSounds` | `true`, `false`. | `false` |
+| `navigationSoundLevel` | `"low"`, `"medium"`, `"high"`. | `"medium"` |
+
+For example, paste this into the preview tab's **DevTools → Console**, then open a scene URL above. It keeps your other saved preferences:
 
 ```js
-// In the browser console:
 localStorage.setItem(
     'dirigerajs.preview.settings',
-    JSON.stringify({ location: 'Vilnius', theme: 'catppuccin-latte', wallpaperMode: 'animated', wallpaperScene: 'city' })
+    JSON.stringify({
+        ...JSON.parse(localStorage.getItem('dirigerajs.preview.settings') || '{}'),
+        location: 'Example city',
+        theme: 'catppuccin-latte',
+        wallpaperMode: 'animated',
+        wallpaperScene: 'city',
+        timeFormat: '24',
+        showSeconds: true
+    })
 );
 location.reload();
-
-localStorage.clear(); // back to the defaults (also clears the cached sample forecast)
-location.reload();
 ```
+
+To reset the preview's preferences and cached sample weather, and remove any scene override:
+
+```js
+localStorage.removeItem('dirigerajs.preview.settings');
+localStorage.removeItem('dirigerajs.preview.cache.weather');
+location.assign(location.pathname);
+```
+
+To refresh only the sample forecast, remove `dirigerajs.preview.cache.weather` and reload. Preferences belong to the exact browser origin: `localhost`, `127.0.0.1`, and different ports each have separate saved settings.
+
+### Server port, motion and screen size
+
+To use another port:
+
+```sh
+PREVIEW_PORT=8001 npm run preview
+# Open http://127.0.0.1:8001/ and use :8001 in the scene URLs above.
+```
+
+**Static versus Animated:** both use the same artwork and update with the weather and time of day. Static keeps clouds and precipitation still; Animated moves them and fades between updated scenery over 400 ms. A `scene` URL holds the chosen condition and phase fixed in either mode.
+
+If Animated appears still, check that the wallpaper is visible on Home and that the system is not requesting **reduced motion**. On macOS, check **Accessibility → Display → Reduce motion**; in Chrome DevTools, check **Rendering → Emulate CSS media feature prefers-reduced-motion**. A reduce-motion preference makes Animated behave as Static.
+
+For the TV layout, set the browser's **viewport** to **1920 × 1080**, for example with the DevTools device toolbar. The layout also adapts to smaller viewports.
 
 ### Developer checks
 
