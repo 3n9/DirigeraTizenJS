@@ -153,7 +153,7 @@ Settings → Home screen → Wallpaper puts an illustrated landscape behind the 
 - **Behaviour:** the wallpaper shows only behind the Home dashboard (not other pages, the expanded forecast or a light's settings), never takes focus, and pauses while the app is hidden. Animated fades between completed scenery bitmaps over 400 ms, then releases the outgoing surface. Static, returning to Home, resuming and resizing switch at once. Clouds and precipitation move only in Animated mode; their colours switch without repainting through a long colour transition. Where the engine reports a reduced-motion preference, Animated draws as Static. If it cannot be drawn, the theme background stays and one error is logged.
 - **Rendering:** the sky, sun/moon, low landscape and dim city windows are composed into one SVG and rasterized into a canvas at the viewport size only when the scene changes. One cached bitmap survives leaving Home and returning. Two narrow cloud bands and one tiled precipitation layer move with CSS transforms; invisible layers stop rendering and animating. Obsolete image decodes are cancelled, replaced bitmaps are released, and a resize redraws at the new viewport size. No images are downloaded.
 
-In the browser preview, `?scene=<condition>,<phase>[,<landscape>]` fixes the scene for checking a look (see [Options](#options)).
+In the browser preview, `?scene=<condition>,<phase>[,<landscape>]` fixes the scene for checking a look (see [Wallpaper URL parameter](#wallpaper-url-parameter)).
 
 **Measuring on the TV.** Build with `npm run build -- --sourcemap`, install, and attach the TV's remote Web Inspector. With Animated on Home, record 10 minutes in the Performance panel while pressing arrows across the tiles every few seconds: the time from each key event to the focus outline's paint should stay under 100 ms, and frames should hold about 30 fps or better without long stalls. Repeat with Wallpaper Off for comparison. Then move between Home, Settings and the expanded forecast at least 20 times and take heap snapshots after warm-up and after 30 minutes: there should be at most one `.wallpaper` element, one wallpaper interval and no growth that remains after garbage collection. These measurements have not been taken on a TV yet; record the results here when they are.
 
@@ -292,7 +292,25 @@ For the TV layout, set the browser's **viewport** to **1920 × 1080**, for examp
 - The preview loads `preact/debug`, so Preact reports mistakes (bad keys, hook misuse, invalid nesting) in the browser console. The TV build leaves it out; `tests/ui.js` checks that.
 - `index.html` loads Samsung's TV APIs from `$WEBAPIS/webapis/webapis.js`, a path only the TV resolves. The preview server answers it with an empty script, so the console stays clean; the app runs without those APIs in the browser.
 
-## Build and install
+## Download, build and install
+
+### Download a release
+
+Published builds are available on this repository's **Releases** page. Download the `.wgt` package and its matching `.wgt.sha256` file. Builds marked **Pre-release** are betas for testing; read their release notes for known limitations.
+
+Release filenames include the version, for example `DirigeraJS-v0.4.0-beta-unsigned.wgt`. Before signing, verify its checksum from the download folder (replace the example filename with your download):
+
+```sh
+# Linux
+sha256sum --check DirigeraJS-v0.4.0-beta-unsigned.wgt.sha256
+
+# macOS
+shasum -a 256 -c DirigeraJS-v0.4.0-beta-unsigned.wgt.sha256
+```
+
+Verification should report the WGT filename followed by `OK`. Packages are unsigned and need signing for your TV before installation. See the requirements under [Build from source and install](#build-from-source-and-install). If no release is available, use a [GitHub Actions build](#download-a-github-actions-build) or build from source.
+
+### Build from source and install
 
 ```sh
 npm install     # once
@@ -328,46 +346,7 @@ shasum -a 256 -c DirigeraJS.wgt.sha256
 
 Verification should report `DirigeraJS.wgt: OK`. These are workflow artifacts retained according to the repository's artifact policy. Signing and installation still follow the requirements above.
 
-### Versioned GitHub releases
-
-The version command updates `package.json`, both project-version entries in `package-lock.json`, and the widget version in `config.xml` together. It accepts `patch`, `minor`, `major` or an explicit version. `npm run version:check` validates the current values.
-
-The command requires a strictly higher numeric version, checks Tizen's limits (major/minor up to 255, patch up to 65535), and rejects existing version drift. It changes files only: it does not commit, tag or push. Regular builds also reject mismatched project versions.
-
-The **Versioned release** workflow runs when a tag beginning with `v` is pushed. Supported tags are `vX.Y.Z` for stable releases and `vX.Y.Z-beta` or `vX.Y.Z-beta.N` for prereleases. The numeric part must match all project version fields. Tizen's package version stays numeric; each changed distributed build needs a higher numeric version, even if it is another beta. Changing only the beta suffix does not give the TV a new package version.
-
-After the workflow files are on GitHub, prepare and publish a first beta as follows (choose an unused version higher than the current one):
-
-```sh
-npm run version:bump -- 0.4.0
-npm run version:check
-git add package.json package-lock.json config.xml
-git commit -m "Prepare 0.4.0 beta"
-git tag -a v0.4.0-beta -m "0.4.0 beta"
-git push origin main
-git push origin v0.4.0-beta
-```
-
-For a later beta, use a higher numeric version, such as `0.4.1` with tag `v0.4.1-beta`. For stable, follow the same sequence with a higher version such as `0.5.0` and tag `v0.5.0`.
-
-For each tag, the workflow:
-
-1. Validates the tag against the npm and Tizen metadata.
-2. Runs the full tests, including the WGT build and license checks.
-3. Checks the embedded WGT version and prepares an unchanged copy of the tested bytes with a versioned filename and SHA-256 checksum.
-4. Transfers those files to a separate publishing job, which verifies the checksum and creates a GitHub release with generated release notes. Beta tags are marked as prereleases and are not marked Latest.
-
-For `v0.4.0-beta`, the release assets are `DirigeraJS-v0.4.0-beta-unsigned.wgt` and `DirigeraJS-v0.4.0-beta-unsigned.wgt.sha256`. Download them from the repository's **Releases** page and verify the checksum before signing. Packages remain unsigned. Published releases are not overwritten by rerunning the workflow; use a new version/tag for changed packages.
-
-To check or prepare assets locally without publishing, after updating the version:
-
-```sh
-npm run release:check -- v0.4.0-beta
-npm run build
-npm run release:prepare -- v0.4.0-beta
-```
-
-The prepared files appear in `build/release/`. The preparation step rejects stale or signed packages and missing license notices. Only the publishing job receives `contents: write`; it uses GitHub's workflow token and needs no personal access token or TV signing certificate.
+For maintainers: [versioning and release publishing](RELEASING.md).
 
 ## Runtime targets
 
