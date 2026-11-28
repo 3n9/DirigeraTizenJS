@@ -441,7 +441,8 @@ assert.strictEqual(treeKey(3, K.BACK).view.region, 'content');
 // Built at the start of run(): the build uses a plugin (themes/), which needs esbuild's async API.
 let bundle = '';
 async function buildBundle() {
-    bundle = (await esbuild.build(bundleOptions({ write: false }))).outputFiles[0].text;
+    const outputs = (await esbuild.build(bundleOptions({ write: false }))).outputFiles;
+    bundle = outputs.find(file => /\.js$/.test(file.path)).text; // app.css (the theme styles) is beside it
     espree.parse(bundle, { ecmaVersion: 2018, sourceType: 'script' }); // Chrome 63 parses ES2018 syntax
     assert(
         !bundle.includes('Invalid type passed to createElement'),

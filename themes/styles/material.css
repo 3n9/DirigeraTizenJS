@@ -1,0 +1,15 @@
+/* Material: tonal surfaces on a plain page, pill tabs, large rounded cards that grow on focus. */
+.style-material {
+    --radius: 1.2rem;
+    --radius-small: 0.9rem;
+    --tab-radius: 2rem;
+    --lift: scale(1.03);
+    background: var(--theme-base);
+}
+.style-material .topbar {
+    background: var(--theme-base);
+}
+.style-material .tab.selected {
+    background: var(--theme-tile-on);
+    color: var(--theme-tile-on-text);
+}

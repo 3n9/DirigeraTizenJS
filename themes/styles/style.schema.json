@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DirigeraTizen theme style",
+  "description": "A style's default colours. Its look is the .css file with the same name; the style's id is the file name. See themes/README.md.",
+  "type": "object",
+  "required": ["description", "colors"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": {
+      "description": "What the style looks like, and which colours a theme must give.",
+      "type": "string"
+    },
+    "colors": {
+      "description": "The colours this style fills in for its themes (the same names as a theme's colors).",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "base",
+          "glowA",
+          "glowB",
+          "surface",
+          "raised",
+          "border",
+          "text",
+          "muted",
+          "accent",
+          "success",
+          "danger",
+          "tileOn",
+          "tileOnText",
+          "focus"
+        ]
+      },
+      "additionalProperties": { "$ref": "../theme.schema.json#/definitions/color" }
+    }
+  }
+}

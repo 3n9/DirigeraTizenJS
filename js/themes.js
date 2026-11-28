@@ -1,7 +1,6 @@
 /* TV themes, loaded from the family files in themes/ (see themes/README.md). Each theme is a
-   palette plus a style (shape, focus and surface treatment, see the style-* rules in
-   css/style.css). The palettes are tuned for viewing from
-   across a room on an always-on screen; tests/themes.js checks the rules below for every theme:
+   palette plus a style (shape, focus and surface treatment, from themes/styles/). The palettes
+   are tuned for viewing from across a room on an always-on screen; tests/themes.js checks the rules below for every theme:
    - no pure white on pure black: body text stays a little softer than white, backgrounds are
      never #000 (smearing on VA panels, harsh halation for astigmatic eyes);
    - body text reaches 7:1 against every surface it sits on, smaller muted/accent/status text
@@ -16,8 +15,6 @@
 'use strict';
 
 const ThemeFiles = require('./theme-files.js');
-
-const STYLES = ['classic', 'metro', 'material', 'glass', 'soft'];
 
 // colors: base (page), glowA/glowB (background light sources), surface/raised (cards, selected
 // rows), border (card outlines, may be transparent), text, muted, accent (small text and
@@ -39,56 +36,14 @@ const COLOR_NAMES = [
     'focus'
 ];
 
-// The colours each style fills in, so a theme file lists only what it changes.
-const STYLE_COLORS = {
-    // Classic: the original look; the theme gives the page, glows, surfaces and the on tile.
-    classic: {
-        border: 'transparent',
-        text: '#e7ebf0',
-        muted: '#adb9c6',
-        accent: '#e9ab55',
-        success: '#b4d9bc',
-        danger: '#ff9a8d',
-        tileOnText: '#fbe9cc',
-        focus: '#e9ab55'
-    },
-    // Metro: flat, square, typographic. Near-black page, solid accent fill for "on" tiles and a
-    // light focus frame, as on the Xbox dashboard. The theme gives the accent and the on tile.
-    metro: {
-        base: '#121212',
-        glowA: '#121212',
-        glowB: '#121212',
-        surface: '#222222',
-        raised: '#333333',
-        border: 'transparent',
-        text: '#ececec',
-        muted: '#b8b8b8',
-        success: '#7fd18b',
-        danger: '#ff8a80',
-        tileOnText: '#f7f7f7',
-        focus: '#e6e6e6'
-    },
-    // Material 3 dark (tonal spot) schemes generated with @material/material-color-utilities
-    // from a seed colour: surface/surfaceContainer/surfaceContainerHighest, onSurface(Variant),
-    // primary and primaryContainer.
-    material: { border: 'transparent', success: '#a9d291', danger: '#ffb4ab' },
-    // Glass (tvOS-like): translucent light panes over a dark page lit by two soft colour glows.
-    // An "on" tile is tinted glass, the accent at 30% (not an opaque light pane, which glares on
-    // a dark screen that is always on).
-    glass: {
-        surface: 'rgba(255, 255, 255, 0.08)',
-        raised: 'rgba(255, 255, 255, 0.14)',
-        border: 'rgba(255, 255, 255, 0.14)',
-        text: '#f0f0f5',
-        muted: '#c4c7d4',
-        success: '#a6e3b8',
-        danger: '#ffaaa2',
-        tileOnText: '#f4f6fb',
-        focus: 'rgba(255, 255, 255, 0.8)'
-    },
-    // Soft: editor palettes; the theme gives every colour.
-    soft: { border: 'transparent' }
-};
+// The styles, from themes/styles/: each one's default colours (the colours it fills in, so a
+// theme file lists only what it changes). Its look is the .css file beside it.
+const styleFiles = ThemeFiles.loadStyles();
+const STYLES = Object.keys(styleFiles);
+const STYLE_COLORS = {};
+STYLES.forEach(style => {
+    STYLE_COLORS[style] = styleFiles[style].colors || {};
+});
 
 // A theme from its family file: style and light come from the family unless the theme sets
 // them, and the style fills in the colours the theme leaves out.

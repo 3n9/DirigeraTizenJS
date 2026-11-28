@@ -6,19 +6,33 @@
   "required": ["id", "label", "note", "order", "style", "themes"],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
     "id": {
       "description": "The family id, the same as the file name without .json.",
       "$ref": "#/definitions/id"
     },
-    "label": { "description": "The family name shown in the gallery.", "type": "string", "minLength": 1 },
-    "note": { "description": "A short line under the family name.", "type": "string" },
+    "label": {
+      "description": "The family name shown in the gallery.",
+      "type": "string",
+      "minLength": 1
+    },
+    "note": {
+      "description": "A short line under the family name.",
+      "type": "string"
+    },
     "order": {
       "description": "Where the family's line sits in the gallery (built-in families use 10, 20, ... 90; ties sort by id).",
       "type": "number"
     },
-    "style": { "$ref": "#/definitions/style" },
-    "light": { "description": "true for light themes (dimmed paper tones, for bright rooms).", "type": "boolean" },
+    "style": {
+      "$ref": "#/definitions/style"
+    },
+    "light": {
+      "description": "true for light themes (dimmed paper tones, for bright rooms).",
+      "type": "boolean"
+    },
     "themes": {
       "type": "array",
       "minItems": 1,
@@ -28,29 +42,82 @@
         "required": ["id", "label", "colors"],
         "additionalProperties": false,
         "properties": {
-          "id": { "description": "Unique across all families; saved as the TV's choice.", "$ref": "#/definitions/id" },
-          "label": { "description": "The theme's name in the gallery.", "type": "string", "minLength": 1 },
-          "style": { "$ref": "#/definitions/style" },
-          "light": { "type": "boolean" },
+          "id": {
+            "description": "Unique across all families; saved as the TV's choice.",
+            "$ref": "#/definitions/id"
+          },
+          "label": {
+            "description": "The theme's name in the gallery.",
+            "type": "string",
+            "minLength": 1
+          },
+          "style": {
+            "$ref": "#/definitions/style"
+          },
+          "light": {
+            "type": "boolean"
+          },
           "colors": {
             "description": "The colours this theme sets; the style fills in the rest (STYLE_COLORS in js/themes.js).",
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "base": { "description": "The page background.", "$ref": "#/definitions/color" },
-              "glowA": { "description": "The first soft background glow.", "$ref": "#/definitions/color" },
-              "glowB": { "description": "The second soft background glow.", "$ref": "#/definitions/color" },
-              "surface": { "description": "Cards and panels.", "$ref": "#/definitions/color" },
-              "raised": { "description": "Selected rows and raised cards.", "$ref": "#/definitions/color" },
-              "border": { "description": "Card outlines (may be transparent).", "$ref": "#/definitions/color" },
-              "text": { "description": "Body text.", "$ref": "#/definitions/color" },
-              "muted": { "description": "Secondary text.", "$ref": "#/definitions/color" },
-              "accent": { "description": "Small text and marks.", "$ref": "#/definitions/color" },
-              "success": { "description": "Good states.", "$ref": "#/definitions/color" },
-              "danger": { "description": "Warnings and errors.", "$ref": "#/definitions/color" },
-              "tileOn": { "description": "A device tile that is on.", "$ref": "#/definitions/color" },
-              "tileOnText": { "description": "Text on a tile that is on.", "$ref": "#/definitions/color" },
-              "focus": { "description": "The remote focus outline.", "$ref": "#/definitions/color" }
+              "base": {
+                "description": "The page background.",
+                "$ref": "#/definitions/color"
+              },
+              "glowA": {
+                "description": "The first soft background glow.",
+                "$ref": "#/definitions/color"
+              },
+              "glowB": {
+                "description": "The second soft background glow.",
+                "$ref": "#/definitions/color"
+              },
+              "surface": {
+                "description": "Cards and panels.",
+                "$ref": "#/definitions/color"
+              },
+              "raised": {
+                "description": "Selected rows and raised cards.",
+                "$ref": "#/definitions/color"
+              },
+              "border": {
+                "description": "Card outlines (may be transparent).",
+                "$ref": "#/definitions/color"
+              },
+              "text": {
+                "description": "Body text.",
+                "$ref": "#/definitions/color"
+              },
+              "muted": {
+                "description": "Secondary text.",
+                "$ref": "#/definitions/color"
+              },
+              "accent": {
+                "description": "Small text and marks.",
+                "$ref": "#/definitions/color"
+              },
+              "success": {
+                "description": "Good states.",
+                "$ref": "#/definitions/color"
+              },
+              "danger": {
+                "description": "Warnings and errors.",
+                "$ref": "#/definitions/color"
+              },
+              "tileOn": {
+                "description": "A device tile that is on.",
+                "$ref": "#/definitions/color"
+              },
+              "tileOnText": {
+                "description": "Text on a tile that is on.",
+                "$ref": "#/definitions/color"
+              },
+              "focus": {
+                "description": "The remote focus outline.",
+                "$ref": "#/definitions/color"
+              }
             }
           }
         }
@@ -58,10 +125,13 @@
     }
   },
   "definitions": {
-    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
     "style": {
-      "description": "The look: shapes, focus and surfaces (the style-* rules in css/style.css).",
-      "enum": ["classic", "metro", "material", "glass", "soft"]
+      "description": "The look: shapes, focus and surfaces (themes/styles/<style>.css), and the colours it fills in (themes/styles/<style>.json).",
+      "enum": ["classic", "glass", "material", "metro", "soft"]
     },
     "color": {
       "type": "string",

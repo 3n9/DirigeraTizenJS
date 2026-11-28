@@ -1,0 +1,37 @@
+/* Metro: flat and square, structure from type rather than boxes; a light focus frame. */
+.style-metro {
+    --radius: 0;
+    --radius-small: 0;
+    --tab-radius: 0;
+    --chip-radius: 0;
+    background: var(--theme-base);
+}
+.style-metro .topbar {
+    background: transparent;
+}
+.style-metro .tab {
+    font-size: 1.15rem;
+    text-transform: lowercase;
+}
+.style-metro .tab.selected {
+    background: transparent;
+    color: var(--theme-text);
+    font-weight: bold;
+}
+.style-metro .tab.focused {
+    background: transparent;
+}
+.style-metro #page-heading h1 {
+    font-size: 2.6rem;
+    font-weight: 300;
+    text-transform: lowercase;
+}
+.style-metro .tab.focused,
+.style-metro .row.focused,
+.style-metro .panel.focused,
+.style-metro .tile.focused,
+.style-metro .tree-node.focused,
+.style-metro .theme-card.focused,
+.style-metro .option-row.focused {
+    box-shadow: 0 0 0 2px var(--theme-focus);
+}

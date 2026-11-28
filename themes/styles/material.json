@@ -1,0 +1,9 @@
+{
+  "$schema": "./style.schema.json",
+  "description": "Material 3 dark (tonal spot) schemes generated with @material/material-color-utilities from a seed colour: tonal surfaces on a plain page, pill tabs, large rounded cards that grow on focus.",
+  "colors": {
+    "border": "transparent",
+    "success": "#a9d291",
+    "danger": "#ffb4ab"
+  }
+}

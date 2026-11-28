@@ -45,7 +45,11 @@ const path = require('path');
 const ThemeFiles = require('../js/theme-files.js');
 const schema = JSON.parse(fs.readFileSync(path.join(ThemeFiles.DIR, 'theme.schema.json'), 'utf8'));
 const themeSchema = schema.properties.themes.items;
-assert.deepStrictEqual(schema.definitions.style.enum, Themes.STYLES, 'the schema lists the styles in js/themes.js');
+if (schema.definitions.style.enum.join() !== Themes.STYLES.join())
+    failures.push(
+        'themes/theme.schema.json: definitions.style.enum must list the styles in themes/styles/, sorted: ' +
+            JSON.stringify(Themes.STYLES)
+    );
 assert.deepStrictEqual(
     Object.keys(themeSchema.properties.colors.properties),
     Themes.COLOR_NAMES,
@@ -54,6 +58,57 @@ assert.deepStrictEqual(
 assert.strictEqual(schema.properties.themes.maxItems, Themes.CARDS_PER_LINE, 'a family fills at most one gallery line');
 const ID = new RegExp(schema.definitions.id.pattern);
 const COLOR = new RegExp(schema.definitions.color.pattern);
+// The styles (themes/styles/): a .json file of default colours and a .css file of rules that
+// apply only under the style's own body class.
+const styleSchema = JSON.parse(fs.readFileSync(path.join(ThemeFiles.STYLES_DIR, 'style.schema.json'), 'utf8'));
+assert.deepStrictEqual(
+    styleSchema.properties.colors.propertyNames.enum,
+    Themes.COLOR_NAMES,
+    'the style schema lists the colour names in js/themes.js'
+);
+const styleFiles = fs.readdirSync(ThemeFiles.STYLES_DIR);
+Themes.STYLES.forEach(style => {
+    const where = 'themes/styles/' + style;
+    const problem = text => failures.push(where + text);
+    if (!ID.test(style)) problem('.json: the file name must be lowercase words joined by hyphens');
+    const file = JSON.parse(fs.readFileSync(path.join(ThemeFiles.STYLES_DIR, style + '.json'), 'utf8'));
+    Object.keys(file).forEach(key => {
+        if (!styleSchema.properties[key]) problem('.json: unknown field "' + key + '"');
+    });
+    if (typeof file.description !== 'string' || !file.description) problem('.json: "description" must be text');
+    const colors = file.colors && typeof file.colors === 'object' ? file.colors : {};
+    if (colors !== file.colors) problem('.json: "colors" must be an object');
+    Object.keys(colors).forEach(color => {
+        if (Themes.COLOR_NAMES.indexOf(color) < 0) problem('.json: colors: unknown field "' + color + '"');
+        else if (!COLOR.test(colors[color]))
+            problem('.json: ' + color + ' "' + colors[color] + '" is not a valid colour');
+    });
+    if (styleFiles.indexOf(style + '.css') < 0) {
+        problem('.css is missing (a style needs both files)');
+        return;
+    }
+    const css = fs
+        .readFileSync(path.join(ThemeFiles.STYLES_DIR, style + '.css'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '');
+    const own = new RegExp('^\\.style-' + style + '(?![\\w-])');
+    (css.match(/[^{}]+(?=\{)/g) || []).forEach(selectors => {
+        if (/^\s*@/.test(selectors)) return;
+        selectors.split(',').forEach(selector => {
+            if (!own.test(selector.trim()))
+                problem(
+                    '.css: "' +
+                        selector.trim() +
+                        '" must start with .style-' +
+                        style +
+                        ', so it only affects this style'
+                );
+        });
+    });
+});
+styleFiles
+    .filter(name => /\.css$/.test(name) && Themes.STYLES.indexOf(name.replace(/\.css$/, '')) < 0)
+    .forEach(name => failures.push('themes/styles/' + name + ': has no .json file beside it'));
+
 const seen = {};
 ThemeFiles.names().forEach(name => {
     const where = 'themes/' + name;

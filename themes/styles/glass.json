@@ -1,0 +1,15 @@
+{
+  "$schema": "./style.schema.json",
+  "description": "tvOS-like translucent panes over two soft colour glows; focus lifts the pane. A tile that is on is tinted glass, the accent at 30% (an opaque light pane glares on a dark screen that is always on).",
+  "colors": {
+    "surface": "rgba(255, 255, 255, 0.08)",
+    "raised": "rgba(255, 255, 255, 0.14)",
+    "border": "rgba(255, 255, 255, 0.14)",
+    "text": "#f0f0f5",
+    "muted": "#c4c7d4",
+    "success": "#a6e3b8",
+    "danger": "#ffaaa2",
+    "tileOnText": "#f4f6fb",
+    "focus": "rgba(255, 255, 255, 0.8)"
+  }
+}

@@ -1,0 +1,23 @@
+/* Glass: translucent panes over two soft glows; focus lifts the pane towards the viewer. */
+.style-glass {
+    --radius: 1.4rem;
+    --radius-small: 1rem;
+    --tab-radius: 2rem;
+    --lift: scale(1.04);
+    background:
+        radial-gradient(ellipse at 12% 15%, var(--theme-glow-a) 0%, transparent 62%),
+        radial-gradient(ellipse at 88% 88%, var(--theme-glow-b) 0%, transparent 58%), var(--theme-base);
+}
+.style-glass .tile.focused,
+.style-glass .theme-card.focused {
+    box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, 0.5);
+}
+.style-glass .tile.focused:not(.on) {
+    background: var(--theme-raised);
+}
+/* The "on" colour is translucent, so the icon badge uses the solid accent instead. */
+.style-glass .tile.on .tile-icon,
+.style-glass .light-head .tile-icon.lit {
+    color: var(--theme-base);
+    background: var(--theme-accent);
+}

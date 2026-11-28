@@ -1,0 +1,18 @@
+{
+  "$schema": "./style.schema.json",
+  "description": "Flat, square and typographic, as on the Xbox dashboard: near-black page, a solid accent tile when a light is on, a light focus frame. Themes give the accent and the on tile.",
+  "colors": {
+    "base": "#121212",
+    "glowA": "#121212",
+    "glowB": "#121212",
+    "surface": "#222222",
+    "raised": "#333333",
+    "border": "transparent",
+    "text": "#ececec",
+    "muted": "#b8b8b8",
+    "success": "#7fd18b",
+    "danger": "#ff8a80",
+    "tileOnText": "#f7f7f7",
+    "focus": "#e6e6e6"
+  }
+}

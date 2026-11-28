@@ -1,0 +1,6 @@
+/* Soft (editor palettes): gentle radius, flat page. */
+.style-soft {
+    --radius: 0.7rem;
+    --radius-small: 0.5rem;
+    --tab-radius: 0.5rem;
+}

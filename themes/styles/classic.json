@@ -1,0 +1,14 @@
+{
+  "$schema": "./style.schema.json",
+  "description": "The original look: medium radius, flat page, a tinted tile when a light is on. Themes give the page, glows, surfaces and the on tile.",
+  "colors": {
+    "border": "transparent",
+    "text": "#e7ebf0",
+    "muted": "#adb9c6",
+    "accent": "#e9ab55",
+    "success": "#b4d9bc",
+    "danger": "#ff9a8d",
+    "tileOnText": "#fbe9cc",
+    "focus": "#e9ab55"
+  }
+}

@@ -11,7 +11,7 @@ html {
     font-size: 22px;
 }
 /* Colours come from js/themes.js (set on <body> as --theme-*; these defaults are Midnight).
-   Shapes and focus treatment come from the body's style-* class below. */
+   Shapes and focus treatment come from the body's style-* class (themes/styles/*.css). */
 body {
     --theme-base: #0b0e13;
     --theme-glow-a: #121b2a;
@@ -1779,92 +1779,6 @@ footer {
 .switch.on .knob::after {
     left: 1.6rem;
     background: var(--theme-tile-on-text);
-}
-
-/* ---------- styles ---------- */
-/* Metro: flat and square, structure from type rather than boxes; a light focus frame. */
-.style-metro {
-    --radius: 0;
-    --radius-small: 0;
-    --tab-radius: 0;
-    --chip-radius: 0;
-    background: var(--theme-base);
-}
-.style-metro .topbar {
-    background: transparent;
-}
-.style-metro .tab {
-    font-size: 1.15rem;
-    text-transform: lowercase;
-}
-.style-metro .tab.selected {
-    background: transparent;
-    color: var(--theme-text);
-    font-weight: bold;
-}
-.style-metro .tab.focused {
-    background: transparent;
-}
-.style-metro #page-heading h1 {
-    font-size: 2.6rem;
-    font-weight: 300;
-    text-transform: lowercase;
-}
-.style-metro .tab.focused,
-.style-metro .row.focused,
-.style-metro .panel.focused,
-.style-metro .tile.focused,
-.style-metro .tree-node.focused,
-.style-metro .theme-card.focused,
-.style-metro .option-row.focused {
-    box-shadow: 0 0 0 2px var(--theme-focus);
-}
-
-/* Material: tonal surfaces on a plain page, pill tabs, large rounded cards that grow on focus. */
-.style-material {
-    --radius: 1.2rem;
-    --radius-small: 0.9rem;
-    --tab-radius: 2rem;
-    --lift: scale(1.03);
-    background: var(--theme-base);
-}
-.style-material .topbar {
-    background: var(--theme-base);
-}
-.style-material .tab.selected {
-    background: var(--theme-tile-on);
-    color: var(--theme-tile-on-text);
-}
-
-/* Glass: translucent panes over two soft glows; focus lifts the pane towards the viewer. */
-.style-glass {
-    --radius: 1.4rem;
-    --radius-small: 1rem;
-    --tab-radius: 2rem;
-    --lift: scale(1.04);
-    background:
-        radial-gradient(ellipse at 12% 15%, var(--theme-glow-a) 0%, transparent 62%),
-        radial-gradient(ellipse at 88% 88%, var(--theme-glow-b) 0%, transparent 58%), var(--theme-base);
-}
-.style-glass .tile.focused,
-.style-glass .theme-card.focused {
-    box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, 0.5);
-}
-.style-glass .tile.focused:not(.on) {
-    background: var(--theme-raised);
-}
-/* The "on" colour is translucent, so the icon badge uses the solid accent instead. */
-.style-glass .tile.on .tile-icon,
-.style-glass .light-head .tile-icon.lit {
-    color: var(--theme-base);
-    background: var(--theme-accent);
-}
-
-/* Soft (editor palettes): gentle radius, flat page. */
-.style-soft {
-    --radius: 0.7rem;
-    --radius-small: 0.5rem;
-    --tab-radius: 0.5rem;
 }
 
 @media (max-width: 1100px) {
