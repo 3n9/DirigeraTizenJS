@@ -147,6 +147,66 @@ function contrast(a, b) {
     return (high + 0.05) / (low + 0.05);
 }
 
+// OKLCH (lightness, chroma, hue): toning and blending in it changes lightness and colourfulness
+// without the muddy greys that mixing two RGB colours gives.
+const toLinear = value => {
+    const c = value / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+};
+const toByte = value => 255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * Math.pow(value, 1 / 2.4) - 0.055);
+function oklch(rgb) {
+    const r = toLinear(rgb[0]);
+    const g = toLinear(rgb[1]);
+    const b = toLinear(rgb[2]);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+    const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return {
+        L: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        C: Math.sqrt(A * A + B * B),
+        h: Math.atan2(B, A)
+    };
+}
+function linearOf(L, C, h) {
+    const A = C * Math.cos(h);
+    const B = C * Math.sin(h);
+    const l = Math.pow(L + 0.3963377774 * A + 0.2158037573 * B, 3);
+    const m = Math.pow(L - 0.1055613458 * A - 0.0638541728 * B, 3);
+    const s = Math.pow(L - 0.0894841775 * A - 1.291485548 * B, 3);
+    return [
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+    ];
+}
+const inGamut = linear => linear.every(value => value >= -0.0005 && value <= 1.0005);
+// An OKLCH colour as RGB, with its chroma reduced until it fits the screen's colours.
+function rgbOf(color) {
+    const L = clamp(color.L, 0, 1);
+    let C = Math.max(0, color.C);
+    if (!inGamut(linearOf(L, C, color.h))) {
+        let low = 0;
+        let high = C;
+        for (let i = 0; i < 14; i++) {
+            const middle = (low + high) / 2;
+            if (inGamut(linearOf(L, middle, color.h))) low = middle;
+            else high = middle;
+        }
+        C = low;
+    }
+    return linearOf(L, C, color.h)
+        .map(value => clamp(toByte(clamp(value, 0, 1)), 0, 255))
+        .concat(1);
+}
+// Between two OKLCH colours (in Lab, so hues blend without passing through grey).
+function blend(a, b, t) {
+    const A = a.C * Math.cos(a.h) + (b.C * Math.cos(b.h) - a.C * Math.cos(a.h)) * t;
+    const B = a.C * Math.sin(a.h) + (b.C * Math.sin(b.h) - a.C * Math.sin(a.h)) * t;
+    return { L: a.L + (b.L - a.L) * t, C: Math.sqrt(A * A + B * B), h: Math.atan2(B, A) };
+}
+
 // The scene's own colours at night, twilight and day, before the theme tones them down.
 const SKY = {
     night: {
@@ -164,14 +224,14 @@ const SKY = {
     },
     twilight: {
         sky: '#2c3b6c',
-        horizon: '#e39a6c',
+        horizon: '#e88fa0', // rose rather than orange: darkened, orange turns brown
         far: '#5a4a70',
         near: '#352d4c',
         forest: '#1a1729',
         cloud: '#8a7192',
         sun: '#ffb072',
         moon: '#f2e8d2',
-        fog: '#b29ba3',
+        fog: '#a99bb8',
         rain: '#a2a9c2',
         snow: '#eef0f6'
     },
@@ -181,7 +241,7 @@ const SKY = {
         far: '#5d7898',
         near: '#3b5269',
         forest: '#1f3328',
-        cloud: '#f2f5f8',
+        cloud: '#eef3fa',
         sun: '#fff1b3',
         moon: '#f4f6fb',
         fog: '#d6dee5',
@@ -191,21 +251,29 @@ const SKY = {
 };
 const NAMES = Object.keys(SKY.day);
 
-// The scene's colours for a daylight level (0 night – 1 day) and a condition's greyness and
-// darkness, before the theme.
+// Colours that take their hue from the sky (with at least this share of its colourfulness), so
+// clouds, fog, rain and snow are never colourless grey.
+const SKY_TINTED = { cloud: 0.35, fog: 0.4, rain: 0.45, snow: 0.25 };
+
+// The scene's colours (OKLCH) for a daylight level (0 night – 1 day) and a condition's greyness
+// and darkness, before the theme. Grey weather lowers colourfulness and lightness but keeps the
+// hue: slate rather than mud.
 function rawColors(level, look) {
     const low = level < 0.5 ? SKY.night : SKY.twilight;
     const high = level < 0.5 ? SKY.twilight : SKY.day;
     const t = level < 0.5 ? level * 2 : (level - 0.5) * 2;
     const colors = {};
     NAMES.forEach(name => {
-        let rgb = mix(parse(low[name]), parse(high[name]), t);
+        const color = blend(oklch(parse(low[name])), oklch(parse(high[name])), t);
         if (name !== 'sun' && name !== 'moon') {
-            const grey = luminance(rgb) > 0.2 ? 200 : Math.round(Math.pow(luminance(rgb), 1 / 2.2) * 255);
-            rgb = mix(rgb, [grey, grey, grey, 1], look.grey);
-            rgb = mix(rgb, [0, 0, 0, 1], look.dark);
+            color.C *= 1 - look.grey * 0.65;
+            color.L *= 1 - look.dark * 0.5;
         }
-        colors[name] = rgb;
+        colors[name] = color;
+    });
+    Object.keys(SKY_TINTED).forEach(name => {
+        colors[name].h = colors.sky.h;
+        colors[name].C = Math.max(colors[name].C, colors.sky.C * SKY_TINTED[name]);
     });
     return colors;
 }
@@ -230,8 +298,9 @@ function readable(rgb, theme) {
     );
 }
 
-const PAPER_TINT = 0.75; // light themes: how much of the scene's own hue stays in a colour
+const PAPER_CHROMA = 0.8; // light themes: how much of the scene's colourfulness stays
 const PAPER_LIGHTEST = 0.7; // and how far towards white the lightest parts go (never white)
+const CHROMA_FADE = 0.45; // how much colourfulness fades as a colour is toned to the page
 
 // The darkest background a light theme's dark text, accent and focus stay readable on: its page
 // colour darkened as far as the contrast rules allow.
@@ -251,39 +320,39 @@ function paperFloor(theme) {
 // drawn in a band from the darkest readable tone up to a lighter paper tone instead. Within a
 // scene its colours keep their order from dark to light, spread over the band (`spread`: the
 // scene's darkest and lightest luminance, and how far up the band it reaches: less at night),
-// with a tint of their own hue. The page stays readable on every point of the band.
-function onPaper(rgb, theme, spread) {
-    const base = theme.parsed.base;
+// with their own hue. The page stays readable on every point of the band.
+function onPaper(color, theme, spread) {
     const low = theme.floor;
-    const high = luminance(mix(base, [255, 255, 255, 1], PAPER_LIGHTEST));
-    const position = spread.high > spread.low ? (luminance(rgb) - spread.low) / (spread.high - spread.low) : 0.5;
+    const high = luminance(mix(theme.parsed.base, [255, 255, 255, 1], PAPER_LIGHTEST));
+    const own = luminance(rgbOf(color));
+    const position = spread.high > spread.low ? (own - spread.low) / (spread.high - spread.low) : 0.5;
     const target = low + (high - low) * spread.reach * Math.pow(clamp(position, 0, 1), 0.6);
-    const tinted = mix(base, rgb, PAPER_TINT);
-    // Lighten (towards white) or darken (towards black) the tint to the target luminance.
-    const towards = luminance(tinted) < target ? [255, 255, 255, 1] : [0, 0, 0, 1];
+    const C = color.C * PAPER_CHROMA;
     let near = 0;
     let far = 1;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
         const middle = (near + far) / 2;
-        const value = luminance(mix(tinted, towards, middle));
-        if (towards[0] === 0 ? value > target : value < target) near = middle;
+        if (luminance(rgbOf({ L: middle, C, h: color.h })) < target) near = middle;
         else far = middle;
     }
-    return mix(tinted, towards, far);
+    return { L: far, C, h: color.h };
 }
 
-// A scene colour toned for the theme: on light themes placed on the paper band (onPaper); then
-// moved towards the page colour, at least MIN_TONE on dark themes, and further until everything
-// the dashboard draws on it stays readable.
-function toned(rgb, theme, spread) {
-    const base = theme.parsed.base;
+// A scene colour (OKLCH) toned for the theme: on light themes placed on the paper band
+// (onPaper); then its lightness moved towards the page colour's, at least MIN_TONE on dark
+// themes and further until everything the dashboard draws on it stays readable, keeping its hue
+// and most of its colourfulness. Returns RGB.
+function toned(color, theme, spread) {
     const paper = theme.light;
-    const start = paper ? onPaper(rgb, theme, spread) : rgb;
-    for (let step = paper ? 0 : MIN_TONE; step < 1; step += 0.05) {
-        const candidate = parse(hex(mix(start, base, step))); // checked as drawn: rounded to #rrggbb
+    const start = paper ? onPaper(color, theme, spread) : color;
+    const page = theme.base;
+    for (let step = paper ? 0 : MIN_TONE; step <= 1.0001; step += 0.05) {
+        const candidate = parse(
+            hex(rgbOf({ L: start.L + (page.L - start.L) * step, C: start.C * (1 - step * CHROMA_FADE), h: start.h }))
+        ); // checked as drawn: rounded to #rrggbb
         if (readable(candidate, theme)) return candidate;
     }
-    return base;
+    return theme.parsed.base;
 }
 
 // The theme's colours, parsed once.
@@ -292,7 +361,7 @@ function themeColors(colors) {
     Object.keys(colors).forEach(name => {
         parsed[name] = parse(colors[name]);
     });
-    const theme = { parsed, light: luminance(parsed.base) > 0.4 };
+    const theme = { parsed, base: oklch(parsed.base), light: luminance(parsed.base) > 0.4 };
     if (theme.light) theme.floor = paperFloor(theme);
     return theme;
 }
@@ -306,7 +375,7 @@ function render(scene, colors) {
     const theme = themeColors(colors);
     const raw = rawColors(light.level, look);
     // The landscape's range (not the sun, moon, rain or snow, which are accents on top of it).
-    const lights = ['sky', 'horizon', 'far', 'near', 'forest', 'cloud', 'fog'].map(name => luminance(raw[name]));
+    const lights = ['sky', 'horizon', 'far', 'near', 'forest', 'cloud', 'fog'].map(name => luminance(rgbOf(raw[name])));
     const spread = {
         low: Math.min.apply(null, lights),
         high: Math.max.apply(null, lights),
