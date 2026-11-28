@@ -1,11 +1,14 @@
-# Runs the checks on every pull request and push to main: lint, unit and UI tests, and the theme
-# rules (tests/themes.js), so a contributed theme that breaks them fails before review.
-name: Tests
+# Keep the exact WGT built and inspected by tests/licenses.js, after all checks pass.
+name: Tests and WGT
 
 on:
+    workflow_dispatch:
     pull_request:
     push:
         branches: [main]
+
+permissions:
+    contents: read
 
 jobs:
     test:
@@ -17,4 +20,20 @@ jobs:
                   node-version: 24
                   cache: npm
             - run: npm ci
-            - run: npm test
+            - name: Test and build WGT
+              run: npm test
+            - name: Generate and verify SHA-256 checksum
+              working-directory: build
+              run: |
+                  test -s DirigeraJS.wgt
+                  sha256sum DirigeraJS.wgt > DirigeraJS.wgt.sha256
+                  sha256sum --check DirigeraJS.wgt.sha256
+            - name: Upload WGT and checksum
+              uses: actions/upload-artifact@v7
+              with:
+                  name: DirigeraJS-unsigned-${{ github.run_number }}-${{ github.run_attempt }}
+                  path: |
+                      build/DirigeraJS.wgt
+                      build/DirigeraJS.wgt.sha256
+                  if-no-files-found: error
+                  compression-level: 0

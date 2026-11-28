@@ -299,13 +299,34 @@ npm install     # once
 npm run build   # build/DirigeraJS.wgt (unsigned)
 ```
 
-Sign and install `build/DirigeraJS.wgt` with apps2Samsung-cli, using the same certificate as before so updates keep the app's saved state.
+The generated WGT is unsigned and must be signed for your TV before installation. The local-file route in apps2Samsung-cli does not re-sign packages; supply it with an already signed WGT, or use a signing-capable installer. Keep the same author certificate when updating so the app's saved state survives.
 
 `scripts/build.js` assembles `build/app`: the UI bundle `app.js` (no source map; `node scripts/build.js --sourcemap` adds `app.js.map` for debugging with the TV's remote Web Inspector) plus `index.html`, `css/`, `icon.png`, `config.xml`, and the service with `shared/` as plain source. UI sources in `js/` and `node_modules` are not packaged.
 
 The package ID remains `DrgTzJS001`, so an update signed with the same certificate keeps the app's saved state. The TV will not install the unsigned WGT.
 
 The app stores the hub address, SHA-256 certificate pin, app title, location label, theme, wallpaper (mode and landscape), clock preferences, temperature unit, navigation sound preferences, and screen movement preference in its private `localStorage` under `dirigerajs.state`. An existing Midnight, Deep blue, or Forest wallpaper selection carries over to the new Theme setting. The bearer token is stored in the TV's [KeyManager secure repository](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/security/secure-key.md), not in `localStorage`. KeyManager provides platform protection; this app does not add a separate password prompt. Any old plaintext token is discarded on launch and is **not migrated**; pair once again after updating from version 0.2.0. If KeyManager is unavailable or saving fails, the app reports the error and does not fall back to plaintext storage. No personal location or hub address is included in source defaults.
+
+### Download a GitHub Actions build
+
+The **Tests and WGT** workflow runs on pushes to `main`, pull requests, and manually through **Actions → Tests and WGT → Run workflow**. After the full test suite passes, it uploads the exact WGT built and inspected by the licensing test, together with a SHA-256 checksum. A failed test or checksum step prevents the upload.
+
+Open a successful run and download **DirigeraJS-unsigned-<run number>-<attempt>** under **Artifacts**. Extract the ZIP to get:
+
+- `DirigeraJS.wgt` — unsigned TV package.
+- `DirigeraJS.wgt.sha256` — SHA-256 checksum of that WGT, with its filename.
+
+In the extracted folder, verify the package before signing:
+
+```sh
+# Linux
+sha256sum --check DirigeraJS.wgt.sha256
+
+# macOS
+shasum -a 256 -c DirigeraJS.wgt.sha256
+```
+
+Verification should report `DirigeraJS.wgt: OK`. These are workflow artifacts retained according to the repository's artifact policy. Signing and installation still follow the requirements above.
 
 ## Runtime targets
 
