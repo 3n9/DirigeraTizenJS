@@ -92,7 +92,7 @@ console.log('Forecast summary tests passed');
 
 // ---------- day panel ----------
 const hours = [0, 1, 2, 3].map(index => ({
-    time: '2026-11-26T' + ['21', '22', '23', '00'][index] + ':00',
+    time: (index === 3 ? '2026-11-27T00' : '2026-11-26T' + (21 + index)) + ':00',
     temperature: [2, 4, 3, null][index],
     isDay: index === 0,
     precipitationProbability: [0, 50, 100, null][index]
@@ -155,7 +155,7 @@ const sunDays = [{ date: '2026-11-26', sunrise: '2026-11-26T08:00', sunset: '202
 const sunBand = Forecast.chart(dayHours, { days: sunDays }).daylight;
 const slot = 100 / 14;
 assert.strictEqual(sunBand.length, 1);
-assert(Math.abs(sunBand[0].x - 1.5 * slot) < 1e-9, 'the fade starts half an hour before sunrise');
+assert(Math.abs(sunBand[0].x - 2 * slot) < 1e-9, 'the fade starts half an hour before sunrise');
 assert(Math.abs(sunBand[0].width - 9.5 * slot) < 1e-9, 'and ends half an hour after sunset');
 assert.deepStrictEqual(
     sunBand[0].stops.map(stop => stop.opacity),
@@ -174,16 +174,16 @@ const marked = Forecast.chart(dayHours, {
 assert.deepStrictEqual(
     marked.marks.map(mark => [mark.kind, Math.round(mark.x * 100) / 100]),
     [
-        ['now', Math.round(0.5 * slot * 100) / 100],
-        ['sunrise', Math.round(2 * slot * 100) / 100],
-        ['sunset', Math.round(10.5 * slot * 100) / 100]
+        ['now', Math.round(slot * 100) / 100],
+        ['sunrise', Math.round(2.5 * slot * 100) / 100],
+        ['sunset', Math.round(11 * slot * 100) / 100]
     ]
 );
 assert.strictEqual(marked.marks[1].time, '2026-11-26T08:00');
 assert.deepStrictEqual(
     marked.labels.map(label => label.hour),
-    [9, 12, 18],
-    '6 am sits on now and 3 pm beside sunset'
+    [12, 15, 18],
+    '6 am sits beside now and 9 am beside sunrise'
 );
 assert.deepStrictEqual(
     Forecast.chart(dayHours, { days: sunDays, now: Date.UTC(2026, 10, 26, 7, 50), utcOffset: 0 }).marks.map(
@@ -209,6 +209,38 @@ assert.deepStrictEqual(
     ]).labels.map(label => label.icon),
     ['weatherMoon', null],
     'hour labels carry the weather icon, when the hour has a code'
+);
+// A timestamp must occupy the same x whether it is a sample, label, now or a sun event.
+const midnightHours = [
+    { time: '2026-11-26T23:00', temperature: 1 },
+    { time: '2026-11-27T00:00', temperature: 2 },
+    { time: '2026-11-27T01:00', temperature: 3 }
+];
+const midnight = Forecast.chart(midnightHours, { now: Date.UTC(2026, 10, 26, 22), utcOffset: 7200 });
+assert.strictEqual(midnight.marks[0].x, midnight.points[1].x, 'now at local midnight aligns with the midnight sample');
+assert.strictEqual(
+    Forecast.chart(midnightHours).labels[0].x,
+    midnight.points[1].x,
+    'midnight label uses the same axis'
+);
+const fractional = Forecast.chart(midnightHours, { now: Date.UTC(2026, 10, 26, 22, 30), utcOffset: 7200 });
+assert(
+    Math.abs(fractional.marks[0].x - (fractional.points[1].x + fractional.points[2].x) / 2) < 1e-9,
+    'half past the hour is halfway between the matching samples'
+);
+const sunrise = Forecast.chart(dayHours, { days: sunDays });
+assert.strictEqual(
+    sunrise.marks.find(mark => mark.kind === 'sunrise').x,
+    sunrise.points[2].x,
+    'sunrise at 08:00 aligns with the 08:00 sample'
+);
+const gapped = Forecast.chart([midnightHours[0], midnightHours[2]], {
+    now: Date.UTC(2026, 10, 27),
+    utcOffset: 0
+});
+assert(
+    Math.abs(gapped.marks[0].x - (gapped.points[0].x + gapped.points[1].x) / 2) < 1e-9,
+    'missing hours preserve real time spacing'
 );
 assert.strictEqual(Forecast.chart(hours.slice(0, 1)), null);
 assert.strictEqual(Forecast.compass(225), 'SW');

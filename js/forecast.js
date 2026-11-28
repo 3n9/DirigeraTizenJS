@@ -245,7 +245,7 @@ function sunTimes(days) {
 
 function daylightBands(hours, step, days, position) {
     const sunOf = sunTimes(days);
-    if (!hours.every(hour => sunOf[hour.time.slice(0, 10)])) return flagBands(hours, step);
+    if (!hours.every(hour => sunOf[hour.time.slice(0, 10)])) return flagBands(hours, step, position);
     const fade = TWILIGHT_HOURS * step;
     const bands = [];
     Object.keys(sunOf).forEach(date => {
@@ -269,19 +269,24 @@ function daylightBands(hours, step, days, position) {
     return bands;
 }
 
-function flagBands(hours, step) {
+function flagBands(hours, step, position) {
     const runs = [];
     hours.forEach((hour, index) => {
         const last = runs[runs.length - 1];
         if (hour.isDay === false) return;
-        if (last && last.end === index - 1) last.end = index;
+        if (last && last.end === index - 1 && position(hour.time) - position(hours[last.end].time) <= step + 1e-9)
+            last.end = index;
         else runs.push({ start: index, end: index });
     });
     const solid = [
         { offset: 0, opacity: 1 },
         { offset: 1, opacity: 1 }
     ];
-    return runs.map(run => ({ x: run.start * step, width: (run.end - run.start + 1) * step, stops: solid }));
+    return runs.map(run => ({
+        x: position(hours[run.start].time) - step / 2,
+        width: position(hours[run.end].time) - position(hours[run.start].time) + step,
+        stops: solid
+    }));
 }
 
 // A day's hours as a chart in a 0–100 box (SVG viewBox and HTML overlay share it): the
@@ -306,12 +311,17 @@ function chart(hours, context) {
         low -= 1;
         high += 1;
     }
-    const step = 100 / n;
-    const x = index => (index + 0.5) * step;
-    const y = value => CHART_TOP + ((high - value) / (high - low)) * (CHART_BOTTOM - CHART_TOP);
-    // Where a place-local time falls: each hour fills its slot, from its start to the next hour.
+    // One timestamp axis for samples, labels, daylight and time markers. Half-hour margins
+    // keep the endpoint labels and rain bars inside the chart without shifting their timestamps.
     const first = Weather.placeTime(hours[0].time, 0);
-    const position = time => ((Weather.placeTime(time, 0) - first) / HOUR_MS) * step;
+    const last = Weather.placeTime(hours[n - 1].time, 0);
+    const span = last - first + HOUR_MS;
+    if (!isFinite(span) || span <= HOUR_MS) return null;
+    const step = (100 * HOUR_MS) / span;
+    const atTime = milliseconds => ((milliseconds - first + HOUR_MS / 2) / span) * 100;
+    const position = time => atTime(Weather.placeTime(time, 0));
+    const x = index => position(hours[index].time);
+    const y = value => CHART_TOP + ((high - value) / (high - low)) * (CHART_BOTTOM - CHART_TOP);
     const points = [];
     let warmest = -1;
     let coldest = -1;
@@ -342,7 +352,7 @@ function chart(hours, context) {
     const marks = [];
     const clear = label => marks.every(item => Math.abs(item.x - label.x) >= LABEL_GAP);
     if (isNumber(options.now) && isNumber(options.utcOffset)) {
-        const now = ((options.now - Weather.placeTime(hours[0].time, options.utcOffset)) / HOUR_MS) * step;
+        const now = atTime(options.now + options.utcOffset * 1000);
         if (inside(now)) marks.push({ kind: 'now', x: now });
     }
     // A sunrise or sunset right next to now is left out (the day facts list both times).

@@ -82,7 +82,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
         let timer = null;
         const draw = instant => {
             const element = root.current;
-            if (!element) return;
+            if (!element || document.hidden) return;
             try {
                 const { settings: now, weather: conditions, override: fixed } = latest.current;
                 const scene = WallpaperScene.sceneOf(now, conditions, Date.now(), fixed);
@@ -103,7 +103,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
         };
         const start = () => {
             clearInterval(timer);
-            timer = setInterval(() => draw(false), UPDATE_EVERY_MS);
+            timer = document.hidden ? null : setInterval(() => draw(false), UPDATE_EVERY_MS);
         };
         const visibility = () => {
             if (document.hidden) {
@@ -114,12 +114,16 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
             }
             if (root.current) root.current.removeAttribute('data-paused');
             draw(true); // the current scene, without replaying what was missed
+            shown.current = true;
             start();
         };
         // The first scene shows at once; a weather or location change blends (Animated mode).
-        draw(!shown.current);
-        shown.current = true;
-        start();
+        if (document.hidden) visibility();
+        else {
+            draw(!shown.current);
+            shown.current = true;
+            start();
+        }
         document.addEventListener('visibilitychange', visibility);
         return () => {
             clearInterval(timer);

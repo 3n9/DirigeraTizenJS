@@ -212,3 +212,106 @@ Themes.themes.forEach(theme =>
 );
 
 console.log('Wallpaper tests passed (' + checked + ' scene colours checked)');
+
+// Component lifecycle: refreshing weather while hidden must not restart background work.
+async function checkLifecycle() {
+    const path = require('path');
+    const esbuild = require('esbuild');
+    const { JSDOM } = require('jsdom');
+    const { bundleOptions } = require('../scripts/build.js');
+    const options = bundleOptions({
+        stdin: {
+            contents: `import { h, render } from 'preact';
+                import { Wallpaper } from './components/Wallpaper.jsx';
+                window.drawWallpaper = props => render(props ? h(Wallpaper, props) : null, document.body);`,
+            resolveDir: path.join(__dirname, '../js'),
+            loader: 'jsx'
+        },
+        write: false
+    });
+    delete options.entryPoints;
+    const output = await esbuild.build(options);
+    const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
+    const window = dom.window;
+    let hidden = true;
+    Object.defineProperty(window.document, 'hidden', { get: () => hidden });
+    let timerId = 0;
+    const timers = new Map();
+    window.setInterval = callback => {
+        timers.set(++timerId, callback);
+        return timerId;
+    };
+    window.clearInterval = id => timers.delete(id);
+    window.eval(output.outputFiles[0].text);
+    const settle = () => new Promise(resolve => setTimeout(resolve, 120));
+    const props = {
+        mode: 'animated',
+        settings: { location: 'Test city', theme: 'midnight' },
+        weather: {
+            location: 'Test city',
+            fetchedAt: Date.now(),
+            forecast: { utcOffset: 0, current: { code: 0, isDay: true }, daily: [] }
+        }
+    };
+    try {
+        window.drawWallpaper(props);
+        await settle();
+        const root = () => window.document.querySelector('.wallpaper');
+        assert.strictEqual(timers.size, 0, 'mounting while hidden starts no timer');
+        assert(root().hasAttribute('data-paused'), 'mounting while hidden pauses CSS motion');
+        assert.strictEqual(root().getAttribute('data-scene'), null, 'mounting while hidden does not render');
+        const rain = {
+            ...props,
+            weather: {
+                ...props.weather,
+                fetchedAt: props.weather.fetchedAt + 1,
+                forecast: { ...props.weather.forecast, current: { code: 63, isDay: true } }
+            }
+        };
+        window.drawWallpaper(rain);
+        await settle();
+        assert.strictEqual(timers.size, 0, 'a hidden weather update starts no timer');
+        assert.strictEqual(root().getAttribute('data-scene'), null);
+        const show = value => {
+            hidden = !value;
+            window.document.dispatchEvent(new window.Event('visibilitychange'));
+        };
+        show(true);
+        assert.strictEqual(timers.size, 1, 'resume starts exactly one timer');
+        assert.strictEqual(root().getAttribute('data-scene'), 'rain day', 'resume draws the newest conditions');
+        assert(!root().hasAttribute('data-paused'));
+        const queued = Array.from(timers.values())[0];
+        show(false);
+        assert.strictEqual(timers.size, 0, 'hiding stops the timer');
+        const snow = {
+            ...rain,
+            settings: { ...rain.settings, theme: 'forest' },
+            weather: {
+                ...rain.weather,
+                fetchedAt: rain.weather.fetchedAt + 1,
+                forecast: { ...rain.weather.forecast, current: { code: 73, isDay: true } }
+            }
+        };
+        window.drawWallpaper(snow);
+        await settle();
+        queued();
+        assert.strictEqual(timers.size, 0, 'hidden weather/theme updates do not restart timers');
+        assert.strictEqual(
+            root().getAttribute('data-scene'),
+            'rain day',
+            'hidden updates and queued callbacks do not draw'
+        );
+        show(true);
+        assert.strictEqual(root().getAttribute('data-scene'), 'snow day');
+        assert.strictEqual(timers.size, 1, 'resume after an update still starts only one timer');
+        window.drawWallpaper(null);
+        assert.strictEqual(timers.size, 0, 'unmount clears the remaining timer');
+    } finally {
+        window.close();
+    }
+    console.log('Wallpaper lifecycle tests passed');
+}
+checkLifecycle().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
