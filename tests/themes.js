@@ -38,6 +38,75 @@ function contrast(a, b) {
 const failures = [];
 const report = [];
 
+// The family files themselves (themes/*.json): the fields the schema describes, with messages
+// that say which file and field is wrong. Kept in step with themes/theme.schema.json.
+const fs = require('fs');
+const path = require('path');
+const ThemeFiles = require('../js/theme-files.js');
+const schema = JSON.parse(fs.readFileSync(path.join(ThemeFiles.DIR, 'theme.schema.json'), 'utf8'));
+const themeSchema = schema.properties.themes.items;
+assert.deepStrictEqual(schema.definitions.style.enum, Themes.STYLES, 'the schema lists the styles in js/themes.js');
+assert.deepStrictEqual(
+    Object.keys(themeSchema.properties.colors.properties),
+    Themes.COLOR_NAMES,
+    'the schema lists the colour names in js/themes.js'
+);
+assert.strictEqual(schema.properties.themes.maxItems, Themes.CARDS_PER_LINE, 'a family fills at most one gallery line');
+const ID = new RegExp(schema.definitions.id.pattern);
+const COLOR = new RegExp(schema.definitions.color.pattern);
+const seen = {};
+ThemeFiles.names().forEach(name => {
+    const where = 'themes/' + name;
+    let family;
+    try {
+        family = JSON.parse(fs.readFileSync(path.join(ThemeFiles.DIR, name), 'utf8'));
+    } catch (error) {
+        failures.push(where + ': not valid JSON (' + error.message + ')');
+        return;
+    }
+    const problem = text => failures.push(where + ': ' + text);
+    const unknown = (object, allowed, label) =>
+        Object.keys(object).forEach(key => {
+            if (allowed.indexOf(key) < 0) problem(label + 'unknown field "' + key + '"');
+        });
+    unknown(family, Object.keys(schema.properties), '');
+    schema.required.forEach(key => {
+        if (family[key] === undefined) problem('missing "' + key + '"');
+    });
+    if (family.id + '.json' !== name) problem('"id" must match the file name');
+    if (typeof family.label !== 'string' || !family.label) problem('"label" must be a name');
+    if (typeof family.note !== 'string') problem('"note" must be text');
+    if (typeof family.order !== 'number') problem('"order" must be a number');
+    if (Themes.STYLES.indexOf(family.style) < 0) problem('"style" must be one of ' + Themes.STYLES.join(', '));
+    if (family.light !== undefined && typeof family.light !== 'boolean') problem('"light" must be true or false');
+    const list = Array.isArray(family.themes) ? family.themes : [];
+    if (!list.length || list.length > Themes.CARDS_PER_LINE)
+        problem('"themes" must hold 1 to ' + Themes.CARDS_PER_LINE + ' themes');
+    list.forEach((theme, index) => {
+        const label = 'themes[' + index + '] ';
+        unknown(theme, Object.keys(themeSchema.properties), label);
+        if (!ID.test(theme.id || '')) problem(label + '"id" must be lowercase words joined by hyphens');
+        else if (seen[theme.id]) problem(label + '"' + theme.id + '" is already used in themes/' + seen[theme.id]);
+        else seen[theme.id] = name;
+        if (typeof theme.label !== 'string' || !theme.label) problem(label + '"label" must be a name');
+        if (theme.style !== undefined && Themes.STYLES.indexOf(theme.style) < 0) problem(label + 'unknown "style"');
+        const colors = theme.colors && typeof theme.colors === 'object' ? theme.colors : {};
+        if (colors !== theme.colors) problem(label + '"colors" must be an object');
+        unknown(colors, Themes.COLOR_NAMES, label + 'colors: ');
+        Object.keys(colors).forEach(color => {
+            if (!COLOR.test(colors[color]))
+                problem(label + color + ' "' + colors[color] + '" is not #rrggbb, rgba(r, g, b, a) or transparent');
+        });
+        const style = Themes.STYLE_COLORS[theme.style || family.style] || {};
+        const missing = Themes.COLOR_NAMES.filter(color => !colors[color] && !style[color]);
+        if (missing.length) problem(label + 'colors: missing ' + missing.join(', ') + ' (the style does not set them)');
+    });
+});
+if (failures.length) {
+    console.error(failures.join('\n'));
+    process.exit(1);
+}
+
 Themes.themes.forEach(theme => {
     const c = {};
     Object.keys(theme.colors).forEach(name => {

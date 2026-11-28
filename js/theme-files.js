@@ -10,6 +10,13 @@ const DIR = path.join(__dirname, '..', 'themes');
 // Every .json file except the schema.
 const isFamilyFile = name => /\.json$/.test(name) && !/\.schema\.json$/.test(name);
 const names = () => fs.readdirSync(DIR).filter(isFamilyFile).sort();
-const load = () => names().map(name => JSON.parse(fs.readFileSync(path.join(DIR, name), 'utf8')));
+function read(name) {
+    try {
+        return JSON.parse(fs.readFileSync(path.join(DIR, name), 'utf8'));
+    } catch (error) {
+        throw new Error('themes/' + name + ': ' + error.message);
+    }
+}
+const load = () => names().map(read);
 
 module.exports = { DIR, names, load };
