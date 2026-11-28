@@ -945,6 +945,23 @@ body.light {
     transform: translateX(-50%);
     white-space: nowrap;
 }
+/* 0 °C, on days that reach freezing. */
+.chart-freezing {
+    stroke: var(--wx-snow);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 5;
+    opacity: 0.55;
+    vector-effect: non-scaling-stroke;
+}
+.chart-freezing-label {
+    position: absolute;
+    left: 100%;
+    margin: -0.45rem 0 0 0.35rem;
+    color: var(--wx-snow);
+    font-size: 0.7rem;
+    line-height: 0.9rem;
+    white-space: nowrap;
+}
 .chart-now {
     stroke: var(--theme-text);
     stroke-width: 2;

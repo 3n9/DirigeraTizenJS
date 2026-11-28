@@ -284,13 +284,16 @@ function flagBands(hours, step) {
 // context (optional): { days, now, utcOffset } — the daily forecast for sunrise and sunset, and
 // for today the time now (ms) and the place's offset (s), to mark now.
 // marks: now, sunrise and sunset on the time axis; hour labels too close to one are left out.
+// freezing: the y of 0 °C when the day crosses or touches it, otherwise null.
 function chart(hours, context) {
     const n = hours.length;
     const temps = hours.map(hour => hour.temperature).filter(isNumber);
     if (n < 2 || temps.length < 2) return null;
     const options = context || {};
-    let low = Math.min.apply(null, temps);
-    let high = Math.max.apply(null, temps);
+    const coldestTemp = Math.min.apply(null, temps);
+    const warmestTemp = Math.max.apply(null, temps);
+    let low = coldestTemp;
+    let high = warmestTemp;
     if (high - low < 2) {
         low -= 1;
         high += 1;
@@ -340,6 +343,8 @@ function chart(hours, context) {
             .map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))
             .filter(label => label.hour % LABEL_EVERY === 0 && clear(label)),
         marks,
+        // The 0 °C level, when the day's temperatures reach it from both sides.
+        freezing: coldestTemp <= 0 && warmestTemp >= 0 ? y(0) : null,
         warmest: mark(warmest),
         coldest: mark(coldest)
     };

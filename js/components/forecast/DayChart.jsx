@@ -76,6 +76,9 @@ export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
                         />
                     ) : null
                 )}
+                {drawn.freezing === null ? null : (
+                    <line class="chart-freezing" x1="0" x2="100" y1={drawn.freezing} y2={drawn.freezing} />
+                )}
                 {nowMark ? <line class="chart-now" x1={nowMark.x} x2={nowMark.x} y1="0" y2="100" /> : null}
                 <polyline class="chart-line" points={line} />
             </svg>
@@ -84,6 +87,11 @@ export function DayChart({ hours, days, now, utcOffset, unit, timeFormat }) {
                     {Temperature.short(mark.value, unit)}
                 </span>
             ))}
+            {drawn.freezing === null ? null : (
+                <span class="chart-freezing-label" style={{ top: drawn.freezing + '%' }}>
+                    {Temperature.short(0, unit)}
+                </span>
+            )}
             {drawn.marks.map(mark => (
                 <AxisMark key={mark.kind + mark.x} mark={mark} timeFormat={timeFormat} />
             ))}

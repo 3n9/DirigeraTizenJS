@@ -107,6 +107,12 @@ assert.deepStrictEqual(
 assert.strictEqual(drawn.warmest.value, 4);
 assert.strictEqual(drawn.warmest.y, 14, 'the warmest hour at the top of the line area');
 assert.strictEqual(drawn.coldest.y, 62);
+assert.strictEqual(drawn.freezing, null, 'a day above freezing has no 0° line');
+const frosty = Forecast.chart([
+    { time: '2026-11-26T06:00', temperature: -2 },
+    { time: '2026-11-26T07:00', temperature: 2 }
+]);
+assert.strictEqual(frosty.freezing, 38, 'the 0° line sits between the coldest and warmest hour');
 assert.deepStrictEqual(
     drawn.bars.map(bar => bar.height),
     [0, 15, 30, 0]
