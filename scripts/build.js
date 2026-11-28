@@ -8,6 +8,7 @@ const http = require('http');
 const path = require('path');
 const { zipSync } = require('fflate');
 const { assertPackageLicenses } = require('./package-licenses.js');
+const { readProjectVersion } = require('./version.js');
 
 const root = path.join(__dirname, '..');
 const buildDir = path.join(root, 'build');
@@ -149,6 +150,7 @@ async function serve() {
 }
 
 async function build() {
+    readProjectVersion(root); // fail before packaging if npm and Tizen metadata disagree
     copyStatic();
     // No source map in the package: the TV does not need it. --sourcemap adds app.js.map for
     // debugging the installed app with the TV's remote Web Inspector.
