@@ -67,7 +67,7 @@ The `$schema` line lets editors such as VS Code autocomplete fields and flag mis
 
 Write colours as `#rrggbb`, `rgba(r, g, b, a)` (with a space after each comma) or `transparent`.
 
-Each style fills in some colours for you, so a theme lists only what it changes. The defaults are `STYLE_COLORS` in [`js/themes.js`](../js/themes.js):
+Each style fills in some colours for you, so a theme lists only what it changes. The defaults are in the style's file in [`styles/`](styles/):
 
 | Style | Looks like | The theme must give |
 |---|---|---|
@@ -77,7 +77,20 @@ Each style fills in some colours for you, so a theme lists only what it changes.
 | `glass` | Translucent panes over two soft colour glows; focus lifts the pane | `base`, `glowA`, `glowB`, `accent`, `tileOn` (by convention the accent at 30%: `rgba(r, g, b, 0.3)`) |
 | `soft` | Editor palettes: medium radius, flat page | Everything except `border` |
 
-A new style (new shapes, focus or surface effects) needs CSS in `css/style.css`, so it is a code change rather than a theme file.
+## Styles
+
+A style is the look a theme's colours are painted on: shapes, focus treatment and surfaces. Each style is two files in [`styles/`](styles/), named after the style:
+
+- `styles/<style>.json` holds a `description` and the `colors` it fills in for its themes. It has its own schema, `styles/style.schema.json`.
+- `styles/<style>.css` holds the rules. The body carries the class `style-<style>` while one of its themes is selected, and every selector must start with that class, so a style never changes the others. The rules build on the app's base styles in `css/style.css`. A style changes custom properties such as `--radius`, `--radius-small`, `--tab-radius` and `--lift`, and overrides elements such as `.topbar`, `.tab`, `.tile` and `.row` (see `metro.css` for a complete example).
+
+To add a style:
+
+1. Add `styles/<style>.json` and `styles/<style>.css`.
+2. Add the style's name to the `style` list in `theme.schema.json` (`definitions.style.enum`, kept sorted). The tests say so if it is missing.
+3. Add a family file that uses it, so the style can be seen and its themes checked.
+
+The build bundles the style CSS files into `app.css`, which loads after `css/style.css`. A style needs more care than a theme: look at every screen (Home, the expanded forecast, Settings and the theme gallery, Dirigera, a light's settings) in the preview before submitting.
 
 ## The rules every theme must meet
 
@@ -90,12 +103,12 @@ The app runs on a TV that is always on and is read from across a room, so every 
 - no pure white on pure black, and a dark page is never pure black;
 - a light page is a dimmed paper tone, never white.
 
-`npm test` checks all of these, plus the file itself: required and unknown fields, valid colours, unique ids, and that no colour is left unset. It names the file and field that is wrong. Pull requests run the same tests automatically.
+`npm test` checks all of these, plus the files themselves: required and unknown fields, valid colours, unique ids, that no colour is left unset, and that each style has both files and only styles its own class. It names the file and field that is wrong. Pull requests run the same tests automatically.
 
 ## Trying a theme
 
 1. `npm install`, once.
-2. `npm run preview`, then open http://127.0.0.1:8000/. Go to Settings → Theme and pick your theme. The preview re-reads this folder on reload, so a new or changed file shows up on refresh.
+2. `npm run preview`, then open http://127.0.0.1:8000/. Go to Settings → Theme and pick your theme. The preview re-reads this folder (and `styles/`) on reload, so a new or changed file shows up on refresh.
 3. `node tests/themes.js` checks every theme. `node tests/themes.js --report` prints each theme's weakest contrast margin (×1.00 is just passing).
 4. If you can, look at it on a TV in Standard picture mode, then Vivid, from the sofa.
 
