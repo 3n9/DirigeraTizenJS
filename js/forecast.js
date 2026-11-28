@@ -214,14 +214,72 @@ const CHART_TOP = 14; // % of the chart's height: the warmest hour
 const CHART_BOTTOM = 62; // the coldest hour
 const RAIN_HEIGHT = 30; // rain-chance bars rise up to this % from the bottom
 const LABEL_EVERY = 3; // hours between time labels
+const HOUR_MS = 3600000;
+const TWILIGHT_HOURS = 0.5; // daylight fades in and out over this long either side of sunrise/sunset
+
+const round4 = value => Math.round(value * 10000) / 10000;
+
+// How strong the daylight tint is at x (0–1), for a band from sunrise to sunset that fades over
+// `fade` on both sides of each.
+const daylightAt = (x, band, fade) =>
+    Math.max(0, Math.min(1, (x - band.start + fade) / (2 * fade), (band.end + fade - x) / (2 * fade)));
+
+// Daylight as bands across the chart, each with gradient stops (offset 0–1 across the band,
+// opacity 0–1) that fade in at sunrise and out at sunset. From the days' sun times when every
+// hour's day has them, otherwise from the hours' day/night flags (hard edges).
+function daylightBands(hours, step, days, position) {
+    const sunOf = {};
+    (days || []).forEach(day => {
+        if (day.sunrise && day.sunset) sunOf[day.date] = day;
+    });
+    if (!hours.every(hour => sunOf[hour.time.slice(0, 10)])) return flagBands(hours, step);
+    const fade = TWILIGHT_HOURS * step;
+    const bands = [];
+    Object.keys(sunOf).forEach(date => {
+        const band = { start: position(sunOf[date].sunrise), end: position(sunOf[date].sunset) };
+        const from = Math.max(0, band.start - fade);
+        const to = Math.min(100, band.end + fade);
+        if (to <= from) return;
+        const points = [from, band.start - fade, band.start + fade, band.end - fade, band.end + fade, to]
+            .map(round4)
+            .filter((x, index, all) => x >= round4(from) && x <= round4(to) && all.indexOf(x) === index)
+            .sort((a, b) => a - b);
+        bands.push({
+            x: from,
+            width: to - from,
+            stops: points.map(x => ({
+                offset: round4((x - from) / (to - from)),
+                opacity: round4(daylightAt(x, band, fade))
+            }))
+        });
+    });
+    return bands;
+}
+
+function flagBands(hours, step) {
+    const runs = [];
+    hours.forEach((hour, index) => {
+        const last = runs[runs.length - 1];
+        if (hour.isDay === false) return;
+        if (last && last.end === index - 1) last.end = index;
+        else runs.push({ start: index, end: index });
+    });
+    const solid = [
+        { offset: 0, opacity: 1 },
+        { offset: 1, opacity: 1 }
+    ];
+    return runs.map(run => ({ x: run.start * step, width: (run.end - run.start + 1) * step, stops: solid }));
+}
 
 // A day's hours as a chart in a 0–100 box (SVG viewBox and HTML overlay share it): the
-// temperature line, rain-chance bars, night bands, time labels every three hours, and where
+// temperature line, rain-chance bars, daylight bands, time labels every three hours, and where
 // the warmest and coldest hours are. null with fewer than two hours.
-function chart(hours) {
+// context (optional): { days } — the daily forecast, for sunrise and sunset.
+function chart(hours, context) {
     const n = hours.length;
     const temps = hours.map(hour => hour.temperature).filter(isNumber);
     if (n < 2 || temps.length < 2) return null;
+    const options = context || {};
     let low = Math.min.apply(null, temps);
     let high = Math.max.apply(null, temps);
     if (high - low < 2) {
@@ -231,8 +289,10 @@ function chart(hours) {
     const step = 100 / n;
     const x = index => (index + 0.5) * step;
     const y = value => CHART_TOP + ((high - value) / (high - low)) * (CHART_BOTTOM - CHART_TOP);
+    // Where a place-local time falls: each hour fills its slot, from its start to the next hour.
+    const first = Weather.placeTime(hours[0].time, 0);
+    const position = time => ((Weather.placeTime(time, 0) - first) / HOUR_MS) * step;
     const points = [];
-    const nights = [];
     let warmest = -1;
     let coldest = -1;
     hours.forEach((hour, index) => {
@@ -240,11 +300,6 @@ function chart(hours) {
             points.push({ x: x(index), y: y(hour.temperature) });
             if (warmest < 0 || hour.temperature > hours[warmest].temperature) warmest = index;
             if (coldest < 0 || hour.temperature < hours[coldest].temperature) coldest = index;
-        }
-        const last = nights[nights.length - 1];
-        if (hour.isDay === false) {
-            if (last && last.end === index - 1) last.end = index;
-            else nights.push({ start: index, end: index });
         }
     });
     const mark = index => ({ x: x(index), y: y(hours[index].temperature), value: hours[index].temperature });
@@ -255,7 +310,7 @@ function chart(hours) {
             x: x(index),
             height: isNumber(hour.precipitationProbability) ? (hour.precipitationProbability / 100) * RAIN_HEIGHT : 0
         })),
-        nights: nights.map(night => ({ x: night.start * step, width: (night.end - night.start + 1) * step })),
+        daylight: daylightBands(hours, step, options.days, position),
         labels: hours
             .map((hour, index) => ({ x: x(index), hour: Number(hour.time.slice(11, 13)) }))
             .filter(label => label.hour % LABEL_EVERY === 0),

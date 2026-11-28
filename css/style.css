@@ -919,9 +919,12 @@ body.light {
     height: 100%;
     overflow: visible;
 }
-.chart-night {
-    fill: var(--theme-raised);
-    opacity: 0.55;
+/* Daylight: a faint warm wash that fades in at sunrise and out at sunset; nights stay the panel. */
+.chart-day {
+    opacity: 0.13;
+}
+.chart-day-stop {
+    stop-color: var(--wx-sun);
 }
 .chart-rain {
     fill: var(--wx-rain);

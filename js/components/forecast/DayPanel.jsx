@@ -108,7 +108,7 @@ export function DayPanel({ forecast, day, index, now, unit, timeFormat, alerts, 
                     </ul>
                 ) : null}
             </div>
-            <DayChart hours={hours} unit={unit} timeFormat={timeFormat} />
+            <DayChart hours={hours} days={forecast.daily} unit={unit} timeFormat={timeFormat} />
             <DayFacts day={day} change={change} moon={moon} unit={unit} timeFormat={timeFormat} />
         </section>
     );

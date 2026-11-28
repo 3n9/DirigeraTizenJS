@@ -111,7 +111,29 @@ assert.deepStrictEqual(
     drawn.bars.map(bar => bar.height),
     [0, 15, 30, 0]
 );
-assert.deepStrictEqual(drawn.nights, [{ x: 25, width: 75 }], 'consecutive night hours form one band');
+assert.deepStrictEqual(
+    drawn.daylight.map(band => [band.x, band.width]),
+    [[0, 25]],
+    "without sun times, daylight follows the hours' day flags"
+);
+
+// Daylight from the sun times: a band from sunrise to sunset that fades over an hour around each.
+const dayHours = [];
+for (let hour = 6; hour < 20; hour++)
+    dayHours.push({ time: '2026-11-26T' + (hour < 10 ? '0' : '') + hour + ':00', temperature: hour });
+const sunDays = [{ date: '2026-11-26', sunrise: '2026-11-26T08:00', sunset: '2026-11-26T16:30' }];
+const sunBand = Forecast.chart(dayHours, { days: sunDays }).daylight;
+const slot = 100 / 14;
+assert.strictEqual(sunBand.length, 1);
+assert(Math.abs(sunBand[0].x - 1.5 * slot) < 1e-9, 'the fade starts half an hour before sunrise');
+assert(Math.abs(sunBand[0].width - 9.5 * slot) < 1e-9, 'and ends half an hour after sunset');
+assert.deepStrictEqual(
+    sunBand[0].stops.map(stop => stop.opacity),
+    [0, 1, 1, 0]
+);
+const clipped = Forecast.chart(dayHours.slice(4), { days: sunDays }).daylight[0];
+assert.strictEqual(clipped.x, 0, 'a band already in daylight starts at the left edge');
+assert.strictEqual(clipped.stops[0].opacity, 1, 'without a fade-in');
 assert.deepStrictEqual(
     drawn.labels.map(label => label.hour),
     [21, 0],

@@ -2,10 +2,10 @@ import ClockText from '../../clock.js';
 import Forecast from '../../forecast.js';
 import Temperature from '../../temperature.js';
 
-// The hours of the focused day as a chart: temperature line, rain-chance bars, night bands, and
-// labels for the warmest and coldest hour and every third hour.
-export function DayChart({ hours, unit, timeFormat }) {
-    const drawn = Forecast.chart(hours);
+// The hours of the focused day as a chart: temperature line, rain-chance bars, a soft tint for
+// daylight, and labels for the warmest and coldest hour and every third hour.
+export function DayChart({ hours, days, unit, timeFormat }) {
+    const drawn = Forecast.chart(hours, { days });
     if (!drawn)
         return (
             <div class="day-chart empty">
@@ -18,8 +18,30 @@ export function DayChart({ hours, unit, timeFormat }) {
     return (
         <div class="day-chart" aria-hidden="true">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                {drawn.nights.map(night => (
-                    <rect key={night.x} class="chart-night" x={night.x} y="0" width={night.width} height="100" />
+                <defs>
+                    {drawn.daylight.map((band, index) => (
+                        <linearGradient key={index} id={'chart-day-' + index}>
+                            {band.stops.map(stop => (
+                                <stop
+                                    key={stop.offset}
+                                    class="chart-day-stop"
+                                    offset={stop.offset}
+                                    stop-opacity={stop.opacity}
+                                />
+                            ))}
+                        </linearGradient>
+                    ))}
+                </defs>
+                {drawn.daylight.map((band, index) => (
+                    <rect
+                        key={index}
+                        class="chart-day"
+                        x={band.x}
+                        y="0"
+                        width={band.width}
+                        height="100"
+                        fill={'url(#chart-day-' + index + ')'}
+                    />
                 ))}
                 {drawn.bars.map(bar =>
                     bar.height ? (
