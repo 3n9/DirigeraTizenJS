@@ -38,6 +38,10 @@ export function DayChart({ hours, days, now, utcOffset, moon, unit, timeFormat }
             </div>
         );
     const line = drawn.points.map(point => point.x.toFixed(2) + ',' + point.y.toFixed(2)).join(' ');
+    const first = drawn.points[0];
+    const last = drawn.points[drawn.points.length - 1];
+    // The same line closed along the bottom, filled faintly so it reads from across the room.
+    const area = line + ' ' + last.x.toFixed(2) + ',100 ' + first.x.toFixed(2) + ',100';
     const marks = drawn.warmest.x === drawn.coldest.x ? [drawn.warmest] : [drawn.warmest, drawn.coldest];
     const barWidth = drawn.step * 0.6;
     return (
@@ -80,6 +84,7 @@ export function DayChart({ hours, days, now, utcOffset, moon, unit, timeFormat }
                         fill={'url(#chart-day-' + index + ')'}
                     />
                 ))}
+                <polygon class="chart-area" points={area} />
                 {drawn.bars.map(bar =>
                     bar.height ? (
                         <rect

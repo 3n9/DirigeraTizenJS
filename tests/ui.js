@@ -1302,7 +1302,7 @@ async function run() {
         'whole-day summaries do not use current-night icons'
     );
     assert(/feels like -1°/.test(text('.day-panel-sub')), 'today shows feels-like when it differs by 3° or more');
-    assert($('.day-chart .chart-line'), 'the panel charts the hours');
+    assert($('.day-chart .chart-line') && $('.day-chart .chart-area'), 'the panel charts the hours, filled below');
     assert(document.querySelectorAll('.day-chart .chart-hour').length >= 4, 'with a time label every three hours');
     assert($('.day-chart .chart-now') && text('.chart-now-label') === 'Now', 'today marks now');
     assert(document.querySelectorAll('.day-chart .chart-sun').length >= 1, 'and the sunrise or sunset ahead');

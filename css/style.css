@@ -956,6 +956,10 @@ body.light {
 .chart-day-stop {
     stop-color: var(--wx-sun);
 }
+.chart-area {
+    fill: url(#chart-heat);
+    opacity: 0.12;
+}
 .chart-rain {
     fill: var(--wx-rain);
 }
