@@ -612,7 +612,7 @@ async function run() {
 
     // The menu, footer and devices share one idle state; wake consumes the complete key press.
     const assertHomeControls = hidden => {
-        ['.topbar', 'footer', '.home-devices'].forEach(selector => {
+        ['.topbar', 'footer', '.home-devices', '.weather__updated'].forEach(selector => {
             const element = $(selector);
             if (!element) return; // other pages and the expanded forecast have no device column
             assert.strictEqual(element.classList.contains('is-hidden'), hidden, selector + ' idle visibility');

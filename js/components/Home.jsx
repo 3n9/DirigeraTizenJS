@@ -91,6 +91,7 @@ export function Home(props) {
                     unit={settings.temperatureUnit}
                     timeFormat={settings.timeFormat}
                     focused={weatherFocused && !idle}
+                    idle={idle}
                     onClick={onClickWeather}
                 />
             </div>

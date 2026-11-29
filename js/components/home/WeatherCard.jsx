@@ -99,8 +99,9 @@ function Hourly({ forecast, hours, latitude, unit, timeFormat }) {
 }
 
 // Home's weather: place, now, outdoor readings, the next hours and the indoor summary.
-// OK (or a click) expands it into the 14-day forecast.
-export function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, onClick }) {
+// OK (or a click) expands it into the 14-day forecast. idle: Home's minimal view, which hides the
+// "Updated" time with the menu (a failed update stays visible: it says the weather is old).
+export function WeatherCard({ weather, location, indoor, unit, timeFormat, focused, idle, onClick }) {
     const element = useKeepInView(focused);
     // Redrawn every minute, so the hours that have passed drop out even when no new forecast arrives.
     const now = useNow().getTime();
@@ -127,7 +128,10 @@ export function WeatherCard({ weather, location, indoor, unit, timeFormat, focus
                     {title || 'Weather'}
                 </h2>
                 {fetched ? (
-                    <p class={'weather__updated' + (stale ? ' stale' : '')}>
+                    <p
+                        class={'weather__updated' + (stale ? ' stale' : ' home-controls' + (idle ? ' is-hidden' : ''))}
+                        aria-hidden={idle && !stale ? 'true' : undefined}
+                    >
                         {stale ? 'Update failed · from ' : 'Updated '}
                         <time dateTime={fetched.toISOString()}>{ClockText.shortTime(fetched, timeFormat)}</time>
                     </p>

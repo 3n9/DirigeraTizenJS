@@ -29,7 +29,7 @@ const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-onl
 const { window } = dom;
 window.eval(bundle);
 
-const show = state => {
+const show = (state, props) => {
     const container = window.document.createElement('div');
     window.document.body.appendChild(container);
     window.renderHome(
@@ -43,7 +43,8 @@ const show = state => {
             },
             state
         ),
-        container
+        container,
+        props
     );
     return container;
 };
@@ -141,21 +142,24 @@ assert(
         daily: [{ date: iso(Date.now()).slice(0, 10), code: 3, max: 5, min: -1 }]
     };
     const settings = { token: 'token', location: 'Vilnius', timeFormat: '24', showSeconds: false };
-    const card = weather =>
-        show({
-            settings,
-            weather: Object.assign(
-                {
-                    location: 'Vilnius',
-                    place: { name: 'Vilnius' },
-                    forecast,
-                    fetchedAt: start,
-                    loading: false,
-                    error: null
-                },
-                weather
-            )
-        });
+    const card = (weather, props) =>
+        show(
+            {
+                settings,
+                weather: Object.assign(
+                    {
+                        location: 'Vilnius',
+                        place: { name: 'Vilnius' },
+                        forecast,
+                        fetchedAt: start,
+                        loading: false,
+                        error: null
+                    },
+                    weather
+                )
+            },
+            props
+        );
     const fresh = card({});
     const shown = Array.from(fresh.querySelectorAll('.hourly .hourly__temp')).map(node => node.textContent);
     assert.deepStrictEqual(shown, ['6°C', '7°C', '8°C', '9°C', '10°C', '11°C'], 'only hours still ahead');
@@ -168,6 +172,12 @@ assert(
         'an old forecast is flagged'
     );
     assert.strictEqual(text(failed, '.weather__temp'), '3°C', 'and still shown');
+    // Home's minimal view hides the update time with the menu, but never a failed update.
+    const idleFresh = card({}, { idle: true }).querySelector('.weather__updated');
+    assert(idleFresh.classList.contains('is-hidden') && idleFresh.getAttribute('aria-hidden') === 'true');
+    assert(!fresh.querySelector('.weather__updated').classList.contains('is-hidden'), 'shown while the menu is');
+    const idleFailed = card({ error: 'No internet connection.' }, { idle: true }).querySelector('.weather__updated');
+    assert(!idleFailed.classList.contains('is-hidden'), 'a failed update stays visible in the minimal view');
     assert(/^\d\d:00$/.test(fresh.querySelector('.hourly time').textContent), '24-hour clock: 24-hour hours');
     assert.strictEqual(text(fresh, '.weather__outdoor div'), 'Wind4 m/s');
     // 12-hour clock and Fahrenheit: hours, the update time and wind follow both settings.
