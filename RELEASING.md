@@ -41,3 +41,16 @@ npm run release:prepare -- v0.4.0-beta
 
 The prepared files appear in `build/release/`. The preparation step rejects stale or signed packages and missing license notices. Only the publishing job receives `contents: write`; it uses GitHub's workflow token and needs no personal access token or TV signing certificate.
 
+## Updating dependencies
+
+npm 11 blocks dependency install scripts by default and runs one only when `package.json` allows it under `allowScripts`. esbuild's `postinstall` script checks that the esbuild binary for the build machine is in place (and fetches it if its platform package was skipped), so it is allowed there. The entry is pinned to an exact version (`"esbuild@0.28.2": true`). After upgrading esbuild, approve the new version in the same commit:
+
+```sh
+npm install --save-dev esbuild@<version>
+npm install-scripts approve esbuild   # rewrites the pinned entry to the installed version
+npm install-scripts ls                # should list nothing left to review
+```
+
+Otherwise `npm install` and `npm ci` (locally and in both workflows) quietly skip esbuild's script and list it as skipped at the end. Builds usually still work through esbuild's platform package, but the binary check no longer runs. No other dependency needs an install script.
+
+After any dependency update, run `npm test` (it rebuilds the WGT and checks the license notices). When Preact is updated, also compare its `LICENSE` with `licenses/preact.txt`: the build refuses to package if they differ.

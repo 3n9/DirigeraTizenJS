@@ -317,6 +317,8 @@ npm install     # once
 npm run build   # build/DirigeraJS.wgt (unsigned)
 ```
 
+npm 11 only runs the install scripts that `package.json` allows; esbuild's is allowed for the exact version in use (see [RELEASING.md](RELEASING.md#updating-dependencies) before upgrading it).
+
 The generated WGT is unsigned and must be signed for your TV before installation. The local-file route in apps2Samsung-cli does not re-sign packages; supply it with an already signed WGT, or use a signing-capable installer. Keep the same author certificate when updating so the app's saved state survives.
 
 `scripts/build.js` assembles `build/app`: the UI bundle `app.js` (no source map; `node scripts/build.js --sourcemap` adds `app.js.map` for debugging with the TV's remote Web Inspector) plus `index.html`, `css/`, `icon.png`, `config.xml`, and the service with `shared/` as plain source. UI sources in `js/` and `node_modules` are not packaged.
