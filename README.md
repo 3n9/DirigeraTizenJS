@@ -2,6 +2,8 @@
 
 A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Preact 10](https://preactjs.com/) and bundled by esbuild for the TV's Chrome 63 web engine. A packaged Node web service performs local hub HTTPS with certificate pinning and mDNS discovery; the UI and service communicate through Tizen message ports. The service, discovery, status, manual pairing, and inventory flows passed on the TV in the earlier version. Automatic pairing and secure token storage passed on the TV in version 0.3.0. The Home dashboard, device control, Channel keys and screen-saver control still need a TV check. The browser-only HTTPS diagnostic fails as expected because the browser cannot accept the hub's local certificate or cross-origin response.
 
+**Install it on your TV:** follow the [installation guide](docs/install.md) (Apps2Samsung, Developer Mode and a release download), then [set it up](docs/setup.md) (being written).
+
 ## Screens
 
 - **Home:** an always-on dashboard: clock and date, current weather, outdoor stats and the next six hours for the saved location ([Open-Meteo](https://open-meteo.com/), no API key, cached, renewed every 20 minutes), and the hub's devices laid out like a Home Assistant area dashboard: scenes as a row of chips, then a section per room (with how many lights are on) holding a tile for each light and outlet, with a round icon that fills in when it is on and a brightness bar (sensors and remotes are left out). Holding OK on a light opens its settings for power, brightness, warmth and, on colour bulbs, colour presets, hue and saturation. Indoor climate from the hub's sensors appears in Inside stat boxes below the hourly forecast and a warning line above the scenes that shows only while a reading needs attention (see [Indoor climate](#indoor-climate)). Clock and weather share an open column without a weather panel background or an independent scrollbar. The weather outline appears on focus. The column adapts to its measured height: outdoor statistics are hidden when space is limited; on shorter screens the clock and section spacing become more compact and the feels-like line is also hidden. The six-hour forecast and indoor summary stay on Home. The next six hours are picked when the card is drawn, so hours that have passed drop out even while the TV is offline; when a refresh fails the last forecast stays, and the card says "Update failed · from HH:MM" in red. Extremely small windows can scroll the page as a whole. The clock shows 12-hour time by default, with a smaller am/pm label on the same line. The hourly forecast and the weather update time follow the same 12/24-hour setting. Focus the weather card and press OK for the expanded forecast (see [Expanded forecast](#expanded-forecast)). The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute while the app is visible. Hub polling, weather refresh checks and service heartbeats pause while the app is hidden; returning refreshes the data and restarts one set of timers. Starting in a hidden browser tab defers initialization until the tab is shown. Screensaver control failures are reported in Diagnostics on startup or resume. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes to help reduce burn-in; Settings → App → Screen movement turns this off. An optional illustrated wallpaper can sit behind the dashboard (see [Wallpaper](#wallpaper)).
@@ -296,19 +298,7 @@ For the TV layout, set the browser's **viewport** to **1920 × 1080**, for examp
 
 ### Download a release
 
-Published builds are available on this repository's **Releases** page. Download the `.wgt` package and its matching `.wgt.sha256` file. Builds marked **Pre-release** are betas for testing; read their release notes for known limitations.
-
-Release filenames include the version, for example `DirigeraJS-v0.4.0-beta-unsigned.wgt`. Before signing, verify its checksum from the download folder (replace the example filename with your download):
-
-```sh
-# Linux
-sha256sum --check DirigeraJS-v0.4.0-beta-unsigned.wgt.sha256
-
-# macOS
-shasum -a 256 -c DirigeraJS-v0.4.0-beta-unsigned.wgt.sha256
-```
-
-Verification should report the WGT filename followed by `OK`. Packages are unsigned and need signing for your TV before installation. See the requirements under [Build from source and install](#build-from-source-and-install). If no release is available, use a [GitHub Actions build](#download-a-github-actions-build) or build from source.
+Published builds are on this repository's **Releases** page. The [installation guide](docs/install.md) explains how to download one, check it against its `.wgt.sha256` checksum, and install it with Apps2Samsung. Builds marked **Pre-release** are betas for testing; read their release notes for known limitations.
 
 ### Build from source and install
 
@@ -319,7 +309,7 @@ npm run build   # build/DirigeraJS.wgt (unsigned)
 
 npm 11 only runs the install scripts that `package.json` allows; esbuild's is allowed for the exact version in use (see [RELEASING.md](RELEASING.md#updating-dependencies) before upgrading it).
 
-The generated WGT is unsigned and must be signed for your TV before installation. The local-file route in apps2Samsung-cli does not re-sign packages; supply it with an already signed WGT, or use a signing-capable installer. Keep the same author certificate when updating so the app's saved state survives.
+The generated WGT is unsigned. Apps2Samsung signs it for your TV when you install it as your own file (**Install a file…**); use the signing options and install steps in the [installation guide](docs/install.md#4-set-the-signing-options) (a Samsung certificate at Partner level). Keep the same certificate when updating so the app's saved state survives.
 
 `scripts/build.js` assembles `build/app`: the UI bundle `app.js` (no source map; `node scripts/build.js --sourcemap` adds `app.js.map` for debugging with the TV's remote Web Inspector) plus `index.html`, `css/`, `icon.png`, `config.xml`, and the service with `shared/` as plain source. UI sources in `js/` and `node_modules` are not packaged.
 
@@ -346,7 +336,7 @@ sha256sum --check DirigeraJS.wgt.sha256
 shasum -a 256 -c DirigeraJS.wgt.sha256
 ```
 
-Verification should report `DirigeraJS.wgt: OK`. These are workflow artifacts retained according to the repository's artifact policy. Signing and installation still follow the requirements above.
+Verification should report `DirigeraJS.wgt: OK`. These are workflow artifacts retained according to the repository's artifact policy. Install it like a release, with the signing options and steps in the [installation guide](docs/install.md#4-set-the-signing-options).
 
 For maintainers: [versioning and release publishing](RELEASING.md).
 
