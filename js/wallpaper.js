@@ -58,16 +58,17 @@ function conditionOf(code) {
 }
 
 // How each condition looks: opacity of two sparse cloud bands (back to front, 0–1), how much of
-// the sun or moon shows, fog over the distance, precipitation, and how grey and dark the sky is.
+// the sun or moon shows, precipitation, and how grey and dark the sky is. Fog (codes 45 and 48)
+// is a greyer, quieter sky with fewer clouds; there is no separate fog layer.
 const LOOKS = {
-    clear: { clouds: [0, 0.16], sun: 1, fog: 0, precip: null, grey: 0, dark: 0 },
-    partly: { clouds: [0.22, 0.14], sun: 0.85, fog: 0, precip: null, grey: 0.15, dark: 0 },
-    overcast: { clouds: [0.28, 0.2], sun: 0.15, fog: 0.1, precip: null, grey: 0.6, dark: 0.1 },
-    fog: { clouds: [0.16, 0.08], sun: 0.25, fog: 0.85, precip: null, grey: 0.5, dark: 0 },
-    rain: { clouds: [0.28, 0.2], sun: 0, fog: 0.2, precip: 'rain', grey: 0.65, dark: 0.15 },
-    snow: { clouds: [0.22, 0.16], sun: 0.1, fog: 0.25, precip: 'snow', grey: 0.55, dark: 0 },
-    storm: { clouds: [0.3, 0.22], sun: 0, fog: 0.15, precip: 'rain', grey: 0.7, dark: 0.4 },
-    neutral: { clouds: [0.1, 0.08], sun: 0.5, fog: 0, precip: null, grey: 0.3, dark: 0 }
+    clear: { clouds: [0, 0.16], sun: 1, precip: null, grey: 0, dark: 0 },
+    partly: { clouds: [0.22, 0.14], sun: 0.85, precip: null, grey: 0.15, dark: 0 },
+    overcast: { clouds: [0.28, 0.2], sun: 0.15, precip: null, grey: 0.6, dark: 0.1 },
+    fog: { clouds: [0.16, 0.08], sun: 0.25, precip: null, grey: 0.5, dark: 0 },
+    rain: { clouds: [0.28, 0.2], sun: 0, precip: 'rain', grey: 0.65, dark: 0.15 },
+    snow: { clouds: [0.22, 0.16], sun: 0.1, precip: 'snow', grey: 0.55, dark: 0 },
+    storm: { clouds: [0.3, 0.22], sun: 0, precip: 'rain', grey: 0.7, dark: 0.4 },
+    neutral: { clouds: [0.1, 0.08], sun: 0.5, precip: null, grey: 0.3, dark: 0 }
 };
 const PRECIP_STRENGTH = { rain: 0.12, snow: 0.18, storm: 0.16 }; // restrained: a hint of weather
 
@@ -248,7 +249,6 @@ const SKY = {
         cloud: '#2b3653',
         sun: '#ffcf7a',
         moon: '#e3e9f6',
-        fog: '#3b4762',
         rain: '#8ea4c6',
         snow: '#dfe7f3'
     },
@@ -262,7 +262,6 @@ const SKY = {
         cloud: '#8a7192',
         sun: '#ffb072',
         moon: '#f2e8d2',
-        fog: '#a99bb8',
         rain: '#a2a9c2',
         snow: '#eef0f6'
     },
@@ -276,7 +275,6 @@ const SKY = {
         cloud: '#eef3fa',
         sun: '#fff1b3',
         moon: '#f4f6fb',
-        fog: '#d6dee5',
         rain: '#c9d8ea',
         snow: '#ffffff'
     }
@@ -293,8 +291,8 @@ const paletteOf = (landscape, phase) =>
     landscape === 'city' ? Object.assign({}, SKY[phase], CITY[phase]) : SKY[phase];
 
 // Colours that take their hue from the sky (with at least this share of its colourfulness), so
-// clouds, fog, rain and snow are never colourless grey.
-const SKY_TINTED = { cloud: 0.35, fog: 0.4, rain: 0.45, snow: 0.25 };
+// clouds, rain and snow are never colourless grey.
+const SKY_TINTED = { cloud: 0.35, rain: 0.45, snow: 0.25 };
 
 // The scene's colours (OKLCH) for a daylight level (0 night – 1 day) and a condition's greyness
 // and darkness, before the theme. Grey weather lowers colourfulness and lightness but keeps the
@@ -439,7 +437,7 @@ function themeColors(colors) {
 }
 
 // Everything the wallpaper draws for a scene and theme colours: CSS colours per layer, the
-// cloud layers' and fog's opacity, the sun and moon (position in % of the screen, opacity), and
+// cloud bands' opacity, the sun and moon (position in % of the screen, opacity), and
 // precipitation (kind and opacity).
 function render(scene, colors) {
     const look = LOOKS[scene.condition] || LOOKS.neutral;
@@ -447,7 +445,7 @@ function render(scene, colors) {
     const theme = themeColors(colors);
     const raw = rawColors(light.level, look, scene.landscape);
     // The landscape's range (not the sun, moon, rain or snow, which are accents on top of it).
-    const lights = ['sky', 'horizon', 'far', 'near', 'front', 'cloud', 'fog'].map(name => luminance(rgbOf(raw[name])));
+    const lights = ['sky', 'horizon', 'far', 'near', 'front', 'cloud'].map(name => luminance(rgbOf(raw[name])));
     const spread = {
         low: Math.min.apply(null, lights),
         high: Math.max.apply(null, lights),
@@ -469,7 +467,6 @@ function render(scene, colors) {
         phase: light.phase,
         colors: css,
         clouds: look.clouds,
-        fog: look.fog,
         sun: {
             x: Math.round((10 + 80 * arc) * 10) / 10,
             y: Math.round((60 - 44 * Math.sin(Math.PI * arc)) * 10) / 10,

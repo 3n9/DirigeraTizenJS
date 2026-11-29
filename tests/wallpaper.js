@@ -162,7 +162,8 @@ assert(
     draw('overcast', 'day').clouds.every((cover, index) => cover > draw('clear', 'day').clouds[index]),
     'overcast strengthens the sparse clouds without filling the dashboard'
 );
-assert(draw('fog', 'day').fog > 0.8);
+assert.strictEqual(draw('fog', 'day').fog, undefined, 'fog is a quieter sky, not a separate layer');
+assert(draw('fog', 'day').clouds[0] < draw('overcast', 'day').clouds[0], 'with fewer clouds than overcast');
 assert.strictEqual(draw('clear', 'dawn').sun.x, 10, 'the sun rises on the left');
 assert.strictEqual(draw('clear', 'dusk').sun.x, 90, 'and sets on the right');
 assert.strictEqual(draw('clear', 'night').windows, 0, 'the forest has no windows');

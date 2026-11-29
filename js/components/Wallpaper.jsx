@@ -42,7 +42,7 @@ function paint(layers, drawn) {
 }
 
 // The illustrated Home background: sky, sun or moon, two cropped cloud layers, then a forest (mountain
-// ridges and fir trees) or a cityscape (towers, lit mid-rise buildings and a street), with fog and
+// ridges and fir trees) or a cityscape (towers, lit mid-rise buildings and a street), with
 // rain or snow. Drawn behind the dashboard; never focused, never handles keys.
 // mode: 'static' or 'animated'. override: a fixed scene for the browser preview.
 // onError(message): called once if the scene cannot be drawn; the theme background shows instead.
