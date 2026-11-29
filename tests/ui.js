@@ -506,7 +506,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<sc
 const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
 const { window } = dom;
 const { document } = window;
-require('./wallpaper-canvas.js')(window);
+const wallpaperCanvas = require('./wallpaper-canvas.js')(window);
 window.console.log = () => {};
 window.XMLHttpRequest = function () {
     throw new Error('Preview must not open a hub request');
@@ -1546,6 +1546,12 @@ async function run() {
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'city');
     await chooseWallpaper(0);
     assert.strictEqual(wallpaper().length, 0, 'Off shows the theme background');
+    await settle();
+    assert(wallpaperCanvas.draws.length > 0, 'the wallpaper drew scenery bitmaps');
+    assert(
+        wallpaperCanvas.draws.every(draw => draw.canvas.width === 0),
+        'Off frees every scenery bitmap, including the one kept for returning Home'
+    );
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperMode, 'off');
 
     document.querySelectorAll('.tab')[1].click();

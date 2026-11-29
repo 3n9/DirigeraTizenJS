@@ -181,10 +181,22 @@ export function createBitmapCache(host) {
         }
         return request;
     };
-    return { load, release };
+    // Wallpaper set Off: drop the kept bitmap and any decode in progress. A canvas still on
+    // screen is left to its presenter, which releases it when it goes.
+    const clear = () => {
+        if (pending) pending.cancel();
+        const canvas = current && current.canvas;
+        current = null;
+        if (canvas && !canvas.isConnected) release(canvas);
+    };
+    return { load, release, clear };
 }
 
 let sharedCache;
+// Frees the shared bitmap, if one was ever made (Wallpaper set Off).
+export function releaseBitmapCache() {
+    if (sharedCache) sharedCache.clear();
+}
 export function bitmapCache() {
     if (!sharedCache) sharedCache = createBitmapCache(window);
     return sharedCache;

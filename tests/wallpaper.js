@@ -300,6 +300,20 @@ async function checkBitmaps(window) {
     control.images[5].onload();
     assert((await retry.promise).error, 'missing canvas support reaches the fallback');
     window.HTMLCanvasElement.prototype.getContext = getContext;
+    // Wallpaper set Off: the kept bitmap and any decode in progress are dropped.
+    const offPending = cache.load(scene, 640, 360);
+    cache.clear();
+    assert.strictEqual(replacement.width, 0, 'Off frees the kept bitmap');
+    assert.strictEqual(await offPending.promise, null, 'and cancels a decode in progress');
+    const shown = cache.load(city, 640, 360);
+    control.images[control.images.length - 1].onload();
+    const onScreen = await shown.promise;
+    window.document.body.appendChild(onScreen);
+    cache.clear();
+    assert.strictEqual(onScreen.width, 640, 'a bitmap still on screen is left to its presenter');
+    onScreen.remove();
+    cache.release(onScreen);
+    assert.strictEqual(onScreen.width, 0, 'which frees it when it goes');
     console.log('Wallpaper bitmap cache tests passed');
 }
 

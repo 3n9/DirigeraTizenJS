@@ -22,6 +22,7 @@ import { Panel } from './Panel.jsx';
 import { Home } from './Home.jsx';
 import { LightSettings } from './LightSettings.jsx';
 import { Wallpaper } from './Wallpaper.jsx';
+import { releaseBitmapCache } from './wallpaper-bitmap.js';
 import WallpaperScene from '../wallpaper.js';
 
 // Tab pages are named by the menu; only Diagnostics (opened from Dirigera) gets a heading.
@@ -418,6 +419,12 @@ export function App({ store, platform }) {
     const wallpaperMode = WallpaperScene.normalizeMode(settings.wallpaperMode);
     const showWallpaper =
         wallpaperMode !== 'off' && View.onHome(view) && !View.inForecast(view) && !lightDevice && !wallpaperFailed;
+    // Wallpaper Off (or failed): free the cached scenery bitmap, about 8 MB on a 1080p screen. It is
+    // kept only while the wallpaper may come back, so returning to Home is instant.
+    const wallpaperUnused = wallpaperMode === 'off' || wallpaperFailed;
+    useEffect(() => {
+        if (wallpaperUnused) releaseBitmapCache();
+    }, [wallpaperUnused]);
     return [
         showWallpaper ? (
             <Wallpaper
