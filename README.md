@@ -2,7 +2,7 @@
 
 A Samsung TV app for IKEA's DIRIGERA smart-home hub. Switch and dim your lights and run scenes with the TV remote, and keep a calm dashboard with the clock, the weather and your indoor air quality on screen. It runs on Samsung TVs with Tizen 5.0 or newer and talks to the hub directly over your home network.
 
-**Install it on your TV:** follow the [installation guide](docs/install.md) (Apps2Samsung, Developer Mode and a release download), then [set it up](docs/setup.md) (being written).
+**Install it on your TV:** follow the [installation guide](docs/install.md) (Apps2Samsung, Developer Mode and a release download), then [set it up](docs/setup.md).
 
 ## Why DirigeraTizen?
 
@@ -30,9 +30,9 @@ The top menu has three screens, switched with Left and Right, and Dirigera opens
 
 The [user guide](docs/user-guide.md) describes each screen and every remote key, the indoor climate readings, the expanded forecast and the wallpaper.
 
-## Pairing and device control
+## Setting up
 
-To pair, choose **Start pairing** and press the action button under DIRIGERA when prompted. The app retries the token exchange during the hub's one-minute pairing window and saves the token when accepted. **Cancel pairing** stops waiting. There is no Complete pairing button. A full setup guide is being written: [docs/setup.md](docs/setup.md).
+The [setup guide](docs/setup.md) connects the app to your hub and helps you make it yours: find the hub (or enter its address), trust its certificate, pair by pressing the hub's action button, then choose the weather location, theme and wallpaper.
 
 ## For developers
 

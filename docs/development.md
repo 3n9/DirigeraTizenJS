@@ -222,6 +222,8 @@ Both sides use **trusted** message ports, so only apps signed with the same cert
 
 ## Hub API
 
+Pairing: **Start pairing** begins the hub's PKCE pairing, then the service retries the token exchange throughout the hub's one-minute pairing window (the hub refuses it until its action button is pressed) and the UI saves the token in KeyManager when it is accepted, so there is no Complete pairing button. **Cancel pairing** stops the retries.
+
 Device control uses `PATCH /v1/devices/{id}` with `[{"attributes": {...}}]` and `POST /v1/scenes/{id}/trigger`, as used by community DIRIGERA clients; confirm them on your hub.
 
 The hub reports IKEA's climate and air sensors as `deviceType: "environmentSensor"`. The service reads these attributes (names as used by community DIRIGERA clients such as [Leggin/dirigera](https://github.com/Leggin/dirigera); Diagnostics lists what your hub actually sends, so a different name shows up there):

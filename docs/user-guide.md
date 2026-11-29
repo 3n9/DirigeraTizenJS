@@ -1,6 +1,6 @@
 # DirigeraTizen user guide
 
-What each screen shows, what every remote key does, and how the indoor climate readings, the expanded forecast and the wallpaper work. To install the app, see the [installation guide](install.md); for pairing with the hub, see the [README](../README.md#pairing-and-device-control).
+What each screen shows, what every remote key does, and how the indoor climate readings, the expanded forecast and the wallpaper work. To install the app, see the [installation guide](install.md); for connecting to the hub, see the [setup guide](setup.md).
 
 ## Screens
 
