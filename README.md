@@ -6,6 +6,12 @@ A Samsung TV app for IKEA's DIRIGERA smart-home hub. Switch and dim your lights 
 
 **Install it on your TV:** follow the [installation guide](docs/install.md) (Apps2Samsung, Developer Mode and a release download), then [set it up](docs/setup.md).
 
+## Compatibility
+
+The app is fully functioning and has been tested on a **Samsung QE65Q85RATXXH running Tizen 5.0**.
+
+It should work on any Samsung TV running **Tizen 5.0 or newer**, including Tizen 5.x and later versions.
+
 ## Why DirigeraTizen?
 
 I built this for my own home, where IKEA's DIRIGERA hub runs the lights and I don't run Home Assistant or any other home server. I wanted three things:
