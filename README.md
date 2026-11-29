@@ -2,6 +2,8 @@
 
 A Samsung TV app for IKEA's DIRIGERA smart-home hub. Switch and dim your lights and run scenes with the TV remote, and keep a calm dashboard with the clock, the weather and your indoor air quality on screen. It runs on Samsung TVs with Tizen 5.0 or newer and talks to the hub directly over your home network.
 
+![The Home dashboard in the Midnight theme: a large clock, the weather for Stockholm with the next hours and indoor readings, climate warnings, scene buttons and light tiles, over the forest wallpaper at dusk](docs/screenshots/home-midnight.webp)
+
 **Install it on your TV:** follow the [installation guide](docs/install.md) (Apps2Samsung, Developer Mode and a release download), then [set it up](docs/setup.md).
 
 ## Why DirigeraTizen?
@@ -18,6 +20,19 @@ It turned out to be useful in a few more ways:
 - **Guests can switch lights without changing your home.** They never get your IKEA account or the IKEA app, so they cannot edit rooms, devices or automations on the hub. (The app's own Dirigera tab can still forget the pairing with the hub, after OK is pressed twice; that unpairs the TV but changes nothing on the hub.)
 - **Air quality at a glance.** With IKEA's air-quality sensors (VINDSTYRKA, ALPSTUGA), Home shows indoor temperature, humidity, CO₂ and particles, warns when a reading needs attention, and says when it is a good time to air out (see [Indoor climate](docs/user-guide.md#indoor-climate)).
 - **Small warnings you would otherwise miss:** sensors with low batteries, and the forecast's alerts for the first frost, black ice, heavy rain or snow, and strong gusts (see [Expanded forecast](docs/user-guide.md#expanded-forecast)).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Minimal view in the Glass Aurora theme: only the clock and weather over the city wallpaper at night](docs/screenshots/minimal-glass-aurora.webp) | ![The expanded 14-day forecast in the light Catppuccin Latte theme, with the hourly chart and indoor readings](docs/screenshots/forecast-catppuccin-latte.webp) |
+| **Minimal view** after a minute without input, over the Cityscape wallpaper at night (Glass Aurora theme). | **Expanded forecast:** 14 days, today's hours as a chart, indoor readings and airing advice (Catppuccin Latte, a light theme). |
+| ![A light's settings in the Material Violet theme: power, brightness, warmth, colour presets, hue and saturation](docs/screenshots/light-material-violet.webp) | ![The theme gallery in Settings, in the Kanagawa Wave theme](docs/screenshots/themes-kanagawa-wave.webp) |
+| **Light settings** (hold OK on a light): power, brightness, warmth and colour (Material Violet). | **Theme gallery:** 24 themes in nine groups, each with its own look (Kanagawa Wave). |
+| ![The Dirigera tab in the Rosé Pine Moon theme: the paired hub's status and the rooms and devices tree](docs/screenshots/dirigera-rose-pine-moon.webp) | |
+| **Dirigera tab:** the paired hub and its rooms and devices, with readings and battery levels (Rosé Pine Moon). | |
+
+The app title and the weather location are your own: these screenshots use a different title and city each. They come from the desktop browser preview with its sample hub and sample weather, at the TV's 1920 × 1080.
 
 ## Using the app
 
