@@ -12,6 +12,16 @@ The app is fully functioning and has been tested on a **Samsung QE65Q85RATXXH ru
 
 It should work on any Samsung TV running **Tizen 5.0 or newer**, including Tizen 5.x and later versions.
 
+## Beta scope and limitations
+
+Beta builds focus on the existing dashboard and DIRIGERA controls. The app is fully functioning on the reference TV above; compatibility reports for other models are welcome.
+
+- **Installation:** sideload with Developer Mode and TV signing; see the [installation guide](docs/install.md).
+- **Devices:** control lights, outlets and saved scenes. Sensors and remotes provide readings or status; other device types do not have dedicated controls. Add devices, edit rooms and create scenes in IKEA Home smart.
+- **Settings:** Room preferences and Accessory preferences are disabled “Coming later” entries.
+- **Network:** discovery depends on local multicast. Manual IPv4 entry is available; hostnames and IPv6 addresses are not supported.
+- **Weather and preview:** live weather needs internet access. The desktop preview uses sample hub and weather data and does not test a real hub connection.
+
 ## Why DirigeraTizen?
 
 I built this for my own home, where IKEA's DIRIGERA hub runs the lights and I don't run Home Assistant or any other home server. I wanted three things:
@@ -54,6 +64,16 @@ The [user guide](docs/user-guide.md) describes each screen and every remote key,
 ## Setting up
 
 The [setup guide](docs/setup.md) connects the app to your hub and helps you make it yours: find the hub (or enter its address), trust its certificate, pair by pressing the hub's action button, then choose the weather location, theme and wallpaper.
+
+## Privacy and internet access
+
+Hub pairing, device control and indoor readings stay on your home network. Weather is the online exception: city searches and the selected place's coordinates go to Open-Meteo. Pairing tokens stay in the TV's KeyManager secure storage. See [Privacy and internet access](docs/setup.md#privacy-and-internet-access) for stored data, offline behaviour and how to turn weather requests off.
+
+## Help and feedback
+
+For installation or pairing problems, start with [installation troubleshooting](docs/install.md#troubleshooting) or [setup and weather troubleshooting](docs/setup.md#troubleshooting).
+
+Report reproducible problems through [GitHub Issues](https://github.com/3n9/DirigeraTizenJS/issues). Choose **Bug report** and include the app version, TV model, firmware and steps to reproduce. Remove pairing tokens, passwords, signing keys and personal details from logs and screenshots before posting.
 
 ## For developers
 

@@ -20,7 +20,7 @@ Focus the card with the remote and press **OK** for the [expanded 14-day forecas
 
 Below the hourly forecast, **Inside** summarises readings from the hub's indoor sensors. Warnings above the scenes appear only when a reading needs attention; see [Indoor climate](#indoor-climate).
 
-If a weather refresh fails, the last forecast stays on screen with **Update failed · from HH:MM** in red. On shorter screens, some outdoor details are hidden to keep the clock, hourly forecast and indoor summary readable.
+If a weather refresh fails, the last forecast stays on screen with **Update failed · from HH:MM** in red. On shorter screens, some outdoor details are hidden to keep the clock, hourly forecast and indoor summary readable. See [weather troubleshooting](setup.md#weather) if the location or readings are missing or incorrect.
 
 #### Devices and scenes
 

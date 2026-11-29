@@ -4,7 +4,11 @@
 
 ## Architecture
 
-A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Preact 10](https://preactjs.com/) and bundled by esbuild for the TV's Chrome 63 web engine. A packaged Node web service performs local hub HTTPS with certificate pinning and mDNS discovery; the UI and service communicate through Tizen message ports. The service, discovery, status, manual pairing, and inventory flows passed on the TV in the earlier version. Automatic pairing and secure token storage passed on the TV in version 0.3.0. The Home dashboard, device control, Channel keys and screen-saver control still need a TV check. The browser-only HTTPS diagnostic fails as expected because the browser cannot accept the hub's local certificate or cross-origin response.
+A Tizen 5 Samsung TV web app for an IKEA DIRIGERA hub. The UI is built with [Preact 10](https://preactjs.com/) and bundled by esbuild for the TV's Chrome 63 web engine. A packaged Node web service performs local hub HTTPS with certificate pinning and mDNS discovery; the UI and service communicate through Tizen message ports.
+
+The maintainer confirmed on 2026-11-29 that the app is fully functioning and tested on **Samsung QE65Q85RATXXH running Tizen 5.0**. Other Samsung TVs running Tizen 5.0 or newer are expected to work. Record the app build, TV firmware and installer version with future compatibility and recovery-test reports; the general functional confirmation does not identify those versions or individual soak/recovery scenarios.
+
+The browser-only HTTPS diagnostic is expected to fail on the TV because direct browser requests face the hub's certificate and cross-origin restrictions. Normal hub communication uses the packaged service instead. The desktop preview uses sample data; see [Desktop browser preview](#desktop-browser-preview).
 
 ## Build it yourself
 

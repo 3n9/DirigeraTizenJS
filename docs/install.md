@@ -109,7 +109,7 @@ In Apps2Samsung, open **On the TV** and choose **Uninstall** next to DirigeraTiz
 | The app shows **Screen saver stays on** or **Screen saver could not be turned off** | The app works, but the TV may show its screen saver over the dashboard after a while. Check that the app was installed with the signing options in step 4. If the message keeps coming back, please report it with your TV model. |
 | **Author certificate not match** when updating | See [Updating](#updating). |
 
-For anything else, Apps2Samsung's [FAQ](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ) explains its error messages. If you report a problem with DirigeraTizen, include the app version (shown in the release name) and your TV model.
+For anything else, Apps2Samsung's [FAQ](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ) explains its error messages. For DirigeraTizen problems, open a [GitHub issue](https://github.com/3n9/DirigeraTizenJS/issues) using **Bug report**. Include the app version (shown in the release name), TV model, firmware and installer version. Remove pairing tokens, passwords, signing keys and personal details from any logs or screenshots.
 
 ---
 

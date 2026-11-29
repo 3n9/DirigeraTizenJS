@@ -58,7 +58,7 @@ It prints a line starting with `SHA256 Fingerprint=` (the capitalisation varies 
 
 **Cancel pairing** stops waiting if you change your mind.
 
-The hub's permission (a token) is kept in the TV's secure key storage, not in the app's ordinary settings. The app talks only to your hub over your home network; nothing goes through a cloud service.
+The hub's permission (a token) is kept in the TV's secure key storage, not in the app's ordinary settings. Hub pairing and control go directly to your hub over your home network. Weather uses an external service; see [Privacy and internet access](#privacy-and-internet-access).
 
 ## 5. See your lights
 
@@ -83,6 +83,18 @@ Open **Settings** to set up the rest:
 
 Everything is saved on the TV straight away. The [user guide](user-guide.md) explains each screen and setting in detail.
 
+## Privacy and internet access
+
+**Hub control stays local.** Pairing, scenes, device commands and indoor readings travel between the TV and your hub over the home network. These features do not need an internet connection while the TV can reach the hub. The app does not send your pairing token or hub inventory to the weather provider.
+
+**Weather uses Open-Meteo over HTTPS.** Looking up a location sends the city name to `geocoding-api.open-meteo.com`; forecasts send the selected place's latitude and longitude to `api.open-meteo.com`. The provider also receives the public IP address used for the connection. You choose the place yourself; the app does not request GPS access. No weather account or API key is needed. Open-Meteo's [terms and privacy information](https://open-meteo.com/en/terms) describe its service.
+
+**Saved on the TV:** your hub address and trusted certificate fingerprint, preferences including the weather location, and the last weather forecast. The pairing token is kept separately in Tizen KeyManager secure storage. The app has no separate password prompt for that storage.
+
+To stop weather requests, clear **Settings → Home screen → Location** and save. This also clears the cached forecast. **Forget pairing** clears the TV's saved token and trusted certificate; it leaves your other preferences in place. Uninstalling removes the app's saved data, including pairing data, preferences and weather cache.
+
+Without internet access, the clock and local hub controls remain available. Weather keeps its last cached forecast when a refresh fails and shows its update time; it cannot fetch new conditions until internet access returns.
+
 ## Troubleshooting
 
 Messages appear briefly at the bottom of the screen; **Diagnostics** (at the end of the Dirigera list) keeps a log of them.
@@ -101,3 +113,20 @@ Messages appear briefly at the bottom of the screen; **Diagnostics** (at the end
 | The app can't do anything with the hub, and **Diagnostics** shows no service details | See the [installation guide's troubleshooting](install.md#troubleshooting). |
 
 To disconnect the TV from the hub, choose **Forget pairing** on the Dirigera tab and press **OK** twice within five seconds. That clears the certificate and the hub's permission on the TV; nothing changes on the hub itself.
+
+### Weather
+
+| Message or problem | What to do |
+|---|---|
+| **Set a location in Settings to show the weather.** | Open **Settings → Home screen → Location**, enter a city and save. Weather does not require hub pairing. |
+| **No place called … was found.** | Check the spelling and try the city's usual name. Very small places may not be listed; try a nearby town. |
+| Weather resolves to the wrong city | Add the country after a comma, using its English name or two-letter country code, for example `Paris, FR`, and save again. The place search may not include every town. |
+| **Loading weather …** or **Weather unavailable …** | Check the TV's internet connection, even if local hub controls still work. Save the Location again to retry immediately. If it continues failing, check the message in Diagnostics; the weather service may be temporarily unavailable. |
+| **Update failed · from HH:MM** with older readings still visible | The last successful forecast is being kept while updates fail. Restore internet access; the app retries automatically while open. Save the same Location again for an immediate retry. Normal forecast refreshes are every 20 minutes. |
+| Weather looks plausible but does not match real conditions in a desktop browser | The browser preview uses sample forecasts. Setting its city changes the label, not the sample readings. Live weather runs in the installed TV app. |
+
+### Reporting a problem
+
+If these steps do not help, open a [GitHub issue](https://github.com/3n9/DirigeraTizenJS/issues) using **Bug report**. Include the app version or commit, TV model, Tizen/TV firmware, hub firmware if known, the exact error and steps to reproduce. State whether it happens on the TV or only in the browser preview.
+
+Diagnostics can contain IP addresses, device IDs, room names and location details. Remove those personal details, pairing tokens, passwords and signing keys before sharing logs or screenshots.

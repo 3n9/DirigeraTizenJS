@@ -1,0 +1,92 @@
+name: Bug report
+description: Report a problem with the TV app or desktop preview.
+title: '[Bug]: '
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Check the [installation guide](https://github.com/3n9/DirigeraTizenJS/blob/main/docs/install.md) and [setup troubleshooting](https://github.com/3n9/DirigeraTizenJS/blob/main/docs/setup.md#troubleshooting) first, and search existing issues for the same problem.
+
+              Reports are public. Do not include pairing tokens, passwords, signing keys or personal addresses. Remove IP addresses, device IDs, personal room/device names and weather locations from logs and screenshots before sharing them.
+    - type: dropdown
+      id: environment
+      attributes:
+          label: Where does the problem happen?
+          options:
+              - Installed TV app
+              - Desktop browser preview
+              - Both
+      validations:
+          required: true
+    - type: input
+      id: app-version
+      attributes:
+          label: App version or commit
+          description: Use the release name or the commit used for a source build.
+          placeholder: Release version or commit hash
+      validations:
+          required: true
+    - type: input
+      id: tv-model
+      attributes:
+          label: TV model
+          description: Enter the model code, or "Not applicable" for a browser-only report.
+          placeholder: Samsung model code
+      validations:
+          required: true
+    - type: input
+      id: tv-firmware
+      attributes:
+          label: Tizen version and TV firmware
+          description: Include both if known; "Unknown" or "Not applicable" is fine.
+    - type: input
+      id: hub-firmware
+      attributes:
+          label: DIRIGERA firmware
+          description: Include it if known. Leave blank for a browser-only report.
+    - type: input
+      id: installer
+      attributes:
+          label: Installer and signing options
+          description: For install/update/service problems, include the installer name/version, certificate type and signing level. Do not attach certificates or keys.
+    - type: input
+      id: browser
+      attributes:
+          label: Browser and computer OS
+          description: For preview problems, include the browser/version and operating system. The preview uses sample hub and weather data.
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          description: Describe the screen, remote keys or mouse actions, and whether it happens every time.
+          placeholder: |
+              1. Open ...
+              2. Select ...
+              3. Press ...
+      validations:
+          required: true
+    - type: textarea
+      id: expected
+      attributes:
+          label: Expected behavior
+          description: What should happen?
+      validations:
+          required: true
+    - type: textarea
+      id: actual
+      attributes:
+          label: Actual behavior
+          description: What happens instead? Include the exact error message if there is one.
+      validations:
+          required: true
+    - type: textarea
+      id: diagnostics
+      attributes:
+          label: Sanitized diagnostics
+          description: Optional relevant lines from Dirigera → Diagnostics. Remove secrets, IP addresses, device IDs and personal details first.
+          render: text
+    - type: textarea
+      id: screenshots
+      attributes:
+          label: Screenshots or additional context
+          description: Optional. Hide personal information before attaching screenshots. For device-control issues, include the device type/model without its ID or private name.
