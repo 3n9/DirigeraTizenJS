@@ -423,6 +423,22 @@ async function checkLifecycle() {
         return timerId;
     };
     window.clearInterval = id => timers.delete(id);
+    // Ten-second fades: held here and run on demand (Preact's own short timers run normally).
+    const fadeTimers = new Map();
+    let fadeId = 0; // its own ids: never the same as an interval's
+    const realTimeout = window.setTimeout.bind(window);
+    const realClearTimeout = window.clearTimeout.bind(window);
+    window.setTimeout = (callback, delay, ...args) => {
+        if (!(delay >= 10000)) return realTimeout(callback, delay, ...args);
+        fadeTimers.set('fade-' + ++fadeId, callback);
+        return 'fade-' + fadeId;
+    };
+    window.clearTimeout = id => (fadeTimers.has(id) ? fadeTimers.delete(id) : realClearTimeout(id));
+    const finishFades = () => {
+        const pending = Array.from(fadeTimers.values());
+        fadeTimers.clear();
+        pending.forEach(callback => callback());
+    };
     window.eval(output.outputFiles[0].text);
     const settle = () => new Promise(resolve => setTimeout(resolve, 120));
     const props = {
@@ -473,7 +489,10 @@ async function checkLifecycle() {
         assert(!root().querySelector('.wp-precip').hidden, 'rain remains visible when active');
         window.drawWallpaper(props);
         await settle();
-        assert(root().querySelector('.wp-precip').hidden, 'clear weather removes precipitation from rendering');
+        const precip = root().querySelector('.wp-precip');
+        assert(!precip.hidden && precip.style.opacity === '0', 'clear weather first fades the rain out');
+        assert.strictEqual(precip.getAttribute('data-kind'), 'rain', 'still falling while it fades');
+        assert(root().classList.contains('animated'), 'the fade is a ten-second CSS transition');
         assert.strictEqual(root().querySelectorAll('canvas').length, 2, 'a scene update briefly keeps two bitmaps');
         assert(root().querySelector('.wp-scene').hasAttribute('data-blending'));
         assert.strictEqual(root().querySelectorAll('.wp-cloud').length, 2, 'only two cloud surfaces');
@@ -483,7 +502,11 @@ async function checkLifecycle() {
                 assert(parseFloat(cloud.style.height) < 20, 'cloud textures are cropped to a narrow band');
                 assert(parseFloat(cloud.style.top) + parseFloat(cloud.style.height) < 22, 'clouds clear the skyline');
             });
-        assert(root().querySelector('.wp-cloud-0').hidden, 'invisible clouds are removed from rendering');
+        assert.strictEqual(root().querySelector('.wp-cloud-0').style.opacity, '0', 'a cloud band going out fades');
+        assert(!root().querySelector('.wp-cloud-0').hidden);
+        finishFades();
+        assert(precip.hidden && precip.getAttribute('data-kind') === 'none', 'then precipitation stops rendering');
+        assert(root().querySelector('.wp-cloud-0').hidden, 'and invisible clouds are removed from rendering');
         window.drawWallpaper(rain);
         await settle();
         assert.strictEqual(

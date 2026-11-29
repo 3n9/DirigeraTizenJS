@@ -1947,6 +1947,13 @@ footer {
 .wp-precip[data-kind='none'] {
     display: none;
 }
+/* Weather changes blend over ten seconds (FADE_MS in js/components/wallpaper-presenter.js). */
+.wallpaper.animated .wp-cloud,
+.wallpaper.animated .wp-precip {
+    transition:
+        opacity 10s linear,
+        background-color 10s linear;
+}
 .wallpaper.animated .wp-cloud {
     animation: wp-drift linear infinite;
     will-change: transform;

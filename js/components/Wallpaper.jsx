@@ -3,7 +3,7 @@ import WallpaperScene from '../wallpaper.js';
 import Themes from '../themes.js';
 import { ART } from './wallpaper-art.js';
 import { bitmapCache } from './wallpaper-bitmap.js';
-import { createScenePresenter } from './wallpaper-presenter.js';
+import { createScenePresenter, FADE_MS } from './wallpaper-presenter.js';
 
 const UPDATE_EVERY_MS = 60 * 1000; // daylight moves slowly: recompute the scene once a minute
 
@@ -19,26 +19,65 @@ function reducedMotion() {
 const mask = image => ({ WebkitMaskImage: image, maskImage: image });
 const CLOUD_LAYERS = [0, 1];
 
-// Only clouds and precipitation remain separate from the cached scenery.
-function paint(layers, drawn) {
-    const colors = drawn.colors;
-    const set = (element, color, opacity) => {
-        if (!element) return;
+// Sets a cloud band or the precipitation layer to a colour and opacity. Animated: CSS blends both
+// over FADE_MS (see .wallpaper.animated in css/style.css); a layer coming in starts transparent,
+// and one going out fades first and is then hidden, so it stops rendering. Otherwise (Static,
+// returning to Home, resuming, resizing): at once. fades: the pending hide timers, by element.
+function fadeTo(element, color, opacity, animate, fades, done) {
+    if (!element) return;
+    clearTimeout(fades.get(element));
+    fades.delete(element);
+    if (!animate) {
+        element.style.transition = 'none';
         element.hidden = opacity === 0;
         element.style.backgroundColor = color;
-        element.style.opacity = opacity === undefined ? '' : String(opacity);
-    };
-    CLOUD_LAYERS.forEach(index => set(layers['cloud' + index], colors.cloud, drawn.clouds[index]));
-    if (layers.precip) {
-        const kind = drawn.precip ? drawn.precip.kind : 'none';
-        if (layers.precip.getAttribute('data-kind') !== kind) {
-            layers.precip.setAttribute('data-kind', kind);
-            const image = ART[kind] || 'none';
-            layers.precip.style.webkitMaskImage = image;
-            layers.precip.style.maskImage = image;
-        }
-        set(layers.precip, drawn.precip ? colors[kind] : 'transparent', drawn.precip ? drawn.precip.opacity : 0);
+        element.style.opacity = String(opacity);
+        void element.offsetWidth; // apply before transitions come back
+        element.style.transition = '';
+        if (opacity === 0 && done) done();
+        return;
     }
+    if (opacity > 0 && element.hidden) {
+        element.style.transition = 'none';
+        element.style.opacity = '0';
+        element.style.backgroundColor = color;
+        element.hidden = false;
+        void element.offsetWidth; // start the fade-in from transparent, in the new colour
+        element.style.transition = '';
+    }
+    element.style.backgroundColor = color;
+    element.style.opacity = String(opacity);
+    if (opacity === 0 && !element.hidden)
+        fades.set(
+            element,
+            setTimeout(() => {
+                fades.delete(element);
+                element.hidden = true;
+                if (done) done();
+            }, FADE_MS + 100)
+        );
+}
+
+// Clouds and precipitation are the only layers apart from the cached scenery.
+function paint(layers, drawn, animate, fades) {
+    const colors = drawn.colors;
+    CLOUD_LAYERS.forEach(index => fadeTo(layers['cloud' + index], colors.cloud, drawn.clouds[index], animate, fades));
+    const precip = layers.precip;
+    if (!precip) return;
+    const kind = drawn.precip ? drawn.precip.kind : null;
+    if (kind && precip.getAttribute('data-kind') !== kind) {
+        // A new kind (or rain after none): its tile, fading in from transparent.
+        precip.setAttribute('data-kind', kind);
+        precip.style.webkitMaskImage = ART[kind];
+        precip.style.maskImage = ART[kind];
+        precip.hidden = true;
+    }
+    if (kind) fadeTo(precip, colors[kind], drawn.precip.opacity, animate, fades);
+    // Going out: keep its tile (and its motion) while it fades, then drop it.
+    else
+        fadeTo(precip, precip.style.backgroundColor || 'transparent', 0, animate, fades, () =>
+            precip.setAttribute('data-kind', 'none')
+        );
 }
 
 // The illustrated Home background: sky, sun or moon, two cropped cloud layers, then a forest (mountain
@@ -78,6 +117,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
         let request = null;
         let generation = 0;
         let active = true;
+        const fades = new Map(); // cloud and precipitation layers waiting to be hidden after fading
         const cache = bitmapCache();
         const cancel = () => {
             generation++;
@@ -96,7 +136,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
                 const { settings: now, weather: conditions, override: fixed } = latest.current;
                 const scene = WallpaperScene.sceneOf(now, conditions, Date.now(), fixed);
                 const drawn = WallpaperScene.render(scene, Themes.get(now.theme).colors);
-                paint(layers.current, drawn);
+                paint(layers.current, drawn, animated && !instant, fades);
                 element.setAttribute('data-scene', drawn.condition + ' ' + drawn.phase);
                 element.setAttribute('data-landscape', drawn.landscape);
                 cancel();
@@ -150,6 +190,8 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
         return () => {
             active = false;
             cancel();
+            fades.forEach(timer => clearTimeout(timer));
+            fades.clear();
             if (presenter.current) presenter.current.finish();
             clearInterval(timer);
             document.removeEventListener('visibilitychange', visibility);

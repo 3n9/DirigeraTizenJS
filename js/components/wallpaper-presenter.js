@@ -1,6 +1,8 @@
-// Crossfade completed scenery, rather than repainting coloured masks for ten seconds.
-// The outgoing canvas exists only during the fade; its backing store is then released.
-export const FADE_MS = 400;
+// Crossfade completed scenery: two cached bitmaps, one fading in over the other (a composited
+// opacity change, nothing is repainted). Weather and daylight changes blend over ten seconds, as
+// do the cloud bands and precipitation. The outgoing canvas exists only during the fade; its
+// backing store is then released.
+export const FADE_MS = 10000;
 
 export function createScenePresenter(container, cache, host) {
     let current = null;
