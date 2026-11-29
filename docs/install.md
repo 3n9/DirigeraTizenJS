@@ -87,7 +87,7 @@ On the TV, open **DirigeraTizen** from **Apps**. It starts on the Home screen wi
 
 ## Next: connect your DIRIGERA hub
 
-See [Setting up DirigeraTizen](setup.md).
+See [Setting up DirigeraTizen](setup.md). The [user guide](user-guide.md) describes each screen and every remote key.
 
 ## Updating
 
