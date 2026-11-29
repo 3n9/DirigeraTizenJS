@@ -216,6 +216,16 @@ For the TV layout, set the browser's **viewport** to **1920 × 1080**, for examp
 | `shared/` | Protocol constants and validation used by both UI and service. |
 | `service/` | Node 4.4.3 web service: hub HTTPS with pinning (`hub.js`), mDNS (`mdns.js`), message dispatch (`service.js`). |
 
+## Home layout and input timing
+
+Clock and weather share one open column without an independent scrollbar. `useDensityFit` measures the card against the available height and selects the full, compact or tight layout. Smaller layouts hide outdoor statistics, then reduce clock and section spacing and hide the feels-like line. The hourly forecast and indoor summary remain visible. Extremely small windows can scroll the page as a whole.
+
+The weather card redraws every minute, choosing the upcoming six hours at draw time so past hours drop out even without a successful refresh. The foreground lifecycle polls devices every minute and checks whether weather needs refreshing; scheduled work pauses while hidden. Minimal view preserves focus and device scroll position. Its wake gesture consumes the complete key press, including repeats, until release; returning from suspension starts a fresh inactivity minute.
+
+`js/long-press.js` distinguishes a short OK press from a hold on a device tile. Holding for 600 ms opens light settings. A short press acts after a 250 ms release grace period: some TVs emit repeated press/release pairs while a key is held, and another press during that grace period continues the hold instead of switching the device repeatedly. `tests/long-press.js` checks both kinds of key repeat with injected timers.
+
+Navigation audio recovers on the next gesture after app resume and discards stale ticks instead of replaying a backlog. Temperature settings change presentation only; cached weather and sensor readings stay in Celsius.
+
 ## UI ↔ service messaging
 
 Both sides use **trusted** message ports, so only apps signed with the same certificate can send requests to the service or replies to the UI. While visible, the UI pings the service every minute and relaunches it if needed, so it keeps running while the dashboard is on screen. If the UI goes silent for 10 minutes (closed with Home, killed, or suspended), the service exits; it is relaunched automatically when the UI resumes.

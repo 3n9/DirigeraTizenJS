@@ -4,14 +4,91 @@ What each screen shows, what every remote key does, and how the indoor climate r
 
 ## Screens
 
-- **Home:** an always-on dashboard: clock and date, current weather, outdoor stats and the next six hours for the saved location (from [Open-Meteo](https://open-meteo.com/), updated every 20 minutes), and the hub's devices laid out like a Home Assistant area dashboard: scenes as a row of chips, then a section per room (with how many lights are on) holding a tile for each light and outlet, with a round icon that fills in when it is on and a brightness bar (sensors and remotes are left out). Holding OK on a light opens its settings for power, brightness, warmth and, on colour bulbs, colour presets, hue and saturation. Indoor climate from the hub's sensors appears in Inside stat boxes below the hourly forecast and a warning line above the scenes that shows only while a reading needs attention (see [Indoor climate](#indoor-climate)). Clock and weather share an open column without a weather panel background or an independent scrollbar. The weather outline appears on focus. The column adapts to its measured height: outdoor statistics are hidden when space is limited; on shorter screens the clock and section spacing become more compact and the feels-like line is also hidden. The six-hour forecast and indoor summary stay on Home. The next six hours are picked when the card is drawn, so hours that have passed drop out even while the TV is offline; when a refresh fails the last forecast stays, and the card says "Update failed · from HH:MM" in red. Extremely small windows can scroll the page as a whole. The clock shows 12-hour time by default, with a smaller am/pm label on the same line. The hourly forecast and the weather update time follow the same 12/24-hour setting. Focus the weather card and press OK for the expanded forecast (see [Expanded forecast](#expanded-forecast)). The change shows at once and is undone if the hub refuses it. Tiles are refreshed from the hub every minute. While the app is open the TV screen saver is off, and the dashboard shifts a few pixels every three minutes to help reduce burn-in; Settings → App → Screen movement turns this off. An optional illustrated wallpaper can sit behind the dashboard (see [Wallpaper](#wallpaper)).
-- **Settings:** location for the weather (the part after a comma chooses between places with the same name), Theme, Wallpaper and Clock sections, and room/accessory placeholders. Rows marked › open options on the right. Clock shows a 12-hour/24-hour choice and a Show seconds switch; OK changes the focused one. Theme opens a gallery: one line of preview cards per group, each a miniature of the theme (page, top bar, a tile that is on and one that is off). There are 24 themes in nine groups, each with its own look as well as colours. **Default** is Midnight, Deep blue and Forest. **Metro** (flat, square, typographic, solid colour for lights that are on) has Cobalt, Teal and Emerald. **Material** (Material 3 dark tonal palettes, pill tabs, rounded cards that grow on focus) has Violet, Green and Blue. **Glass** (translucent panes over soft colour glows, focus lifts the pane, lights that are on glow in the accent colour) has Dusk, Graphite and Aurora. Kanagawa, Fox (Nightfox, Nordfox, Carbonfox), Rosé Pine and Catppuccin keep their editor colours, adjusted for a TV. **Daylight** holds the two light themes (Rosé Pine Dawn and Catppuccin Latte) for bright rooms. Every theme meets strict readability rules for viewing from across a room. Anyone can add a theme as a small file: see [themes/README.md](../themes/README.md).
-- **Dirigera:** choices grouped into Connect (mDNS discovery or manual IPv4 address, hub status and certificate trust, pairing with automatic completion after the hub button press) and Manage (refresh, forget, diagnostics). On the right, a status card shows whether the hub is paired, the next setup step, the hub address and the pinned certificate, and below it the rooms and devices as a tree: rooms (with their device count; a device's state, readings and battery show when its room is opened), devices without a room, and scenes, each with an icon. Devices that report a battery (remotes, sensors, blinds) show its level; 15% or less is marked red, and the heading counts low batteries. Device counts treat a sensor that the hub lists as several devices as one.
-- **Diagnostics:** service version and interfaces, estimated Chromium version, every sensor's numeric attributes under the hub's own names (to check what the hub really sends), a log, and the intentionally failing browser-only HTTPS test. Open it from Dirigera.
+### Home
 
-On Home, one minute without input fades out the top bar, footer (hints and messages), and the entire devices panel (warnings, scenes and room tiles), leaving a minimal view of the clock, weather and wallpaper. OK while the Home tab is focused enters this view immediately. The weather focus outline also disappears. The first remote key restores all controls without performing an action; repeats of that held key are ignored until release. Remote focus and device scroll position are preserved, and the clock/weather stay in place. All controls stay visible in Settings, Dirigera, Diagnostics, the expanded forecast, and light controls. Pointer activity also restores them, and returning from app suspension starts a fresh minute. This view keeps the app running; the existing Screen movement setting still applies.
+Home brings together the clock, weather, scenes and devices. An optional [wallpaper](#wallpaper) sits behind the dashboard.
 
-The top bar shows the connection state as a coloured chip (green: hub connected, amber: pairing or preview, red: not paired or hub unavailable) and, away from Home, the time. Settings → App → App title changes the text at the left of the bar (16 characters maximum; blank restores DIRIGERA). The bottom line of the screen always shows the keys that work where the focus is. Toast messages clear after six seconds; Diagnostics retains the log. The row whose action is running shows its progress. Settings → Accessibility → Navigation sounds enables audible feedback for focus movement, actions, and Back; it is off by default and saved with the other preferences. Sound level cycles through Low, Medium (default), and High without changing TV volume; Test sound previews the chosen level even when navigation sounds are off. Audio recovers on the next gesture after app resume and discards stale ticks instead of replaying a backlog. Settings → App → Temperature unit switches all displayed weather and indoor sensor temperatures between Celsius (default) and Fahrenheit, and wind speed between m/s and mph; cached readings stay in Celsius and update immediately.
+#### Clock
+
+The clock shows the time and date. It uses 12-hour time by default, with a smaller am/pm label on the same line. In **Settings → Home screen → Clock**, choose 12-hour or 24-hour time and whether to show seconds. Weather times follow the same format.
+
+#### Weather
+
+The weather card shows the saved location, current conditions, outdoor readings and the next six hours. Forecasts come from [Open-Meteo](https://open-meteo.com/) and update every 20 minutes. Hours that have passed drop out even while the TV is offline.
+
+Focus the card with the remote and press **OK** for the [expanded 14-day forecast](#expanded-forecast). An outline shows when the card is selected.
+
+Below the hourly forecast, **Inside** summarises readings from the hub's indoor sensors. Warnings above the scenes appear only when a reading needs attention; see [Indoor climate](#indoor-climate).
+
+If a weather refresh fails, the last forecast stays on screen with **Update failed · from HH:MM** in red. On shorter screens, some outdoor details are hidden to keep the clock, hourly forecast and indoor summary readable.
+
+#### Devices and scenes
+
+Scenes appear as a row of buttons, followed by each room's lights and outlets. The room heading counts how many lights are on. A device's round icon fills in when it is on, and a bar shows its brightness. Sensors and remotes do not appear as device tiles.
+
+Press **OK** to switch a light or outlet, or run a scene. Hold **OK** on a light to open power, brightness, warmth and, on colour bulbs, colour controls. A device change appears at once and is undone if the hub refuses it. Device states refresh every minute.
+
+#### Minimal view
+
+After one minute without input, the menu, bottom hints and messages, and device panel fade out, leaving the clock, weather and wallpaper. Press **OK** while the Home tab is focused to enter this view immediately.
+
+The first remote key restores the controls without performing an action. Release it before pressing again to navigate. Mouse movement also restores the controls. Your selection and device scroll position are kept, and the clock and weather stay in place.
+
+The app keeps running in minimal view. Controls remain visible on other screens, including the expanded forecast and light settings.
+
+While the app is open, it turns off the TV's screen saver and shifts the dashboard a few pixels every three minutes to help reduce burn-in. **Settings → App → Screen movement** turns that movement off; it applies in minimal view too.
+
+### Settings
+
+Settings holds the weather location, theme, wallpaper, clock and other preferences. Rows marked **›** open options on the right. Room and accessory preferences are placeholders for a later release.
+
+#### Home screen preferences
+
+- **Location:** the place used for weather. Add a country after a comma to distinguish places with the same name.
+- **Theme:** a gallery of preview cards, arranged in one row per group. Each card shows the page, top bar and devices with their on/off colours. Press **OK** to apply a theme.
+- **Wallpaper:** an optional still or animated landscape; see [Wallpaper](#wallpaper).
+- **Clock:** 12-hour or 24-hour time and a Show seconds switch. Press **OK** to change the focused option.
+
+There are 24 themes in nine groups:
+
+| Group | Choices or style |
+|---|---|
+| Default | Midnight, Deep blue and Forest. |
+| Metro | Cobalt, Teal and Emerald; flat shapes and solid colours for lights that are on. |
+| Material | Violet, Green and Blue; dark palettes, pill-shaped tabs and rounded cards. |
+| Glass | Dusk, Graphite and Aurora; translucent panes over soft colour glows. |
+| Kanagawa, Fox, Rosé Pine and Catppuccin | Colours inspired by editor themes, adjusted for a TV. Fox includes Nightfox, Nordfox and Carbonfox. |
+| Daylight | Rosé Pine Dawn and Catppuccin Latte, light themes for bright rooms. |
+
+Every theme meets strict readability rules for viewing from across a room. To add a theme, see [themes/README.md](../themes/README.md).
+
+#### App preferences
+
+- **App title:** change the text at the left of the top bar, up to 16 characters. Leave it blank to restore DIRIGERA.
+- **Screen movement:** turn the periodic dashboard movement on or off.
+- **Temperature unit:** choose Celsius (default) or Fahrenheit. Wind speed also changes between m/s and mph. Existing readings update immediately.
+
+#### Accessibility
+
+**Navigation sounds** adds audible feedback for focus movement, actions and Back. It is off by default. Choose Low, Medium (default) or High without changing the TV's volume. **Test sound** previews the chosen level even when navigation sounds are off.
+
+### Dirigera
+
+Choices are grouped into **Connect** (find the hub, enter its IPv4 address, check and trust its certificate, and pair) and **Manage** (refresh, forget pairing and open Diagnostics). Pairing completes automatically after pressing the hub's action button; see the [setup guide](setup.md).
+
+The status card on the right shows the pairing state, next setup step, hub address and pinned certificate. Below it is a tree of rooms, devices without a room, and scenes. Open a room to see its devices and readings. A sensor that the hub lists as several devices is counted as one.
+
+Devices that report a battery show its level. Levels of 15% or less are marked red, and the heading counts low batteries.
+
+### Diagnostics
+
+Open Diagnostics from the Dirigera tab. It shows service details, the estimated browser version, sensor readings under the hub's own names, and a log. The browser-only HTTPS test is expected to fail; it is separate from the service that normally connects to the hub.
+
+### Status and messages
+
+The top bar shows the connection state: green for a connected hub, amber for pairing or browser preview, and red when unpaired or the hub is unavailable. Away from Home, it also shows the time.
+
+The bottom line shows the keys available for the current selection. Messages disappear after six seconds; Diagnostics keeps the log. A row shows progress while its action is running.
 
 ## Remote control
 
@@ -54,7 +131,7 @@ Settings starts with no subsection open. Focus **Theme** or **Clock** (marked �
 |---|---|
 | Arrows | Move to the next item in that direction: Left/Right along a line, Up/Down to the nearest item in the line above or below (across rooms). Left from the start of a line reaches weather; Up from the scenes goes to the top menu |
 | OK (press) | Switch the light or outlet on/off (when OK is released), or run the scene |
-| OK (hold about 0.6 s) | Open the light's settings, like YouTube's long press. A device without brightness or warmth just switches. A short press switches once OK has been released for 0.25 s, so TVs that report a held key as repeated press/release pairs still see a long press. |
+| OK (hold about 0.6 s) | Open the light's settings. A device without brightness or warmth just switches. |
 | ▶❚❚ Play/Pause (P in the browser) | Open the light's settings without holding OK |
 | CH▲ / CH▼ | Brightness up / down by 10% (from 1% to 100%). CH▲ on a light that is off turns it on at 10%. |
 | Back | Top menu |
