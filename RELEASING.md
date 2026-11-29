@@ -8,19 +8,19 @@ The command requires a strictly higher numeric version, checks Tizen's limits (m
 
 The **Versioned release** workflow runs when a tag beginning with `v` is pushed. Supported tags are `vX.Y.Z` for stable releases and `vX.Y.Z-beta` or `vX.Y.Z-beta.N` for prereleases. The numeric part must match all project version fields. Tizen's package version stays numeric; each changed distributed build needs a higher numeric version, even if it is another beta. Changing only the beta suffix does not give the TV a new package version.
 
-After the workflow files are on GitHub, prepare and publish a first beta as follows (choose an unused version higher than the current one):
+The initial beta uses package version `0.4.0` and tag `v0.4.0-beta`; its notes are in [CHANGELOG.md](CHANGELOG.md#040-beta). For a subsequent beta, choose an unused higher numeric version, for example:
 
 ```sh
-npm run version:bump -- 0.4.0
+npm run version:bump -- 0.4.1
 npm run version:check
 git add package.json package-lock.json config.xml
-git commit -m "Prepare 0.4.0 beta"
-git tag -a v0.4.0-beta -m "0.4.0 beta"
+git commit -m "Prepare 0.4.1 beta"
+git tag -a v0.4.1-beta -m "0.4.1 beta"
 git push origin main
-git push origin v0.4.0-beta
+git push origin v0.4.1-beta
 ```
 
-For a later beta, use a higher numeric version, such as `0.4.1` with tag `v0.4.1-beta`. For stable, follow the same sequence with a higher version such as `0.5.0` and tag `v0.5.0`.
+For each later beta, increase the numeric version again, such as `0.4.2` with tag `v0.4.2-beta`. For stable, follow the same sequence with a higher version such as `0.5.0` and tag `v0.5.0`.
 
 For each tag, the workflow:
 

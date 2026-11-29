@@ -14,7 +14,7 @@ It should work on any Samsung TV running **Tizen 5.0 or newer**, including Tizen
 
 ## Beta scope and limitations
 
-Beta builds focus on the existing dashboard and DIRIGERA controls. The app is fully functioning on the reference TV above; compatibility reports for other models are welcome.
+Beta builds focus on the existing dashboard and DIRIGERA controls. See the [0.4.0-beta release notes](CHANGELOG.md#040-beta). The app is fully functioning on the reference TV above; compatibility reports for other models are welcome.
 
 - **Installation:** sideload with Developer Mode and TV signing; see the [installation guide](docs/install.md).
 - **Devices:** control lights, outlets and saved scenes. Sensors and remotes provide readings or status; other device types do not have dedicated controls. Add devices, edit rooms and create scenes in IKEA Home smart.
