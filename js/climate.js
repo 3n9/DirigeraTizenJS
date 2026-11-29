@@ -1,7 +1,7 @@
 /* Indoor climate from the hub's environment sensors (VINDSTYRKA, ALPSTUGA, TIMMERFLOTTE) as pure
    functions: summaries for the Home weather card, warnings that appear only
    when a reading needs attention, and the detail rows of the expanded forecast.
-   Limits (sources in the README, "Indoor climate"):
+   Limits (sources in docs/user-guide.md, "Indoor climate"):
    - humidity: 30–60% (ASHRAE comfort range; 40–60% is the stricter common target);
    - PM2.5: IKEA's VINDSTYRKA bands, good up to 35 µg/m³, poor above 120;
    - CO₂: 1000 ppm is the usual "ventilate" level (Health Canada), 1400 ppm poor;

@@ -241,7 +241,7 @@ A sensor that the hub lists as several devices (TIMMERFLOTTE over Matter can arr
 
 **Home.** Tiles are refreshed from the hub every minute while the app is visible. Hub polling, weather refresh checks and service heartbeats pause while the app is hidden; returning refreshes the data and restarts one set of timers. Starting in a hidden browser tab defers initialization until the tab is shown. Screensaver control failures are reported in Diagnostics on startup or resume. The weather is fetched from [Open-Meteo](https://open-meteo.com/) (no API key), cached, and renewed every 20 minutes.
 
-**Indoor climate.** The rules (summaries, sensor merging, warnings, ratings, VOC trend) live in `js/climate.js`; the limits and their sources are in the README's [Indoor climate](../README.md#indoor-climate) section.
+**Indoor climate.** The rules (summaries, sensor merging, warnings, ratings, VOC trend) live in `js/climate.js`; the limits and their sources are in the user guide's [Indoor climate](user-guide.md#indoor-climate) section.
 
 **Expanded forecast.** The forecast is fetched with every hour of the 14 days, daily sunrise, sunset, day length and wind, and yesterday (for the day-length change). The summary, alerts, chart geometry and wording rules are in `js/forecast.js`; the airing advice in `js/advice.js`.
 
