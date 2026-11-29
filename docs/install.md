@@ -113,4 +113,4 @@ For anything else, Apps2Samsung's [FAQ](https://github.com/Apps2Samsung/Apps2Sam
 
 ---
 
-Want to try an unreleased build or build DirigeraTizen yourself? See [Download, build and install](../README.md#download-build-and-install) in the README.
+Want to try an unreleased build or build DirigeraTizen yourself? See the [developer guide](development.md#build-it-yourself).

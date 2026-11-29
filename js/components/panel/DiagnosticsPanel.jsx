@@ -5,7 +5,7 @@ const clock = time => pad(time.getHours()) + ':' + pad(time.getMinutes()) + ':' 
 const userAgent = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent || '');
 
 // Every sensor's numeric attributes under the hub's own names: shows what the hub really sends,
-// to check the field names the climate display relies on (README, "Indoor climate").
+// to check the field names the climate display relies on (docs/development.md, "Hub API").
 function SensorReadings({ inventory }) {
     const sensors = inventory ? inventory.devices.filter(device => device.raw) : [];
     if (!sensors.length) return null;

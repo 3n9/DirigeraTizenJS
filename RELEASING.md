@@ -1,6 +1,6 @@
 # Releasing DirigeraTizenJS
 
-Maintainer instructions for versioning and publishing builds. For downloads, signing and installation, see the [README](README.md#download-build-and-install).
+Maintainer instructions for versioning and publishing builds. For downloads, signing and installation, see the [installation guide](docs/install.md); for building yourself, the [developer guide](docs/development.md#build-it-yourself).
 
 The version command updates `package.json`, both project-version entries in `package-lock.json`, and the widget version in `config.xml` together. It accepts `patch`, `minor`, `major` or an explicit version. `npm run version:check` validates the current values.
 
