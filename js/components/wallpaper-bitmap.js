@@ -1,23 +1,11 @@
 // Static scenery is rasterized once per changed scene, never on an animation frame.
 // Chrome 63 supports Image + SVG data URLs + canvas; no OffscreenCanvas is required.
+import Moon from '../moon.js';
+import { lakeside, woodland, nightSky } from './wallpaper-landscape.js';
 import { ART } from './wallpaper-art.js';
 
 const W = 1920;
 const H = 1080;
-
-function body(mask) {
-    const svg = decodeURIComponent(mask.slice(mask.indexOf(',') + 1, -2));
-    return svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'));
-}
-
-const landscapes = {};
-Object.keys(ART.landscapes).forEach(name => {
-    landscapes[name] = {};
-    Object.keys(ART.landscapes[name]).forEach(layer => {
-        const image = ART.landscapes[name][layer];
-        landscapes[name][layer] = image ? body(image) : '';
-    });
-});
 
 export function bitmapKey(drawn, width, height) {
     const c = drawn.colors;
@@ -30,48 +18,53 @@ export function bitmapKey(drawn, width, height) {
         c.far,
         c.near,
         c.front,
-        c.windows,
+        drawn.windowColor,
         c.sun,
         c.moon,
         drawn.sun,
         drawn.moon,
-        drawn.windows
+        drawn.windows,
+        drawn.occupancy,
+        drawn.stars,
+        drawn.condition === 'snow',
+        drawn.mist,
+        drawn.cabin,
+        drawn.highlight,
+        drawn.warm,
+        drawn.detail,
+        drawn.phase
     ]);
 }
 
 export function sceneSvg(drawn, width, height) {
     const c = drawn.colors;
-    const art = landscapes[drawn.landscape];
-    const layer = (name, opacity) => '<g fill="' + c[name] + '" opacity="' + opacity + '">' + art[name] + '</g>';
+    const art = ART.landscapes[drawn.landscape];
+    const layer = (name, opacity, color) =>
+        '<g fill="' + (color || c[name]) + '" opacity="' + opacity + '">' + art[name] + '</g>';
+    const landscape = () => {
+        if (drawn.landscape === 'lake') return lakeside(drawn);
+        if (drawn.landscape === 'forest') return woodland(drawn, layer);
+        const lights = ART.windows(drawn.occupancy);
+        return (
+            layer('far', 1) +
+            layer('near', 1) +
+            `<g fill="${drawn.windowColor}" opacity="${drawn.windows}">${lights}</g>` +
+            layer('front', 0.4)
+        );
+    };
     const orb = (name, x, y, radius, opacity) => {
         // CSS vh-sized circles, including on screens whose aspect ratio differs from the artwork.
         const rx = (radius * height * W) / width;
         const ry = radius * H;
-        return (
-            '<g opacity="' +
-            opacity +
-            '"><ellipse cx="' +
-            x +
-            '" cy="' +
-            y +
-            '" rx="' +
-            rx * 3 +
-            '" ry="' +
-            ry * 3 +
-            '" fill="url(#' +
-            name +
-            ')"/><ellipse cx="' +
-            x +
-            '" cy="' +
-            y +
-            '" rx="' +
-            rx +
-            '" ry="' +
-            ry +
-            '" fill="' +
-            c[name] +
-            '"/></g>'
-        );
+        if (!opacity) return '';
+        const halo = `<ellipse cx="${x}" cy="${y}" rx="${rx * 3}" ry="${ry * 3}" fill="url(#${name})"/>`;
+        if (name === 'moon') {
+            const { fraction, mirror } = drawn.moon;
+            if (!fraction) return '';
+            const transform = `translate(${x} ${y}) scale(${((mirror ? -1 : 1) * rx) / 9} ${ry / 9}) translate(-12 -12)`;
+            return `<g opacity="${opacity}"><g opacity="${fraction}">${halo}</g><path fill="${c.moon}" transform="${transform}" d="${Moon.litPath(fraction)}"/></g>`;
+        }
+        return `<g opacity="${opacity}">${halo}<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c.sun}"/></g>`;
     };
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="' +
@@ -99,15 +92,12 @@ export function sceneSvg(drawn, width, height) {
         '</defs><rect width="1920" height="1080" fill="' +
         c.sky +
         '"/><rect width="1920" height="1080" fill="url(#horizon)" opacity=".45"/>' +
+        nightSky(drawn) +
         orb('sun', (drawn.sun.x * W) / 100, (drawn.sun.y * H) / 100, 0.018, drawn.sun.opacity * 0.45) +
-        orb('moon', 0.78 * W, 0.17 * H, 0.012, drawn.moon.opacity * 0.45) +
-        // All scenery stays in the bottom fifth. Low opacity and dim windows leave the
-        // dashboard over open sky rather than a full-height illustration.
+        orb('moon', 0.78 * W, 0.17 * H, 0.017, drawn.moon.opacity * 0.79) +
+        // Keep the landscape and fixed windows in the bottom fifth.
         '<svg data-scenery="" x="0" y="864" width="1920" height="216" viewBox="0 864 1920 216" overflow="hidden">' +
-        layer('far', 0.25) +
-        layer('near', 0.3) +
-        layer('windows', drawn.windows * 0.12) +
-        layer('front', 0.45) +
+        landscape() +
         '</svg>' +
         '</svg>'
     );

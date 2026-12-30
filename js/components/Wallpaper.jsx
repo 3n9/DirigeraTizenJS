@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import WallpaperScene from '../wallpaper.js';
 import Themes from '../themes.js';
+import { WallpaperDetails } from './WallpaperDetails.jsx';
 import { ART } from './wallpaper-art.js';
 import { bitmapCache } from './wallpaper-bitmap.js';
 import { createScenePresenter, FADE_MS } from './wallpaper-presenter.js';
@@ -19,7 +20,7 @@ function reducedMotion() {
 const mask = image => ({ WebkitMaskImage: image, maskImage: image });
 const CLOUD_LAYERS = [0, 1];
 
-// Sets a cloud band or the precipitation layer to a colour and opacity. Animated: CSS blends both
+// Sets a wallpaper layer to a colour and opacity. Animated: CSS blends both
 // over FADE_MS (see .wallpaper.animated in css/style.css); a layer coming in starts transparent,
 // and one going out fades first and is then hidden, so it stops rendering. Otherwise (Static,
 // returning to Home, resuming, resizing): at once. fades: the pending hide timers, by element.
@@ -58,13 +59,8 @@ function fadeTo(element, color, opacity, animate, fades, done) {
         );
 }
 
-// Clouds and precipitation are the only layers apart from the cached scenery.
-function paint(layers, drawn, animate, fades) {
-    const colors = drawn.colors;
-    CLOUD_LAYERS.forEach(index => fadeTo(layers['cloud' + index], colors.cloud, drawn.clouds[index], animate, fades));
-    const precip = layers.precip;
+function paintPrecipitation(precip, kind, color, opacity, animate, fades) {
     if (!precip) return;
-    const kind = drawn.precip ? drawn.precip.kind : null;
     if (kind && precip.getAttribute('data-kind') !== kind) {
         // A new kind (or rain after none): its tile, fading in from transparent.
         precip.setAttribute('data-kind', kind);
@@ -72,7 +68,7 @@ function paint(layers, drawn, animate, fades) {
         precip.style.maskImage = ART[kind];
         precip.hidden = true;
     }
-    if (kind) fadeTo(precip, colors[kind], drawn.precip.opacity, animate, fades);
+    if (kind) fadeTo(precip, color, opacity, animate, fades);
     // Going out: keep its tile (and its motion) while it fades, then drop it.
     else
         fadeTo(precip, precip.style.backgroundColor || 'transparent', 0, animate, fades, () =>
@@ -80,9 +76,43 @@ function paint(layers, drawn, animate, fades) {
         );
 }
 
-// The illustrated Home background: sky, sun or moon, two cropped cloud layers, then a forest (mountain
-// ridges and fir trees) or a cityscape (towers, lit mid-rise buildings and a street), with
-// rain or snow. Drawn behind the dashboard; never focused, never handles keys.
+function paint(layers, drawn, intensity, animate, fades) {
+    const colors = drawn.colors;
+    const wind = drawn.wind;
+    CLOUD_LAYERS.forEach(index => {
+        const cloud = layers['cloud' + index];
+        const drift = WallpaperScene.EFFECTS[intensity].drift[index];
+        cloud.style.animationDuration = Math.round(drift / (0.55 + wind.speed * 0.15)) + 's';
+        cloud.style.animationDirection = wind.across > 0 ? 'reverse' : 'normal';
+        fadeTo(cloud, colors.cloud, drawn.clouds[index], animate, fades);
+    });
+    const p = drawn.precip;
+    if (p) {
+        // Skew the repeating tile and its fall together so the loop joins even in a crosswind.
+        [layers.precip, layers.far].forEach(tile => {
+            const angle = wind.across * (p.kind === 'rain' ? 1.25 : 0.95);
+            tile.style.setProperty('--tilt', angle + 'deg');
+            tile.style.setProperty(
+                '--margin',
+                Math.ceil((Math.abs(Math.tan((angle * Math.PI) / 180)) * (window.innerHeight + 960)) / 2) + 'px'
+            );
+            tile.style.setProperty('--rate', String(drawn.strength));
+        });
+    }
+    let kind = p && p.kind;
+    if (kind && intensity === 'subtle') kind = kind === 'rain' ? 'subtleRain' : 'subtleSnow';
+    paintPrecipitation(layers.precip, kind, p && p.color, p && p.opacity, animate, fades);
+    paintPrecipitation(
+        layers.far,
+        p && p.farOpacity ? 'snowFar' : null,
+        p && p.color,
+        p && p.farOpacity,
+        animate,
+        fades
+    );
+}
+
+// The Home wallpaper sits behind the dashboard and never takes focus.
 // mode: 'static' or 'animated'. override: a fixed scene for the browser preview.
 // onError(message): called once if the scene cannot be drawn; the theme background shows instead.
 export function Wallpaper({ mode, settings, weather, override, onError }) {
@@ -90,6 +120,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
     const layers = useRef({});
     const latest = useRef(null);
     const presenter = useRef(null);
+    const [details, setDetails] = useState(null);
     const [failed, setFailed] = useState(false);
     const animated = mode === 'animated' && !reducedMotion();
     latest.current = { settings, weather, override, onError };
@@ -97,6 +128,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
     const forecast = weather && weather.forecast;
     const code = forecast && forecast.current ? forecast.current.code : null;
     const theme = settings.theme;
+    const intensity = WallpaperScene.normalizeIntensity(settings.wallpaperIntensity);
     const landscape = override && override.landscape ? override.landscape : settings.wallpaperScene;
     const location = settings.location;
     const weatherLocation = weather ? weather.location : null;
@@ -135,8 +167,8 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
             try {
                 const { settings: now, weather: conditions, override: fixed } = latest.current;
                 const scene = WallpaperScene.sceneOf(now, conditions, Date.now(), fixed);
-                const drawn = WallpaperScene.render(scene, Themes.get(now.theme).colors);
-                paint(layers.current, drawn, animated && !instant, fades);
+                const drawn = WallpaperScene.render(scene, Themes.get(now.theme).colors, intensity);
+                paint(layers.current, drawn, intensity, animated && !instant, fades);
                 element.setAttribute('data-scene', drawn.condition + ' ' + drawn.phase);
                 element.setAttribute('data-landscape', drawn.landscape);
                 cancel();
@@ -152,6 +184,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
                             return;
                         }
                         presenter.current.show(bitmap, animated && !instant);
+                        setDetails(animated ? drawn : null);
                     })
                     .catch(fail);
             } catch (error) {
@@ -178,7 +211,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
         // Rasterization is asynchronous; the previous scene stays visible until the new one is ready.
         if (document.hidden) visibility();
         else {
-            draw(false);
+            draw(!root.current.hasAttribute('data-scene'));
             start();
         }
         const resize = () => {
@@ -199,15 +232,23 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
         };
         // Redraws when what the scene depends on changes (the values themselves are read through
         // `latest`); device and clock updates do not.
-    }, [failed, theme, landscape, location, weatherLocation, fetchedAt, code, overrideKey, animated]);
+    }, [failed, theme, landscape, location, weatherLocation, fetchedAt, code, overrideKey, animated, intensity]);
 
+    // Clock and device updates should leave the motion layers alone.
+    const motion = useMemo(() => animated && details && <WallpaperDetails drawn={details} />, [animated, details]);
     if (failed) return null;
     const keep = name => element => {
         layers.current[name] = element;
     };
     return (
-        <div ref={root} class={'wallpaper ' + (animated ? 'animated' : 'static')} aria-hidden="true">
+        <div
+            ref={root}
+            class={'wallpaper ' + (animated ? 'animated' : 'static')}
+            data-intensity={intensity}
+            aria-hidden="true"
+        >
             <div ref={keep('scene')} class="wp-scene" />
+            {motion}
             {CLOUD_LAYERS.map(index => (
                 <div
                     key={index}
@@ -221,6 +262,7 @@ export function Wallpaper({ mode, settings, weather, override, onError }) {
                 />
             ))}
             <div ref={keep('precip')} class="wp-precip" data-kind="none" />
+            <div ref={keep('far')} class="wp-precip wp-snow-far" data-kind="none" />
         </div>
     );
 }

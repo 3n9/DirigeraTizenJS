@@ -95,12 +95,14 @@ http://127.0.0.1:8000/?scene=CONDITION,PHASE,LANDSCAPE
 To see it:
 
 1. Run `npm run preview` and open the preview in your browser.
-2. In **Settings → Home screen → Wallpaper**, choose **Forest** or **Cityscape**, either **Static** or **Animated**. Wallpaper is **Off** by default; `scene` does not turn it on.
+2. In **Settings → Home screen → Wallpaper**, choose **Forest**, **Cityscape** or **Lakeside**, either **Static** or **Animated**. Wallpaper is **Off** by default; `scene` does not turn it on.
 3. Open one of these URLs and return to **Home**, where the wallpaper is shown:
 
 | Example | Wallpaper shown |
 |---|---|
 | [`?scene=clear,day,forest`](http://127.0.0.1:8000/?scene=clear,day,forest) | Clear daytime sky above the low forest silhouette. |
+| [`?scene=clear,dusk,lake`](http://127.0.0.1:8000/?scene=clear,dusk,lake) | A cabin and the setting sun reflected in the lake. |
+| [`?scene=overcast,day,city`](http://127.0.0.1:8000/?scene=overcast,day,city) | Daytime office lights. |
 | [`?scene=rain,night,city`](http://127.0.0.1:8000/?scene=rain,night,city) | Rain at night above the city silhouette. |
 | [`?scene=snow,dusk,city`](http://127.0.0.1:8000/?scene=snow,dusk,city) | Snow at dusk above the city silhouette. |
 | [`?scene=partly,dawn`](http://127.0.0.1:8000/?scene=partly,dawn) | Partly cloudy dawn, using the landscape selected in Settings. |
@@ -112,7 +114,7 @@ Use lowercase values, separated by commas in this order:
 |---|---|---|
 | `CONDITION` | `clear`, `partly`, `overcast`, `fog`, `rain`, `snow`, `storm`, `neutral` | Required. An unknown condition disables the override. |
 | `PHASE` | `night`, `dawn`, `day`, `dusk`, `twilight` | Defaults to `day`. |
-| `LANDSCAPE` | `forest`, `city` | Uses the landscape selected in Settings. To specify a landscape, include a phase first. |
+| `LANDSCAPE` | `forest`, `city`, `lake` | Uses the landscape selected in Settings. To specify a landscape, include a phase first. |
 
 **`scene` changes only the wallpaper.** It does not change the weather widget's sample forecast, the clock, the selected city, or saved settings. It works in both Static and Animated mode and is ignored on the TV. Reload after editing the URL; remove `?scene=...` and reload to follow the sample weather and the computer's time again.
 
@@ -128,7 +130,8 @@ Preferences are stored in this browser under `localStorage['dirigerajs.preview.s
 | `location` | City name, optionally followed by a country after a comma. Labels the sample weather; it does not fetch live weather. | `""` |
 | `theme` | A theme ID from the JSON files in [themes/](../themes/README.md), e.g. `"midnight"`, `"forest"`, `"catppuccin-latte"`. | `"midnight"` |
 | `wallpaperMode` | `"off"`, `"static"`, `"animated"`. | `"off"` |
-| `wallpaperScene` | `"forest"`, `"city"`. | `"forest"` |
+| `wallpaperScene` | `"forest"`, `"city"`, `"lake"`. | `"forest"` |
+| `wallpaperIntensity` | `"subtle"`, `"balanced"`, `"vivid"`. | `"balanced"` |
 | `temperatureUnit` | `"C"`, `"F"`. | `"C"` |
 | `timeFormat` | `"12"`, `"24"` (strings). | `"12"` |
 | `showSeconds` | `true`, `false`. | `false` |
@@ -211,7 +214,7 @@ For the TV layout, set the browser's **viewport** to **1920 × 1080**, for examp
 | `themes/`, `js/theme-files.js` | The themes, in one folder: each `.json` file is a family (one gallery line with all its colours; `theme.schema.json` describes them) and each `.css` file a style (the look), with a guide for adding either; and their loader: Node reads the folder, the build bundles the families into `app.js` and the styles into `app.css`. |
 | `js/weather.js` | Open-Meteo URLs, place choice and forecast parsing (pure). |
 | `js/climate.js` | Indoor climate from the hub's sensors: summaries, sensor merging, warnings, detail rows, strip readings, VOC trend (pure). |
-| `js/wallpaper.js`, `js/components/Wallpaper.jsx`, `js/components/wallpaper-art.js`, `js/components/wallpaper-bitmap.js`, `js/components/wallpaper-presenter.js` | The Home wallpaper: the scene for the weather and daylight and its theme-toned colours (pure); the component, which paints the cloud bands and precipitation and fades them; the generated SVG artwork (forest and city landscapes, cloud bands, rain and snow tiles); the scenery composed into one SVG and rasterized into a cached canvas (freed when Wallpaper is Off); and the ten-second crossfade between scenery bitmaps. |
+| `js/wallpaper.js`, `js/components/Wallpaper.jsx`, `js/components/WallpaperDetails.jsx`, `js/components/wallpaper-landscape.js`, `js/components/wallpaper-art.js`, `js/components/wallpaper-bitmap.js`, `js/components/wallpaper-presenter.js` | The Home wallpaper: the scene for the weather and daylight and its theme-toned colours (pure); the component, which paints the cloud bands and precipitation and fades them; the generated SVG artwork (forest, city and lakeside landscapes, cloud bands, rain and snow tiles); the scenery composed into one SVG and rasterized into a cached canvas (freed when Wallpaper is Off); and the ten-second crossfade between scenery bitmaps. |
 | `js/forecast.js`, `js/advice.js` | Expanded forecast rules: temperature scale and bars, summary sentence, alerts, chart geometry, wind and daylight wording; airing advice (pure). |
 | `js/store.js`, `js/store/` | App state and actions, no DOM; notifies subscribers on change. `store.js` joins the parts in `store/`: `core` (state, log, saving settings, shared checks and requests), `settings`, `weather`, `pairing` (address, certificate trust, pairing phases `idle → starting → waiting → saving`), `devices` (inventory and device control) and `service` (start-up, heartbeat, diagnostics). |
 | `js/platform/tizen.js` | Service calls over trusted message ports, KeyManager token, `localStorage` settings and cache, public JSON requests, screen saver, exit. |
@@ -265,9 +268,9 @@ A sensor that the hub lists as several devices (TIMMERFLOTTE over Matter can arr
 
 **Wallpaper.**
 
-- **Readability:** every scene colour is toned in OKLCH (its lightness moves towards the page colour's and its colourfulness fades a little, keeping its hue, so nothing turns muddy grey; clouds, rain and snow take the sky's hue) until text, secondary text, accent, focus outlines, cards and tiles meet the same contrast as on the theme's own page. Light themes have little room below their page colour (their text is dark), so their scene is drawn in a band from the darkest readable tone up to a lighter paper tone, keeping the layers in order and tinted with their hue. `tests/wallpaper.js` checks every colour for every theme, landscape, condition and time of day, and that the clouds and the landscape's front layer stay visibly apart on every theme. The sky is toned closer to the page for a quieter gradient. Cloud colour comes from the final sky with a small lightness lift and the same hue, so contrast toning cannot turn near-white clouds into grey shadows.
+- **Readability.** The base scene uses OKLCH to tone colours towards the theme while keeping text, cards and focus outlines legible. Balanced and Vivid use separate tints for translucent details. The renderer checks the blended colour at Vivid opacity, allowing for overlapping snow, then uses the same tint at a lower opacity for Balanced. Rain and snow appear lighter against dark skies and darker against light skies. `tests/wallpaper.js` checks base colours and compares effect visibility against the sky across all themes.
 - **Behaviour:** the wallpaper shows only behind the Home dashboard (not other pages, the expanded forecast or a light's settings), never takes focus, and pauses while the app is hidden. In Animated mode a weather or daylight change blends over ten seconds: the new scenery bitmap fades in over the old one (then the old one is released), and the cloud bands and rain or snow fade their opacity and colour over the same ten seconds. A layer coming in starts transparent; one going out fades first and then stops rendering; rain changing to snow fades the snow in. Static, returning to Home, resuming and resizing switch at once. Clouds and precipitation move only in Animated mode. Setting Wallpaper to Off frees the cached scenery bitmap (about 8 MB at 1080p). Where the engine reports a reduced-motion preference, Animated draws as Static. If it cannot be drawn, the theme background stays and one error is logged.
-- **Rendering:** the sky, sun/moon, low landscape and dim city windows are composed into one SVG and rasterized into a canvas at the viewport size only when the scene changes. One cached bitmap survives leaving Home and returning (until Wallpaper is set Off). Two narrow cloud bands and one tiled precipitation layer move with CSS transforms; invisible layers stop rendering and animating. Obsolete image decodes are cancelled, replaced bitmaps are released, and a resize redraws at the new viewport size. No images are downloaded.
+- **Rendering.** The sky, sun or moon, landscape and fixed windows share a cached canvas rasterized from SVG. CSS transforms move two narrow cloud bands and tiled precipitation masks. Balanced and Vivid use differently sized snow patterns with separate speeds and sideways drift. Tower windows have independent CSS opacity animations throughout the day. The current wind speed and hourly direction control cloud motion and precipitation tilt. The weather code and hourly precipitation set the strength. The wallpaper reuses the forecast moon calculation and rounds illumination to whole percentages for the bitmap cache. A new random seed on each Home visit sets the timing of the smaller CSS animations. Subtle keeps a single precipitation layer and fixed windows. No animation needs a JavaScript frame loop. Obsolete image decodes are cancelled, replaced bitmaps are released, and a resize redraws at the new viewport size.
 
 In the browser preview, `?scene=<condition>,<phase>[,<landscape>]` fixes the scene (see [Wallpaper URL parameter](#wallpaper-url-parameter)).
 

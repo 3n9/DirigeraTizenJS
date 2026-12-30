@@ -74,7 +74,7 @@ Open **Settings** to set up the rest:
 |---|---|
 | **Location** | The place for the weather, such as `Vilnius`. If several places have the same name, add the country after a comma: `Vilnius, Lithuania`. |
 | **Theme** | Colours and look. The **Daylight** themes are light, for bright rooms. |
-| **Wallpaper** | An optional illustrated background on Home (**Forest** or **Cityscape**, still or gently moving). |
+| **Wallpaper** | Choose **Forest**, **Cityscape** or **Lakeside**, still or animated. Press **OK** on **Intensity** to cycle through Subtle, Balanced (default) and Vivid. |
 | **Clock** | 12-hour or 24-hour time, and whether to show seconds. |
 | **App title** | The name at the top left (up to 16 characters). |
 | **Screen movement** | Moves the dashboard a few pixels every few minutes to protect the screen from burn-in. On by default. |

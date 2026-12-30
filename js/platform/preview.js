@@ -279,6 +279,7 @@ function create(env) {
                 'navigationSoundLevel',
                 'screenMovement',
                 'wallpaperMode',
+                'wallpaperIntensity',
                 'wallpaperScene'
             ];
             const saved = {};

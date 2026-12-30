@@ -90,7 +90,8 @@ const now = at('2026-11-28', '12:00');
 const settings = { location: 'Vilnius' };
 const weather = (extra, current) =>
     Object.assign({ location: 'Vilnius', fetchedAt: now - 60000, forecast: forecast({}, current) }, extra);
-assert.deepStrictEqual(Wallpaper.sceneOf(settings, weather({}, { code: 63 }), now), {
+const baseScene = ({ landscape, condition, light }) => ({ landscape, condition, light });
+assert.deepStrictEqual(baseScene(Wallpaper.sceneOf(settings, weather({}, { code: 63 }), now)), {
     landscape: 'forest',
     condition: 'rain',
     light: { level: 1, phase: 'day', arc: 0.55 } // noon is 5.5 of the day's 10 hours of light
@@ -108,7 +109,7 @@ assert.strictEqual(
     'neutral',
     "a changed location stops using the previous location's weather at once"
 );
-assert.deepStrictEqual(Wallpaper.sceneOf({ location: '' }, weather({}, { code: 63 }), now), {
+assert.deepStrictEqual(baseScene(Wallpaper.sceneOf({ location: '' }, weather({}, { code: 63 }), now)), {
     landscape: 'forest',
     condition: 'neutral',
     light: { level: 0.5, phase: 'twilight', arc: 0.5 }
@@ -124,7 +125,7 @@ assert.strictEqual(Wallpaper.describe({ wallpaperMode: 'static' }), 'Forest · S
 assert.strictEqual(Wallpaper.describe({ wallpaperMode: 'off', wallpaperScene: 'city' }), 'Off');
 assert.deepStrictEqual(
     Wallpaper.CHOICES.map(choice => choice.mode + ' ' + choice.landscape),
-    ['off null', 'static forest', 'animated forest', 'static city', 'animated city'],
+    ['off null', 'static forest', 'animated forest', 'static city', 'animated city', 'static lake', 'animated lake'],
     'Settings offers Off, then each landscape still and moving'
 );
 
@@ -147,11 +148,18 @@ assert.strictEqual(Wallpaper.parseOverride(''), null);
 assert.deepStrictEqual(Wallpaper.sceneOf({}, null, now, { condition: 'fog', phase: 'night' }).condition, 'fog');
 
 // ---------- drawing ----------
-const draw = (condition, phase, landscape) =>
-    Wallpaper.render(Wallpaper.sceneOf({}, null, now, { condition, phase, landscape }), Themes.get('midnight').colors);
+const draw = (condition, phase, landscape, intensity) =>
+    Wallpaper.render(
+        Wallpaper.sceneOf({}, null, now, { condition, phase, landscape }),
+        Themes.get('midnight').colors,
+        intensity
+    );
 assert.strictEqual(draw('clear', 'day').precip, null);
-assert.deepStrictEqual(draw('rain', 'day').precip, { kind: 'rain', opacity: 0.12 });
-assert.deepStrictEqual(draw('snow', 'night').precip, { kind: 'snow', opacity: 0.18 });
+assert.strictEqual(draw('rain', 'day').precip.opacity, 0.3);
+assert.strictEqual(draw('snow', 'night').precip.opacity, 0.4);
+assert.strictEqual(draw('rain', 'day', 'city', 'subtle').precip.opacity, 0.12);
+assert.strictEqual(draw('snow', 'night', 'forest', 'subtle').precip.opacity, 0.18);
+assert.strictEqual(draw('storm', 'day', 'forest', 'vivid').precip.opacity, 0.55);
 assert.strictEqual(draw('storm', 'dusk').precip.kind, 'rain', 'storms rain, without flashes');
 assert.strictEqual(draw('neutral', 'day').precip, null, 'unknown weather has no precipitation');
 assert.strictEqual(draw('clear', 'night').sun.opacity, 0);
@@ -167,8 +175,48 @@ assert(draw('fog', 'day').clouds[0] < draw('overcast', 'day').clouds[0], 'with f
 assert.strictEqual(draw('clear', 'dawn').sun.x, 10, 'the sun rises on the left');
 assert.strictEqual(draw('clear', 'dusk').sun.x, 90, 'and sets on the right');
 assert.strictEqual(draw('clear', 'night').windows, 0, 'the forest has no windows');
-assert.strictEqual(draw('clear', 'night', 'city').windows, 0.85, 'city windows are lit at night');
-assert.strictEqual(draw('clear', 'day', 'city').windows, 0, 'and dark by day');
+assert.strictEqual(draw('clear', 'night', 'city').windows, 0.45, 'city windows are lit at night');
+const office = draw('clear', 'day', 'city');
+assert(office.windows > 0 && office.occupancy < draw('overcast', 'day', 'city').occupancy);
+assert(office.windows < draw('clear', 'dusk', 'city').windows);
+const actual = (hour, code, direction, latitude = 55, temperature = 19, date = '2026-07-14') => {
+    const time = at(date, hour);
+    const hourly = [{ time: date + 'T' + hour, windDirection: direction, precipitation: 1 }];
+    const scene = Wallpaper.sceneOf(
+        settings,
+        weather({
+            place: { latitude },
+            fetchedAt: time,
+            forecast: forecast({ hourly }, { code, wind: 6, temperature, isDay: false })
+        }),
+        time
+    );
+    return { scene, drawFor: landscape => Wallpaper.render({ ...scene, landscape }, Themes.get('midnight').colors) };
+};
+const evening = actual('22:00', 0, 90);
+const late = actual('02:00', 0, 270);
+assert(evening.drawFor('city').occupancy > late.drawFor('city').occupancy);
+assert.strictEqual(evening.scene.wind.across, -6);
+assert.strictEqual(late.scene.wind.across, 6);
+assert(evening.drawFor('forest').fireflies && !late.drawFor('forest').fireflies);
+assert(!actual('22:00', 0, 90, 55, 7).drawFor('forest').fireflies);
+const south = actual('22:00', 0, 90, -35);
+assert.strictEqual(south.scene.season, 'winter');
+assert.strictEqual(south.scene.moon.fraction, evening.scene.moon.fraction);
+assert.notStrictEqual(south.scene.moon.mirror, evening.scene.moon.mirror);
+assert(!south.drawFor('forest').fireflies);
+assert(actual('22:00', 65, 90, 55, 3).drawFor('city').smoke);
+assert(actual('22:00', 51, 90).drawFor('lake').precip.opacity < actual('22:00', 65, 90).drawFor('lake').precip.opacity);
+assert(draw('clear', 'dawn', 'lake').mist);
+assert(draw('fog', 'day', 'forest').mist);
+assert(draw('clear', 'day', 'forest').birds);
+assert(!draw('storm', 'day', 'lake').birds);
+assert(draw('clear', 'night', 'lake').stars && !draw('rain', 'night', 'lake').stars);
+assert.deepStrictEqual(Wallpaper.parseOverride('?scene=clear,dusk,lake'), {
+    condition: 'clear',
+    phase: 'dusk',
+    landscape: 'lake'
+});
 assert(draw('clear', 'dusk', 'city').windows > 0, 'and come on at dusk');
 assert.notStrictEqual(draw('clear', 'day', 'city').colors.front, draw('clear', 'day').colors.front, 'city colours');
 
@@ -229,6 +277,47 @@ Themes.themes.forEach(theme =>
     )
 );
 
+// Measure visible pixels after opacity. A rain tint very close to the sky can
+// pass text contrast rules yet disappear entirely when composited.
+for (const theme of Themes.themes) {
+    const parsed = Wallpaper.themeColors(theme.colors);
+    for (const phase of ['day', 'night', 'dusk']) {
+        for (const condition of ['rain', 'snow', 'storm', 'clear']) {
+            if (condition === 'clear' && phase !== 'night') continue;
+            const scene = Wallpaper.sceneOf({}, null, now, { condition, phase, landscape: 'city' });
+            let previous = 1;
+            for (const intensity of Wallpaper.INTENSITIES) {
+                const d = Wallpaper.render(scene, theme.colors, intensity);
+                const sky = Wallpaper.parse(d.colors.sky);
+                const ink = Wallpaper.parse(d.precip ? d.precip.color : d.windowColor);
+                const opacity = d.precip ? d.precip.opacity : d.windows;
+                const pixel = sky.map((v, i) => Math.round(v + (ink[i] - v) * opacity));
+                const ratio = Wallpaper.contrast(sky, pixel);
+                const where = [theme.id, phase, condition, intensity].join(' ');
+                assert(Wallpaper.readable(pixel, parsed), where + ': text remains readable');
+                if (intensity !== 'subtle') {
+                    assert(ratio > previous && ratio > 1.06, where + ': effect contrast ' + ratio);
+                }
+                previous = ratio;
+            }
+        }
+    }
+}
+// Daytime windows sit on the towers. Comparing them against the sky alone
+// misses the case where they disappear into a building of the same colour.
+for (const theme of Themes.themes) {
+    for (const condition of ['clear', 'overcast']) {
+        const scene = Wallpaper.sceneOf({}, null, now, { condition, phase: 'day', landscape: 'city' });
+        const d = Wallpaper.render(scene, theme.colors);
+        const wall = Wallpaper.parse(d.colors.far);
+        for (const color of [d.windowColor, d.coolWindow]) {
+            const ink = Wallpaper.parse(color);
+            const pane = wall.map((v, i) => Math.round(v + (ink[i] - v) * d.windows));
+            assert(Wallpaper.contrast(wall, pane) > 1.05, theme.id + ' visible daytime lights');
+            assert(Wallpaper.readable(pane, Wallpaper.themeColors(theme.colors)), theme.id + ' daytime readability');
+        }
+    }
+}
 console.log('Wallpaper tests passed (' + checked + ' scene colours checked)');
 
 // Component lifecycle: refreshing weather while hidden must not restart background work.
@@ -267,6 +356,19 @@ async function checkBitmaps(window) {
     assert(scenery.querySelectorAll('rect').length > 0, 'city lights stay within the bottom strip');
     assert.strictEqual(xml.querySelector('#fog'), null, 'no extra fog band across the dashboard');
     assert.strictEqual(xml.querySelectorAll('mask, filter, image').length, 0, 'no nested masks or image decoding');
+    for (const landscape of Wallpaper.LANDSCAPES) {
+        for (const [condition, phase] of [
+            ['clear', 'night'],
+            ['fog', 'dawn'],
+            ['snow', 'day']
+        ]) {
+            const source = sceneSvg(draw(condition, phase, landscape), 1920, 1080);
+            const drawing = new window.DOMParser().parseFromString(source, 'image/svg+xml');
+            assert(!drawing.querySelector('parsererror') && !/NaN|undefined/.test(source), landscape + ' valid SVG');
+            if (landscape === 'lake') assert(drawing.querySelector('#lake'));
+            if (phase === 'night') assert(drawing.querySelectorAll('circle').length > 20);
+        }
+    }
     const first = cache.load(scene, 1920, 1080);
     const obsolete = control.images[0];
     const second = cache.load(city, 1920, 1080);
@@ -554,6 +656,7 @@ async function checkLifecycle() {
         );
         show(true);
         assert.strictEqual(root().getAttribute('data-scene'), 'snow day');
+        assert.strictEqual(root().querySelectorAll('.wp-precip:not([hidden])').length, 2);
         assert.strictEqual(timers.size, 1, 'resume after an update still starts only one timer');
         await settle();
         assert.strictEqual(root().querySelectorAll('canvas').length, 1, 'resume shows one bitmap without fading');
@@ -570,6 +673,41 @@ async function checkLifecycle() {
         await settle();
         assert.strictEqual(root().querySelector('canvas').width, 1280, 'resize rasterizes for the actual viewport');
         assert.strictEqual(lastBitmap.width, 0, 'replaced bitmap storage is released');
+        const city = { ...snow, override: { condition: 'snow', phase: 'night', landscape: 'city' } };
+        window.drawWallpaper(city);
+        await settle();
+        const lights = root().querySelector('.wp-lights');
+        const nightCount = lights.children.length;
+        assert(!lights.hidden && lights.children.length > 1);
+        assert(new Set(Array.from(lights.children, pane => pane.style.animationDuration)).size > 1);
+        assert.strictEqual(timers.size, 1, 'no extra animation intervals');
+        window.drawWallpaper({ ...city, override: { ...city.override, phase: 'day', condition: 'clear' } });
+        await settle();
+        finishFades();
+        assert(
+            lights.children.length > 0 && lights.children.length < nightCount,
+            'a few office lights change during the day'
+        );
+        assert(root().querySelector('.wp-beacon') && root().querySelector('.wp-car'));
+        assert.strictEqual(root().querySelectorAll('.wp-precip:not([hidden])').length, 0);
+        window.drawWallpaper({ ...city, mode: 'static' });
+        await settle();
+        assert.strictEqual(root().querySelector('.wp-lights'), null, 'static uses the baked-in lights only');
+        window.drawWallpaper({ ...city, settings: { ...city.settings, wallpaperIntensity: 'subtle' } });
+        await settle();
+        finishFades();
+        assert.strictEqual(root().querySelectorAll('.wp-precip:not([hidden])').length, 1);
+        assert.strictEqual(root().querySelector('.wp-lights'), null);
+        const lake = { ...city, override: { condition: 'rain', phase: 'day', landscape: 'lake' } };
+        window.drawWallpaper(lake);
+        await settle();
+        assert(root().querySelector('.wp-ring') && root().querySelector('.wp-glints'));
+        assert.strictEqual(timers.size, 1);
+        window.matchMedia = () => ({ matches: true });
+        window.drawWallpaper(lake);
+        await settle();
+        assert(root().classList.contains('static') && !root().querySelector('.wp-glints'));
+        window.matchMedia = () => ({ matches: false });
         window.drawWallpaper(null);
         await checkBitmaps(window);
         checkPresenter(window);

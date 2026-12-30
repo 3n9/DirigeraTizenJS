@@ -5,7 +5,7 @@ const W = 1920;
 const H = 1080;
 
 // A small seeded random number generator (mulberry32): the same numbers on every run.
-function random(seed) {
+export function random(seed) {
     let state = seed >>> 0;
     return () => {
         state = (state + 0x6d2b79f5) >>> 0;
@@ -49,47 +49,45 @@ function ridge(seed, base, height, roughness) {
     return '<path d="M0,' + H + ' L' + points.join(' L') + ' L' + W + ',' + H + ' Z"/>';
 }
 
-// A line of fir trees standing on `base` (y), with the ground below them filled.
+// Tiered pines and their snow caps share the same coordinates on both landscapes.
+export function pine(x, foot, height) {
+    const h = round(height);
+    const w = round(h * 0.19);
+    const centre = round(x);
+    const top = round(foot) - h;
+    const point = (side, down) => round(centre + side * w) + ' ' + round(top + h * down);
+    const tip = 'M' + point(0, 0);
+    const branches = [
+        [-0.7, 0.45],
+        [-0.4, 0.45],
+        [-0.9, 0.72],
+        [-0.58, 0.72],
+        [-1.2, 1],
+        [1.2, 1],
+        [0.58, 0.72],
+        [0.9, 0.72],
+        [0.4, 0.45],
+        [0.7, 0.45]
+    ];
+    return {
+        tree: tip + branches.map(([side, down]) => 'L' + point(side, down)).join('') + 'Z',
+        snow: h > 20 ? tip + 'L' + point(-0.56, 0.36) + 'L' + point(0, 0.29) + 'L' + point(0.56, 0.36) + 'Z' : ''
+    };
+}
 function forest(seed, base, tallest) {
     const next = random(seed);
-    const trees = [];
+    let trees = '',
+        snow = '';
     for (let x = -20; x < W + 40; x += 14 + next() * 22) {
         const height = tallest * (0.45 + next() * 0.55);
-        const width = height * (0.34 + next() * 0.1);
-        const foot = base + next() * 26;
-        // Two tiers make a fir rather than a plain triangle.
-        trees.push(
-            'M' +
-                round(x - width / 2) +
-                ',' +
-                round(foot) +
-                ' L' +
-                round(x) +
-                ',' +
-                round(foot - height) +
-                ' L' +
-                round(x + width / 2) +
-                ',' +
-                round(foot) +
-                ' Z',
-            'M' +
-                round(x - width * 0.62) +
-                ',' +
-                round(foot + height * 0.12) +
-                ' L' +
-                round(x) +
-                ',' +
-                round(foot - height * 0.55) +
-                ' L' +
-                round(x + width * 0.62) +
-                ',' +
-                round(foot + height * 0.12) +
-                ' Z'
-        );
+        const fir = pine(x, base + next() * 16, height);
+        trees += fir.tree;
+        snow += fir.snow;
     }
-    return (
-        '<path d="' + trees.join(' ') + '"/><rect x="0" y="' + round(base) + '" width="' + W + '" height="' + H + '"/>'
-    );
+    return {
+        front: `<path d="${trees}"/><rect y="${base}" width="${W}" height="${H - base}"/>`,
+        snow: `<path d="${snow}"/>`
+    };
 }
 
 // A few broad, tapered wisps. Each is one smooth path, without a row of hard circular puffs.
@@ -160,42 +158,41 @@ function clouds(seed, top, bottom, count, size) {
     };
 }
 
-const TILE = 160; // the precipitation tile, in screen pixels
+// The enhanced masks travel 320px per loop. Different widths keep the two
+// snow patterns from repeating together. Subtle keeps its original 160px tile.
+const TILE = 320;
 
-function rain(seed) {
+function rain(seed, subtle) {
     const next = random(seed);
     const lines = [];
-    for (let i = 0; i < 3; i++) {
-        const x = next() * TILE;
-        const y = next() * TILE;
-        [-TILE, 0].forEach(shift =>
+    const width = subtle ? 160 : 768;
+    const height = subtle ? 160 : TILE;
+    for (let i = 0; i < (subtle ? 3 : 34); i++) {
+        const x = subtle ? next() * width : 10 + next() * (width - 12);
+        const y = next() * height;
+        const length = subtle ? 26 : round(14 + next() * 24);
+        const opacity = subtle ? 1 : (0.55 + next() * 0.45).toFixed(2);
+        const stroke = subtle ? 1.5 : (1 + length / 28).toFixed(1);
+        [-height, 0].forEach(shift =>
             lines.push(
-                '<path d="M' +
-                    round(x) +
-                    ',' +
-                    round(y + shift) +
-                    ' l-5,26" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>'
+                `<path d="M${round(x)},${round(y + shift)} v${length}" ` +
+                    `stroke="#000" stroke-width="${stroke}" stroke-linecap="round" opacity="${opacity}"/>`
             )
         );
     }
-    return svg(TILE, TILE, lines.join(''), false);
+    return svg(width, height, lines.join(''), false);
 }
 
-function snow(seed) {
+function snow(seed, width, height, count, minRadius) {
     const next = random(seed);
     const flakes = [];
-    for (let i = 0; i < 5; i++) {
-        flakes.push(
-            '<circle cx="' +
-                round(next() * TILE) +
-                '" cy="' +
-                round(next() * TILE) +
-                '" r="' +
-                (1.5 + next() * 2).toFixed(1) +
-                '"/>'
-        );
+    for (let i = 0; i < count; i++) {
+        const x = round(5 + next() * (width - 10));
+        const y = round(5 + next() * (height - 10));
+        const radius = (minRadius + next() * 2).toFixed(1);
+        flakes.push(`<circle cx="${x}" cy="${y}" r="${radius}"/>`);
     }
-    return svg(TILE, TILE, flakes.join(''), false);
+    return svg(width, height, flakes.join(''), false);
 }
 
 // A city skyline standing on `base` (y): buildings `low`–`high` tall and `narrow`–`wide` across,
@@ -205,6 +202,7 @@ function skyline(seed, base, low, high, narrow, wide, gap) {
     const next = random(seed);
     const parts = [];
     const buildings = [];
+    const beacons = [];
     for (let x = -30; x < W + 30;) {
         const width = narrow + next() * (wide - narrow);
         const height = low + next() * (high - low);
@@ -273,6 +271,8 @@ function skyline(seed, base, low, high, narrow, wide, gap) {
         } else if (roof < 0.5) {
             // an antenna
             const mast = x + width * (0.3 + next() * 0.4);
+            const tip = round(top - 28 - next() * 30);
+            beacons.push([mast, tip]);
             parts.push(
                 'M' +
                     round(mast - 1.5) +
@@ -281,7 +281,7 @@ function skyline(seed, base, low, high, narrow, wide, gap) {
                     ' L' +
                     round(mast - 1.5) +
                     ',' +
-                    round(top - 28 - next() * 30) +
+                    tip +
                     ' L' +
                     round(mast + 1.5) +
                     ',' +
@@ -296,7 +296,7 @@ function skyline(seed, base, low, high, narrow, wide, gap) {
         buildings.push({ left: x, width, top });
         x += width + next() * gap;
     }
-    return { path: '<path d="' + parts.join(' ') + '"/>', buildings };
+    return { path: '<path d="' + parts.join(' ') + '"/>', buildings, beacons };
 }
 
 // Lit windows on buildings: small panes on a grid, about `share` of them lit.
@@ -331,25 +331,48 @@ function streetFront(seed, base) {
 const towers = skyline(71, 1060, 60, 128, 50, 130, 28);
 const midrise = skyline(83, 1070, 40, 75, 80, 190, 20);
 
+// A few upper-storey panes above the fixed mid-rise lights. Different periods
+// and starting phases keep the windows independent without timers per pane.
+function towerLights(buildings) {
+    const next = random(95);
+    const lights = [];
+    buildings.forEach(building => {
+        for (let y = building.top + 10; y < 984; y += 20) {
+            const x = building.left + 10 + next() * (building.width - 26);
+            lights.push({
+                left: (x / W) * 100 + '%',
+                top: y - 900 + '%',
+                period: round(21 + next() * 48),
+                rank: next()
+            });
+        }
+    });
+    return lights;
+}
+
 export const ART = {
-    // Each landscape: its far, near and front layers, and (the city) lit windows on the near one.
+    // SVG fragments for the scenery bitmap. Only the moving masks need data URLs.
     landscapes: {
         forest: {
-            far: svg(W, H, ridge(11, 1010, 90, 4), true),
-            near: svg(W, H, ridge(27, 1045, 50, 4), true),
-            front: svg(W, H, forest(43, 1072, 70), true),
-            windows: null
+            far: ridge(11, 1010, 90, 4),
+            near: ridge(27, 1045, 50, 4),
+            ...forest(43, 1072, 81)
         },
         city: {
-            far: svg(W, H, towers.path, true),
-            near: svg(W, H, midrise.path, true),
-            front: svg(W, H, streetFront(97, 1080), true),
-            windows: svg(W, H, windows(89, midrise.buildings, 1080, 0.12), true)
+            far: towers.path,
+            near: midrise.path,
+            front: streetFront(97, 1080)
         }
     },
     // Three wisps spread across open sky; the low landscape sits well below both bands.
     clouds: [clouds(202, 70, 95, 2, 360), clouds(303, 145, 165, 1, 480)],
-    rain: rain(505),
-    snow: snow(606),
-    TILE
+    windows: occupancy => windows(89, midrise.buildings, 1080, 0.18 * occupancy),
+    beacons: towers.beacons.filter(([x]) => x > 0 && x < W),
+    chimney: [round(towers.buildings[5].left + 12), round(towers.buildings[5].top)],
+    towerLights: towerLights(towers.buildings),
+    rain: rain(505, false),
+    snow: snow(606, 768, TILE, 36, 2.4),
+    snowFar: snow(707, 560, TILE, 28, 1),
+    subtleRain: rain(505, true),
+    subtleSnow: snow(606, 160, 160, 5, 1.5)
 };

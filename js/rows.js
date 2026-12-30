@@ -32,7 +32,12 @@ function settingsRows(state) {
             id: 'wallpaper',
             section: 'Home screen',
             title: 'Wallpaper',
-            detail: Wallpaper.describe(settings) + ' · illustrated background on Home',
+            detail:
+                Wallpaper.describe(settings) +
+                ' · ' +
+                (settings.wallpaperMode === 'off'
+                    ? 'illustrated background on Home'
+                    : capitalize(Wallpaper.normalizeIntensity(settings.wallpaperIntensity))),
             opens: true
         },
         {
@@ -249,8 +254,8 @@ function panelTree(state, view) {
     if (view.page === 'dirigera') return buildTree(state.inventory, view.expanded, settings.temperatureUnit);
     const section = view.page === 'settings' && view.region === 'panel' ? settingsSection(state, view.rowIndex) : null;
     if (section === 'theme') return Themes.buildCards(settings.theme);
-    if (section === 'wallpaper')
-        return Wallpaper.CHOICES.map(choice => ({
+    if (section === 'wallpaper') {
+        const nodes = Wallpaper.CHOICES.map(choice => ({
             key: 'wallpaper-' + choice.mode + '-' + choice.landscape,
             kind: 'choice',
             wallpaperMode: choice.mode,
@@ -261,6 +266,17 @@ function panelTree(state, view) {
             detail: choice.detail,
             selected: isChosen(settings, choice)
         }));
+        const levels = Wallpaper.INTENSITIES;
+        const active = Wallpaper.normalizeIntensity(settings.wallpaperIntensity);
+        nodes.push({
+            key: 'wallpaper-intensity',
+            kind: 'option',
+            title: 'Intensity',
+            wallpaperIntensity: levels[(levels.indexOf(active) + 1) % levels.length],
+            choices: levels.map(value => ({ value, label: capitalize(value), active: active === value }))
+        });
+        return nodes;
+    }
     if (section !== 'clock') return [];
     return [
         {

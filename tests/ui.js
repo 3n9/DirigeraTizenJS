@@ -33,8 +33,11 @@ assert.deepStrictEqual(Model.normalize({}), {
     navigationSoundLevel: 'medium',
     screenMovement: true,
     wallpaperMode: 'off',
+    wallpaperIntensity: 'balanced',
     wallpaperScene: 'forest'
 });
+assert.strictEqual(Model.normalize({ wallpaperIntensity: 'unknown' }).wallpaperIntensity, 'balanced');
+assert.strictEqual(Model.publicState(Model.normalize({ wallpaperIntensity: 'subtle' })).wallpaperIntensity, 'subtle');
 assert.strictEqual(Model.normalize({ wallpaperScene: 'city' }).wallpaperScene, 'city');
 assert.strictEqual(
     Model.normalize({ wallpaperScene: 'moon' }).wallpaperScene,
@@ -277,7 +280,10 @@ assert.deepStrictEqual(
         ['Forest · Static', 'static', 'forest', false],
         ['Forest · Animated', 'animated', 'forest', false],
         ['Cityscape · Static', 'static', 'city', false],
-        ['Cityscape · Animated', 'animated', 'city', false]
+        ['Cityscape · Animated', 'animated', 'city', false],
+        ['Lakeside · Static', 'static', 'lake', false],
+        ['Lakeside · Animated', 'animated', 'lake', false],
+        ['Intensity', undefined, undefined, undefined]
     ],
     'the wallpaper section offers Off and each landscape still and moving, the current one marked'
 );
@@ -1020,11 +1026,19 @@ async function run() {
     assert.strictEqual(text('.panel h2'), 'Wallpaper');
     assert.deepStrictEqual(
         Array.from(document.querySelectorAll('.choice-row .option-title')).map(node => node.textContent),
-        ['Off', 'Forest · Static', 'Forest · Animated', 'Cityscape · Static', 'Cityscape · Animated']
+        [
+            'Off',
+            'Forest · Static',
+            'Forest · Animated',
+            'Cityscape · Static',
+            'Cityscape · Animated',
+            'Lakeside · Static',
+            'Lakeside · Animated'
+        ]
     );
     assert.strictEqual(text('.choice-row.focused .option-title'), 'Off', 'the section opens on the mode in use');
     assert.strictEqual(text('.choice-row.selected .choice-mark'), 'In use');
-    assert(/Static/.test(text('#hint')) === false && /OK: use this wallpaper/.test(text('#hint')));
+    assert(/OK: choose wallpaper or change intensity/.test(text('#hint')));
     await press(K.DOWN);
     await press(K.DOWN);
     await press(K.DOWN);
@@ -1032,6 +1046,23 @@ async function run() {
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperMode, 'static');
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'city');
     assert.strictEqual(text('.choice-row.selected .option-title'), 'Cityscape · Static');
+    await press(K.DOWN);
+    await press(K.DOWN);
+    await press(K.DOWN);
+    await press(K.DOWN);
+    assert.strictEqual(text('.option-row.focused .segmented .active'), 'Balanced');
+    await press(K.ENTER);
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperIntensity, 'vivid');
+    await press(K.ENTER);
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperIntensity, 'subtle');
+    document.querySelectorAll('.option-row.focused .segmented span')[2].click();
+    await settle();
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperIntensity, 'vivid');
+    assert.strictEqual(text('.choice-row.selected .option-title'), 'Cityscape · Static');
+    await press(K.UP);
+    await press(K.UP);
+    await press(K.UP);
+    await press(K.UP);
     await press(K.UP);
     await press(K.UP);
     await press(K.ENTER); // Forest · Static
@@ -1485,6 +1516,7 @@ async function run() {
     await settle(60); // effects run after the next frame
     assert.strictEqual(wallpaper().length, 1, 'the wallpaper is behind the Home dashboard');
     assert(wallpaper()[0].classList.contains('static'));
+    assert.strictEqual(wallpaper()[0].getAttribute('data-intensity'), 'vivid');
     assert.strictEqual(wallpaper()[0].getAttribute('aria-hidden'), 'true');
     assert.strictEqual(wallpaper()[0].querySelector('[tabindex], button, a'), null, 'nothing in it can take focus');
     assert(
@@ -1544,6 +1576,9 @@ async function run() {
     assert(wallpaper()[0].classList.contains('animated'));
     assert.strictEqual(wallpaper()[0].getAttribute('data-landscape'), 'city', 'Cityscape is baked into the bitmap');
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'city');
+    await chooseWallpaper(6);
+    assert.strictEqual(wallpaper()[0].getAttribute('data-landscape'), 'lake');
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperScene, 'lake');
     await chooseWallpaper(0);
     assert.strictEqual(wallpaper().length, 0, 'Off shows the theme background');
     await settle();
@@ -1553,6 +1588,7 @@ async function run() {
         'Off frees every scenery bitmap, including the one kept for returning Home'
     );
     assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperMode, 'off');
+    assert.strictEqual(saved('dirigerajs.preview.settings').wallpaperIntensity, 'vivid');
 
     document.querySelectorAll('.tab')[1].click();
     await settle();

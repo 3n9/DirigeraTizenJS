@@ -31,6 +31,13 @@ function create(core) {
         notice('Wallpaper: ' + Wallpaper.describe(state.settings) + '.');
     }
 
+    function setWallpaperIntensity(value) {
+        if (Wallpaper.INTENSITIES.indexOf(value) < 0) return;
+        state.settings.wallpaperIntensity = value;
+        persist();
+        notice('Wallpaper intensity: ' + value + '.');
+    }
+
     function setTimeFormat(format) {
         if (format !== '12' && format !== '24') return;
         state.settings.timeFormat = format;
@@ -77,6 +84,7 @@ function create(core) {
         setTitle,
         setTheme,
         setWallpaper,
+        setWallpaperIntensity,
         setTimeFormat,
         setShowSeconds,
         setNavigationSounds,

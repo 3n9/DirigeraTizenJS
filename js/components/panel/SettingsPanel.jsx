@@ -2,8 +2,8 @@ import Themes from '../../themes.js';
 import { useKeepInView } from '../useKeepInView.js';
 import { ThemeGallery } from './ThemeGallery.jsx';
 
-// An option with its state drawn as a control: a two-way choice or an on/off switch.
-function OptionRow({ node, focused, onClick }) {
+// An option with its state drawn as a segmented choice or an on/off switch.
+function OptionRow({ node, focused, onClick, onSelect }) {
     const element = useKeepInView(focused);
     return (
         <div ref={element} class={'option-row' + (focused ? ' focused' : '')} role="button" onClick={onClick}>
@@ -11,7 +11,17 @@ function OptionRow({ node, focused, onClick }) {
             {node.choices ? (
                 <span class="segmented">
                     {node.choices.map(choice => (
-                        <span key={choice.label} class={choice.active ? 'active' : ''}>
+                        <span
+                            key={choice.label}
+                            class={choice.active ? 'active' : ''}
+                            onClick={
+                                onSelect &&
+                                (event => {
+                                    event.stopPropagation();
+                                    onSelect(choice.value);
+                                })
+                            }
+                        >
                             {choice.label}
                         </span>
                     ))}
@@ -52,18 +62,27 @@ export function SettingsPanel({ state, section, tree, focusedNode, onClickNode }
             <>
                 <h2>Wallpaper</h2>
                 <p class="muted">
-                    An illustrated background behind the Home dashboard. The theme still sets the colours. Screen
-                    movement is a separate setting.
+                    All scenes follow local weather and daylight. Intensity adjusts motion and lighting.
                 </p>
-                <div class="options">
-                    {tree.map((node, index) => (
-                        <ChoiceRow
-                            key={node.key}
-                            node={node}
-                            focused={index === focusedNode}
-                            onClick={() => onClickNode(node, index)}
-                        />
-                    ))}
+                <div class="options wallpaper-options">
+                    {tree.map((node, index) =>
+                        node.wallpaperIntensity ? (
+                            <OptionRow
+                                key={node.key}
+                                node={node}
+                                focused={index === focusedNode}
+                                onClick={() => onClickNode(node, index)}
+                                onSelect={value => onClickNode({ ...node, wallpaperIntensity: value }, index)}
+                            />
+                        ) : (
+                            <ChoiceRow
+                                key={node.key}
+                                node={node}
+                                focused={index === focusedNode}
+                                onClick={() => onClickNode(node, index)}
+                            />
+                        )
+                    )}
                 </div>
             </>
         );

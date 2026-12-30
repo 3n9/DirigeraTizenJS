@@ -1734,6 +1734,10 @@ footer {
     border: 3px solid transparent;
     border-radius: var(--radius-small);
 }
+.wallpaper-options .option-row {
+    padding: 0.23rem 1rem;
+    margin-bottom: 0.32rem;
+}
 .option-title {
     font-size: 1.05rem;
 }
@@ -1927,17 +1931,287 @@ footer {
     -webkit-mask-repeat: repeat-x;
     mask-repeat: repeat-x;
 }
-/* Rain or snow: one tiled layer, a tile taller than the screen, that falls by one tile. */
-.wp-precip {
+/* Tower windows occupy only y=900..1000 in the 1080-unit city illustration. */
+.wp-lights {
     position: absolute;
-    top: -160px;
-    left: 0;
+    top: 83.333333%;
     width: 100%;
-    height: calc(100% + 160px);
-    -webkit-mask-size: 160px 160px;
-    mask-size: 160px 160px;
+    height: 9.259259%;
+    transition:
+        opacity 10s linear,
+        color 10s linear;
+}
+.wp-lights span {
+    position: absolute;
+    width: 0.42%;
+    height: 10%;
+    background: currentColor;
+    box-shadow: 0 0 0.22vh currentColor;
+    animation: wp-window linear infinite;
+}
+@keyframes wp-window {
+    0%,
+    42% {
+        opacity: 0;
+    }
+    44%,
+    98% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+/* Small details are positioned in the same coordinate system as the cached scenery.
+   Only transform and opacity change while they move. */
+.wp-beacon,
+.wp-car,
+.wp-glints,
+.wp-ring,
+.wp-smoke,
+.wp-mist,
+.wp-birds,
+.wp-firefly,
+.wp-meteor,
+.wp-pine {
+    position: absolute;
+    animation-iteration-count: infinite;
+    animation-timing-function: linear;
+    pointer-events: none;
+}
+.wallpaper {
+    --detail: 0.74;
+}
+.wallpaper[data-intensity='subtle'] {
+    --detail: 0.38;
+}
+.wallpaper[data-intensity='vivid'] {
+    --detail: 1;
+}
+.wp-beacon,
+.wp-firefly {
+    height: 0.46vh;
+    width: 0.46vh;
+    margin: -0.23vh;
+    border-radius: 50%;
+    color: #ff5e43;
+    background: currentColor;
+    box-shadow: 0 0 0.45vh currentColor;
+    animation-name: wp-beacon;
+}
+@keyframes wp-beacon {
+    0%,
+    65%,
+    100% {
+        opacity: 0.04;
+    }
+    82% {
+        opacity: var(--detail);
+    }
+}
+.wp-car {
+    width: 0.45vw;
+    height: 0.29vh;
+    top: 98.7%;
+    left: -3%;
+    background: currentColor;
+    box-shadow:
+        -1.1vw 0 #f04430,
+        0 0 0.36vh currentColor;
+    opacity: var(--detail);
+    animation-name: wp-drive;
+}
+.wp-car-1 {
+    top: 99.35%;
+    animation-direction: reverse;
+    box-shadow:
+        1.1vw 0 #f04430,
+        0 0 0.36vh currentColor;
+}
+@keyframes wp-drive {
+    0% {
+        transform: translateX(0);
+    }
+    42%,
+    100% {
+        transform: translateX(106vw);
+    }
+}
+.wp-glints {
+    width: 100%;
+    height: 9.26%;
+    bottom: 0;
+    fill: currentColor;
+    animation-name: wp-glint;
+    animation-timing-function: ease-in-out;
+}
+@keyframes wp-glint {
+    0%,
+    100% {
+        opacity: 0;
+        transform: translateX(-1.5vw) scaleX(0.97);
+    }
+    50% {
+        opacity: calc(var(--detail) * 0.44);
+        transform: translateX(1.5vw) scaleX(1.03);
+    }
+}
+.wp-ring {
+    width: 2.2vw;
+    height: 0.66vh;
+    border: 1.5px solid;
+    border-radius: 50%;
+    animation-name: wp-ring;
+}
+@keyframes wp-ring {
+    0% {
+        opacity: var(--detail);
+        transform: scale(0.1);
+    }
+    42%,
+    100% {
+        opacity: 0;
+        transform: scale(1);
+    }
+}
+.wp-mist {
+    width: 80%;
+    height: 6%;
+    background: radial-gradient(ellipse, currentColor, transparent 70%);
+    opacity: calc(0.26 * var(--detail));
+    animation-name: wp-mist;
+    animation-direction: alternate;
+    animation-timing-function: ease-in-out;
+}
+@keyframes wp-mist {
+    from {
+        transform: translateX(-28%);
+    }
+    to {
+        transform: translateX(57%);
+    }
+}
+.wp-smoke {
+    width: 2vh;
+    height: 2vh;
+    margin: -1vh;
+    background: radial-gradient(ellipse, currentColor, transparent 70%);
+    animation-name: wp-smoke;
+}
+@keyframes wp-smoke {
+    0% {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+    7% {
+        opacity: calc(var(--detail) * 0.56);
+    }
+    42%,
+    100% {
+        opacity: 0;
+        transform: translate(var(--downwind), -6vh) scale(2.6);
+    }
+}
+.wp-birds {
+    top: 78%;
+    left: -6%;
+    width: 4.7%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    opacity: var(--detail);
+    animation-name: wp-birds;
+}
+@keyframes wp-birds {
+    0% {
+        transform: translate(0, 0);
+    }
+    9% {
+        transform: translate(54vw, -5vh);
+    }
+    19%,
+    100% {
+        transform: translate(108vw, 1vh);
+    }
+}
+.wp-meteor {
+    top: 7%;
+    width: 5vw;
+    height: 0.18vh;
+    background: linear-gradient(to right, transparent, currentColor);
+    animation-name: wp-meteor;
+}
+@keyframes wp-meteor {
+    0%,
+    1%,
+    100% {
+        opacity: 0;
+    }
+    .28% {
+        opacity: var(--detail);
+    }
+    0% {
+        transform: rotate(29deg);
+    }
+    1%,
+    100% {
+        transform: translate(17vw, 17vh) rotate(29deg);
+    }
+}
+.wp-firefly {
+    animation-name: wp-firefly;
+}
+@keyframes wp-firefly {
+    0%,
+    57%,
+    100% {
+        opacity: 0;
+        transform: translateY(0);
+    }
+    22% {
+        opacity: var(--detail);
+        transform: translate(1.2vw, -3vh);
+    }
+    42% {
+        opacity: 0.18;
+        transform: translate(-0.6vw, -4vh);
+    }
+}
+.wp-pine {
+    width: 2.1%;
+    height: 9.26%;
+    fill: currentColor;
+    transform-origin: 50% 100%;
+    animation-name: wp-sway;
+    animation-timing-function: ease-in-out;
+    animation-direction: alternate;
+}
+@keyframes wp-sway {
+    from {
+        transform: rotate(calc(var(--lean) - 1deg));
+    }
+    to {
+        transform: rotate(calc(var(--lean) + 2deg));
+    }
+}
+/* Each mask falls by its tile height. Allow room on both sides for drifting flakes. */
+.wp-precip {
+    --fall: 320px;
+    --tilt: 0deg;
+    --rate: 1;
+    position: absolute;
+    top: calc(0px - var(--fall));
+    left: calc(-24px - var(--margin, 0px));
+    width: calc(100% + 48px + 2 * var(--margin, 0px));
+    height: calc(100% + var(--fall));
+    transform: skewX(var(--tilt));
     -webkit-mask-repeat: repeat;
     mask-repeat: repeat;
+}
+.wp-precip[data-kind='subtleRain'],
+.wp-precip[data-kind='subtleSnow'] {
+    --fall: 160px;
 }
 .wallpaper [hidden] {
     display: none !important;
@@ -1958,19 +2232,43 @@ footer {
     animation: wp-drift linear infinite;
     will-change: transform;
 }
-.wallpaper.animated .wp-cloud-0 {
-    animation-duration: 640s;
-}
-.wallpaper.animated .wp-cloud-1 {
-    animation-duration: 420s;
-}
 .wallpaper.animated .wp-precip[data-kind='rain'] {
-    animation: wp-fall 0.9s linear infinite;
+    animation: wp-fall calc(1.8s / var(--rate)) linear infinite;
     will-change: transform;
 }
-.wallpaper.animated .wp-precip[data-kind='snow'] {
-    animation: wp-fall 9s linear infinite;
+.wallpaper.animated .wp-precip[data-kind='subtleRain'] {
+    animation: wp-fall calc(0.9s / var(--rate)) linear infinite;
     will-change: transform;
+}
+.wallpaper.animated .wp-precip[data-kind='subtleSnow'] {
+    animation: wp-fall calc(9s / var(--rate)) linear infinite;
+    will-change: transform;
+}
+.wallpaper.animated .wp-precip[data-kind='snow'],
+.wallpaper.animated .wp-precip[data-kind='snowFar'] {
+    animation: wp-snow calc(11s / var(--rate)) linear infinite;
+    will-change: transform;
+}
+.wallpaper.animated .wp-precip[data-kind='snowFar'] {
+    animation-duration: calc(23s / var(--rate));
+    animation-delay: -4s;
+}
+@keyframes wp-snow {
+    0% {
+        transform: skewX(var(--tilt)) translate3d(0, 0, 0);
+    }
+    25% {
+        transform: skewX(var(--tilt)) translate3d(18px, 80px, 0);
+    }
+    50% {
+        transform: skewX(var(--tilt)) translate3d(6px, 160px, 0);
+    }
+    75% {
+        transform: skewX(var(--tilt)) translate3d(-12px, 240px, 0);
+    }
+    100% {
+        transform: skewX(var(--tilt)) translate3d(0, 320px, 0);
+    }
 }
 /* Hidden app: nothing moves or requests a compositing layer for animation. */
 .wallpaper[data-paused] * {
@@ -1987,10 +2285,10 @@ footer {
 }
 @keyframes wp-fall {
     from {
-        transform: translate3d(0, 0, 0);
+        transform: skewX(var(--tilt)) translate3d(0, 0, 0);
     }
     to {
-        transform: translate3d(0, 160px, 0);
+        transform: skewX(var(--tilt)) translate3d(0, var(--fall), 0);
     }
 }
 @media (prefers-reduced-motion: reduce) {

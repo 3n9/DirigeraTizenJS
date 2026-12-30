@@ -2,31 +2,32 @@
    colours for the selected theme. No DOM; js/components/Wallpaper.jsx draws the result. */
 'use strict';
 
+const Moon = require('./moon.js');
 const Weather = require('./weather.js');
 
 const MODES = ['off', 'static', 'animated'];
 const MODE_LABELS = { off: 'Off', static: 'Static', animated: 'Animated' };
-// The Settings choices: Off, then each landscape still and moving, with what each does.
-const CHOICES = [{ mode: 'off', landscape: null, detail: "The theme's own background" }].concat(
-    [].concat.apply(
-        [],
-        ['forest', 'city'].map(landscape => [
-            {
-                mode: 'static',
-                landscape,
-                detail:
-                    (landscape === 'city'
-                        ? 'Open sky above a small city silhouette'
-                        : 'Open sky above a low forest silhouette') + ', following the weather and time of day'
-            },
-            {
-                mode: 'animated',
-                landscape,
-                detail: 'The same open sky with sparse drifting clouds and a hint of rain or snow'
-            }
-        ])
-    )
-);
+const EFFECTS = {
+    subtle: { rain: 0.12, snow: 0.18, storm: 0.16, windows: 0.102, drift: [640, 420] },
+    balanced: { rain: 0.3, snow: 0.4, storm: 0.4, windows: 0.45, drift: [300, 180] },
+    vivid: { rain: 0.45, snow: 0.6, storm: 0.55, windows: 0.7, drift: [180, 90] }
+};
+const INTENSITIES = Object.keys(EFFECTS);
+const normalizeIntensity = value => (INTENSITIES.indexOf(value) >= 0 ? value : 'balanced');
+const LANDSCAPES = ['forest', 'city', 'lake'];
+const LANDSCAPE_LABELS = { forest: 'Forest', city: 'Cityscape', lake: 'Lakeside' };
+const DETAILS = {
+    forest: ['Pine ridges and a woodland cabin', 'Swaying pines, birds and summer fireflies'],
+    city: ['A skyline that lights up at dusk', 'Changing windows, rooftop lights and passing cars'],
+    lake: ['Mountains, pine islands and a lakeside cabin', 'Rippling reflections, morning mist and birds']
+};
+const CHOICES = [{ mode: 'off', landscape: null, detail: "The theme's own background" }];
+LANDSCAPES.forEach(landscape => {
+    CHOICES.push(
+        { mode: 'static', landscape, detail: DETAILS[landscape][0] },
+        { mode: 'animated', landscape, detail: DETAILS[landscape][1] }
+    );
+});
 // "Off", or "Forest · Animated".
 const describe = settings => {
     const mode = normalizeMode(settings.wallpaperMode);
@@ -35,8 +36,6 @@ const describe = settings => {
         : LANDSCAPE_LABELS[normalizeLandscape(settings.wallpaperScene)] + ' · ' + MODE_LABELS[mode];
 };
 const normalizeMode = value => (MODES.indexOf(value) >= 0 ? value : 'off');
-const LANDSCAPES = ['forest', 'city'];
-const LANDSCAPE_LABELS = { forest: 'Forest', city: 'Cityscape' };
 const normalizeLandscape = value => (LANDSCAPES.indexOf(value) >= 0 ? value : 'forest');
 
 const MAX_AGE_MS = 2 * 60 * 60 * 1000; // older conditions give a neutral sky
@@ -59,7 +58,7 @@ function conditionOf(code) {
 
 // How each condition looks: opacity of two sparse cloud bands (back to front, 0–1), how much of
 // the sun or moon shows, precipitation, and how grey and dark the sky is. Fog (codes 45 and 48)
-// is a greyer, quieter sky with fewer clouds; there is no separate fog layer.
+// is a greyer, quieter sky with fewer clouds.
 const LOOKS = {
     clear: { clouds: [0, 0.16], sun: 1, precip: null, grey: 0, dark: 0 },
     partly: { clouds: [0.22, 0.14], sun: 0.85, precip: null, grey: 0.15, dark: 0 },
@@ -70,7 +69,6 @@ const LOOKS = {
     storm: { clouds: [0.3, 0.22], sun: 0, precip: 'rain', grey: 0.7, dark: 0.4 },
     neutral: { clouds: [0.1, 0.08], sun: 0.5, precip: null, grey: 0.3, dark: 0 }
 };
-const PRECIP_STRENGTH = { rain: 0.12, snow: 0.18, storm: 0.16 }; // restrained: a hint of weather
 
 // ---------- daylight ----------
 
@@ -132,15 +130,44 @@ function parseOverride(search) {
 // at most two hours old) and the daylight there. override: from parseOverride, for the preview.
 function sceneOf(settings, weather, nowMs, override) {
     const landscape = normalizeLandscape(override && override.landscape ? override.landscape : settings.wallpaperScene);
-    if (override) return { landscape, condition: override.condition, light: PHASE_LIGHT[override.phase] };
-    const forecast =
-        settings.location && weather && weather.location === settings.location && weather.forecast
-            ? weather.forecast
-            : null;
-    if (!forecast) return { landscape, condition: 'neutral', light: PHASE_LIGHT.twilight };
-    const fresh = typeof weather.fetchedAt === 'number' && nowMs - weather.fetchedAt <= MAX_AGE_MS;
-    const condition = fresh && forecast.current ? conditionOf(forecast.current.code) : 'neutral';
-    return { landscape, condition, light: daylight(nowMs, forecast, fresh) };
+    const forecast = settings.location && weather && weather.location === settings.location ? weather.forecast : null;
+    const fresh =
+        !override && forecast && typeof weather.fetchedAt === 'number' && nowMs - weather.fetchedAt <= MAX_AGE_MS;
+    const current = (fresh && forecast.current) || {};
+    const hour = (fresh && Weather.hoursFromNow(forecast, nowMs, 1)[0]) || {};
+    const condition = override ? override.condition : conditionOf(current.code);
+    const light = override ? PHASE_LIGHT[override.phase] : daylight(nowMs, forecast, fresh);
+    const latitude = forecast && weather.place && weather.place.latitude;
+    const local = forecast && Number.isFinite(forecast.utcOffset) ? new Date(nowMs + forecast.utcOffset * 1000) : null;
+    const month = (local || new Date(nowMs)).getUTCMonth();
+    const season = ['winter', 'spring', 'summer', 'autumn'][
+        Math.floor(((month + 1 + (latitude < 0 ? 6 : 0)) % 12) / 3)
+    ];
+    const late = !override && local && local.getUTCHours() < 5 && light.phase === 'night';
+    const wind = Number.isFinite(current.wind) ? current.wind : hour.wind;
+    const speed = Number.isFinite(wind) ? clamp(wind, 0, 14) : 3;
+    // Wind direction is where it comes from. Only the east-west component moves across the screen.
+    const direction = Number.isFinite(hour.windDirection) ? -Math.sin((hour.windDirection * Math.PI) / 180) : -1;
+    const moon = Moon.at(nowMs, latitude);
+    return {
+        landscape,
+        condition,
+        light,
+        season,
+        late: !!late,
+        temperature: Number.isFinite(current.temperature) ? current.temperature : null,
+        wind: { speed, across: Math.round(speed * direction * 10) / 10 },
+        strength: precipitationStrength(current.code, hour.precipitation),
+        moon: { fraction: Math.round(moon.fraction * 100) / 100, mirror: moon.mirror }
+    };
+}
+
+// Keep the current weather code authoritative. The hourly amount refines moderate showers.
+function precipitationStrength(code, amount) {
+    if ([51, 53, 56, 61, 66, 71, 77, 80, 85].includes(code)) return 0.65;
+    if ([65, 67, 75, 82, 86, 96, 99].includes(code)) return 1.3;
+    if (Number.isFinite(amount) && amount > 0) return clamp(0.8 + amount / 5, 0.8, 1.3);
+    return 1;
 }
 
 // ---------- colours ----------
@@ -436,14 +463,58 @@ function themeColors(colors) {
     return theme;
 }
 
+// Small transparent details can use brighter ink than the opaque scene. Limit the
+// blended pixel (including overlapping flakes) against the dashboard contrast rules.
+function accentInk(theme, background, ink, opacity) {
+    const target = parse(ink);
+    for (let step = 20; step > 0; step--) {
+        const tint = hex(mix(background, target, step / 20));
+        const pixel = mix(background, parse(tint), opacity).map(Math.round);
+        if (readable(pixel, theme)) return tint;
+    }
+    return hex(background);
+}
+
+function precipitation(theme, css, kind, opacity, intensity) {
+    if (intensity === 'subtle') return { kind, opacity, color: css[kind] };
+    // Leave headroom for cool highlights on dark themes and blue shadows on light ones.
+    const base = theme.light ? [255, 255, 255] : [0, 0, 0];
+    for (const name of ['sky', 'horizon']) {
+        css[name] = hex(mix(parse(css[name]), base, theme.light ? 0.45 : 0.18));
+    }
+    const sky = parse(css.sky);
+    const horizon = mix(sky, parse(css.horizon), 0.45);
+    const cloud = mix(sky, parse(cloudTint(css.sky, theme)), 0.3);
+    const limit = theme.light ? Math.min : Math.max;
+    const background = sky.map((v, i) => limit(v, horizon[i], cloud[i]));
+    const snow = kind === 'snow';
+    const ink = theme.light ? '#284973' : snow ? '#f5faff' : '#b5dbff';
+    const farOpacity = snow ? opacity * 0.45 : 0;
+    // Both levels use the same tint so increasing intensity always increases
+    // contrast. Storms share the rain tile but have a stronger opacity.
+    const peak = snow ? EFFECTS.vivid.snow + (1 - EFFECTS.vivid.snow) * EFFECTS.vivid.snow * 0.45 : EFFECTS.vivid.storm;
+    const color = accentInk(theme, background, ink, peak);
+    return { kind, opacity, color, farOpacity };
+}
+
 // Everything the wallpaper draws for a scene and theme colours: CSS colours per layer, the
 // cloud bands' opacity, the sun and moon (position in % of the screen, opacity), and
 // precipitation (kind and opacity).
-function render(scene, colors) {
+function render(scene, colors, intensity) {
+    const level = normalizeIntensity(intensity);
+    const effects = EFFECTS[level];
     const look = LOOKS[scene.condition] || LOOKS.neutral;
     const light = scene.light;
     const theme = themeColors(colors);
     const raw = rawColors(light.level, look, scene.landscape);
+    if (scene.landscape !== 'city') {
+        const foliage = { winter: '#42586b', spring: '#416d46', summer: '#18513c', autumn: '#954721' };
+        if (foliage[scene.season]) {
+            const seasonal = blend(raw.front, oklch(parse(foliage[scene.season])), light.level * 0.85);
+            raw.front = { ...seasonal, L: raw.front.L };
+        }
+        if (light.phase === 'dawn') raw.horizon = blend(raw.horizon, oklch(parse('#fc9ab1')), 0.6);
+    }
     // The landscape's range (not the sun, moon, rain or snow, which are accents on top of it).
     const lights = ['sky', 'horizon', 'far', 'near', 'front', 'cloud'].map(name => luminance(rgbOf(raw[name])));
     const spread = {
@@ -457,10 +528,36 @@ function render(scene, colors) {
     });
     css.sky = quietSky(css.sky, theme, 0.3);
     css.horizon = quietSky(css.horizon, theme, 0.4);
+    const strength = scene.strength || 1;
+    const opacity = Math.min(effects[scene.condition] * strength, EFFECTS.vivid[scene.condition]);
+    const precip = look.precip ? precipitation(theme, css, look.precip, opacity, level) : null;
     css.cloud = cloudTint(css.sky, theme);
     const sunUp = clamp(light.level * 2, 0, 1); // the sun shows from mid-dawn to mid-dusk
     const arc = clamp(light.arc, 0, 1);
-    const precip = look.precip;
+    const city = scene.landscape === 'city';
+    // Give the windows a consistent backing. The sky can be much lighter than
+    // the facades, so checking daytime panes against it washes out their colour.
+    if (city && !theme.light) {
+        css.far = hex(mix(parse(css.far), [2, 6, 12], 0.56));
+        css.near = hex(mix(parse(css.near), [2, 6, 12], 0.6));
+        css.front = hex(mix(parse(css.front), [2, 6, 12], 0.7));
+    }
+    const dayLights = 0.78 + look.grey * 0.22;
+    const windows = city ? (scene.late ? 0.65 : 1 - light.level * (1 - dayLights)) * effects.windows : 0;
+    const clear = scene.condition === 'clear' || scene.condition === 'partly';
+    const cold = scene.condition === 'snow' || (scene.temperature !== null && scene.temperature < 8);
+    const night = light.phase === 'night';
+    const detail = { subtle: 0.38, balanced: 0.74, vivid: 1 }[level];
+    const facade = parse(css.far);
+    const windowColor =
+        !windows || level === 'subtle'
+            ? css.windows
+            : accentInk(
+                  theme,
+                  night ? parse(css.sky) : facade,
+                  theme.light ? '#fffaaf' : '#ffac35',
+                  EFFECTS.vivid.windows
+              );
     return {
         landscape: scene.landscape || 'forest',
         condition: scene.condition,
@@ -472,18 +569,41 @@ function render(scene, colors) {
             y: Math.round((60 - 44 * Math.sin(Math.PI * arc)) * 10) / 10,
             opacity: Math.round(look.sun * sunUp * 100) / 100
         },
-        moon: { opacity: Math.round(look.sun * (1 - sunUp) * 100) / 100 },
-        // City windows light up from mid-dusk and are out by mid-dawn.
-        windows: scene.landscape === 'city' ? Math.round(clamp(1 - light.level * 1.6, 0, 1) * 85) / 100 : 0,
-        precip: precip
-            ? { kind: precip, opacity: PRECIP_STRENGTH[scene.condition === 'storm' ? 'storm' : precip] }
-            : null
+        moon:
+            sunUp < 1 && look.sun
+                ? { ...scene.moon, opacity: Math.round(look.sun * (1 - sunUp) * 100) / 100 }
+                : { opacity: 0 },
+        detail,
+        strength,
+        wind: scene.wind,
+        occupancy: !city ? 0 : scene.late ? 0.42 : 1 - light.level * (0.63 - look.grey * 0.5),
+        stars: night && clear ? detail * look.sun : 0,
+        mist: !city && (scene.condition === 'fog' || (light.phase === 'dawn' && !precip)),
+        birds: !city && clear && !night,
+        fireflies:
+            scene.landscape === 'forest' &&
+            scene.season === 'summer' &&
+            clear &&
+            !scene.late &&
+            (night || light.phase === 'dusk') &&
+            (scene.temperature === null || scene.temperature >= 15),
+        smoke: cold || (!city && light.level < 1 && scene.season !== 'summer'),
+        cabin: (1 - light.level) * detail,
+        highlight: accentInk(theme, parse(css.sky), theme.light ? '#365273' : '#f6faff', 0.55),
+        warm: accentInk(theme, parse(css.front), theme.light ? '#a65722' : '#ffb754', 0.8),
+        windows,
+        windowColor,
+        coolWindow: city ? accentInk(theme, facade, theme.light ? '#ffffff' : '#abdfff', EFFECTS.vivid.windows) : null,
+        precip
     };
 }
 
 module.exports = {
     MODES,
     MODE_LABELS,
+    INTENSITIES,
+    EFFECTS,
+    normalizeIntensity,
     CHOICES,
     describe,
     LANDSCAPES,

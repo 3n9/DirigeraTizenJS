@@ -24,7 +24,7 @@ assert.strictEqual(
 assert(/OK: use this theme/.test(hint({ page: 'settings', region: 'panel' }, true, 'theme')));
 assert.strictEqual(
     hint({ page: 'settings', region: 'panel' }, true, 'wallpaper'),
-    'Up/Down: move · OK: use this wallpaper · Left/Back: choices'
+    'Up/Down: move · OK: choose wallpaper or change intensity · Left/Back: choices'
 );
 assert.strictEqual(
     hint({ page: 'dirigera', region: 'panel' }, true),

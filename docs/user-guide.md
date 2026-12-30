@@ -222,9 +222,20 @@ Weather icons are drawn SVG in a muted colour per condition (sun amber, rain blu
 
 ## Wallpaper
 
-Settings → Home screen → Wallpaper puts an illustrated landscape behind the Home dashboard, with mostly open sky, a small sun or moon and three faint, tapered cloud wisps across two cropped bands. **Forest** (ridges and fir trees) and **Cityscape** (a skyline with dim night lights) sit in a narrow strip at the bottom; the upper 80% stays free of scenery. Each comes **Static** (updated with the weather and time of day) or **Animated** (with sparse drifting clouds and a light hint of rain or snow); **Off** (the default) keeps the theme's own background. The landscape is saved separately, so switching Off and back keeps it. The theme still sets the colours, and Screen movement stays a separate setting.
+Go to **Settings → Home screen → Wallpaper** and choose **Forest**, **Cityscape** or **Lakeside**. All three follow local weather and daylight. **Static** keeps the scene still. **Animated** adds movement. **Off** (the default) keeps the theme's own background.
 
-- **Weather:** the current conditions for the saved location choose the scene: clear, partly cloudy, overcast, fog (a greyer, quieter sky with fewer clouds; there is no separate fog layer), rain (drizzle and showers too), snow, or a storm (darker clouds and rain, never a flash). Unknown codes, conditions more than two hours old, no location, or a location still loading give a neutral sky without precipitation. It reuses the forecast the app already fetches; there is no second request and no location permission.
+- **Forest** has seasonal foliage, snow on the trees and a cabin. Look for swaying pines in the wind, birds in clear weather and fireflies on warm summer evenings.
+- **Cityscape** has a few lit offices even during the day. More windows light up under cloudy skies and at dusk. Fewer stay lit after midnight. Passing cars, rooftop beacons and steam in cold weather add movement.
+- **Lakeside** reflects the mountains, islands and cabin in the water. Light shimmers across the lake, mist drifts at dawn and raindrops leave small rings.
+
+Move down to **Intensity** and press **OK** to cycle through the levels. The setting applies to all three scenes and stays saved when you switch Wallpaper off.
+
+- **Subtle** keeps weather faint, clouds slow and city windows steady.
+- **Balanced** (the default) makes the weather and lights easier to see. In Animated mode, snow drifts in two layers and tower windows switch on and off independently.
+- **Vivid** makes weather, lights and reflections stand out more and moves the clouds faster.
+
+The wallpaper uses the existing forecast for your saved location. Wind affects the clouds and the angle of rain and snow. Drizzle falls more gently than heavy rain. Clear nights show stars, the current moon phase and occasional shooting stars in Animated mode. If conditions are unavailable, unknown or more than two hours old, a neutral sky appears without precipitation.
+
 - **Daylight:** at the weather location, not the TV's time zone, from that place's sunrise and sunset. Dawn and dusk are the half hour either side of each. Without sun times (polar day or night) a fresh day/night flag is used, and without that a neutral twilight. The scene is worked out again every minute.
 - **Readability:** the wallpaper's colours are toned for the selected theme, so text, cards and the focus outline stay as readable as on the theme's own background. Light themes get a pale scene.
 - **Behaviour:** the wallpaper shows only behind the Home dashboard (not other pages, the expanded forecast or a light's settings), never takes focus, and pauses while the app is hidden. In Animated mode, weather and daylight changes blend over about ten seconds; Static switches at once. Where the TV or browser asks for reduced motion, Animated draws as Static. If the wallpaper cannot be drawn, the theme's own background stays.
