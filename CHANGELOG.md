@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2-beta
+
+### Wallpapers
+
+- Choose **Lakeside** in **Settings → Home screen → Wallpaper** for a mountain lake, pine islands and a cabin. Animated mode adds moving reflections, morning mist and ripples in the rain.
+- Cityscape now shows lit offices during the day, more lights at dusk and fewer after midnight. Animated mode adds passing cars, rooftop beacons and steam in cold weather.
+- Forest now has seasonal colours, snow-covered pines and a cabin. Watch for swaying trees, birds and fireflies on warm summer evenings.
+- Wind and precipitation strength affect the animations. Clear nights show stars and the current moon phase, with occasional shooting stars in Animated mode.
+- Press **OK** on **Intensity** to cycle through Subtle, Balanced and Vivid. Balanced is the default and makes rain, snow and city lights easier to see.
+
 ## 0.4.1-beta
 
 ### Fixes
