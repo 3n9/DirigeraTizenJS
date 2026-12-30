@@ -86,20 +86,23 @@ function create(platform, options) {
         return Object.assign({ address: state.settings.address, fingerprint: state.settings.fingerprint }, extra);
     }
 
-    // Removes the token from secure storage and memory, with everything learnt from the hub.
-    // False if secure storage refused. Parts that keep per-hub data register with onHubReset.
-    function dropToken() {
-        const error = platform.credentials.clear();
-        if (error) {
-            notice('Could not remove saved token: ' + error.message, 'error');
-            return false;
-        }
+    // Retire the current session without touching the token being written by KeyManager.
+    function resetHubSession() {
         state.settings.token = null;
         state.inventory = null;
         state.vocTrends = {};
         state.deviceSync = { error: null };
         hub.generation++;
         hubResets.forEach(reset => reset());
+    }
+
+    function dropToken() {
+        const error = platform.credentials.clear();
+        if (error) {
+            notice('Could not remove saved token: ' + error.message, 'error');
+            return false;
+        }
+        resetHubSession();
         return true;
     }
 
@@ -114,10 +117,12 @@ function create(platform, options) {
     // One-shot service request with busy tracking and shared error handling.
     // `row` names the UI row that started it, so the row can show progress.
     function run(row, label, cmd, args, timeoutMs, onSuccess) {
+        const generation = hub.generation;
         state.operation = { row, label };
         notice(label + '…');
         platform.call(cmd, args, timeoutMs, (error, result) => {
             state.operation = null;
+            if (args && args.token && generation !== hub.generation) return changed();
             if (error) handleError(label, error);
             else onSuccess(result);
             changed();
@@ -137,6 +142,7 @@ function create(platform, options) {
         canAct,
         requireAddress,
         hubArgs,
+        resetHubSession,
         dropToken,
         handleError,
         run

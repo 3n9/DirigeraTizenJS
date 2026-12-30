@@ -22,7 +22,7 @@ function create(platform, options) {
         service,
         Settings.create(core),
         weather,
-        Pairing.create(core),
+        Pairing.create(core, devices.syncDevices),
         devices
     );
 }

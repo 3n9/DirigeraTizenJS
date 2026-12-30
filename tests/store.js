@@ -585,6 +585,44 @@ test('changes during a request are merged; a failure restores the confirmed stat
     assert(/Changing Lamp failed/.test(state.lastNotice));
 });
 
+test('a manual refresh during a toggle keeps the visible lamp linked to queued changes', () => {
+    const { platform, store, state } = paired();
+    store.toggleDevice('lamp');
+    store.refreshInventory();
+    const snapshot = INVENTORY();
+    snapshot.devices[0].isOn = true;
+    platform.reply(CMD.INVENTORY, null, snapshot);
+    store.toggleDevice('lamp');
+    assert.strictEqual(lamp(state).isOn, false);
+    platform.reply(CMD.DEVICE_SET, null, {});
+    platform.reply(CMD.DEVICE_SET, { code: 'NETWORK', message: 'down' });
+    assert.strictEqual(lamp(state).isOn, true, 'the first toggle was confirmed');
+    store.refreshInventory();
+    platform.reply(CMD.INVENTORY, null, INVENTORY());
+    assert.strictEqual(lamp(state).isOn, false, 'a later refresh still updates the lamp');
+});
+
+test('inventory read during a command cannot undo its success when it arrives late', () => {
+    for (const refresh of ['refreshInventory', 'syncDevices']) {
+        const { platform, store, state } = paired();
+        store.toggleDevice('lamp');
+        store[refresh]();
+        platform.reply(CMD.DEVICE_SET, null, {});
+        platform.reply(CMD.INVENTORY, null, INVENTORY());
+        assert.strictEqual(lamp(state).isOn, true, refresh);
+    }
+});
+
+test('a late manual refresh cannot restore inventory after the token is rejected', () => {
+    const { platform, store, state } = paired();
+    store.refreshInventory();
+    store.toggleDevice('lamp');
+    platform.reply(CMD.DEVICE_SET, { code: 'UNAUTHORIZED', message: 'rejected' });
+    platform.reply(CMD.INVENTORY, null, INVENTORY());
+    assert.strictEqual(state.inventory, null);
+    assert.strictEqual(store.isBusy(), false);
+});
+
 test('dimming steps, limits and unreachable devices', () => {
     const { platform, store, state } = paired();
     store.dimDevice('lamp', -1);
@@ -656,6 +694,38 @@ test('colour presets, hue and saturation steps, and restore on failure', () => {
     );
 });
 
+test('failed switches between white and colour restore the last confirmed mode', () => {
+    const { platform, store, state } = paired();
+    Object.assign(lamp(state), {
+        canColor: true,
+        colorMode: 'temperature',
+        colorHue: 30,
+        colorSaturation: 0.8,
+        canWarmth: true,
+        colorTemperature: 2700,
+        warmthRange: { warm: 2200, cool: 4000 }
+    });
+    const reject = () => platform.reply(CMD.DEVICE_SET, { code: 'NETWORK', message: 'down' });
+    store.colourPreset('lamp', 1);
+    reject();
+    assert.strictEqual(lamp(state).colorMode, 'temperature');
+    store.toggleDevice('lamp');
+    store.shiftWarmth('lamp', 1);
+    store.colourPreset('lamp', 1);
+    assert.strictEqual(lamp(state).colorTemperature, 2880, 'remember the selected warmth while showing colour');
+    platform.reply(CMD.DEVICE_SET, null, {});
+    store.shiftWarmth('lamp', 1);
+    const colour = platform.reply(CMD.DEVICE_SET, null, {});
+    assert.deepStrictEqual(colour.args.attributes, { colorHue: 0, colorSaturation: 1 });
+    assert.strictEqual(lamp(state).colorMode, 'temperature');
+    reject();
+    assert.strictEqual(lamp(state).colorMode, 'color', 'the queued colour change succeeded');
+    assert.strictEqual(lamp(state).colorTemperature, 2700, 'roll back to the last confirmed warmth');
+    store.shiftWarmth('lamp', 1);
+    reject();
+    assert.strictEqual(lamp(state).colorMode, 'color');
+});
+
 test('scene runs and the tiles are refreshed', () => {
     const { platform, store, state } = paired();
     store.triggerScene('s1');
@@ -721,6 +791,31 @@ test('late inventory from a forgotten pairing cannot restore old rooms', () => {
     platform.reply(CMD.INVENTORY, null, oldInventory);
     assert.strictEqual(state.settings.token, null);
     assert.strictEqual(state.inventory, null);
+});
+
+test('old requests cannot clear a replacement token for the same hub during or after saving', () => {
+    const { platform, store, state } = paired();
+    store.syncDevices();
+    store.toggleDevice('lamp');
+    let finishSave;
+    platform.credentials.save = (token, callback) => {
+        platform.secret = token;
+        finishSave = callback;
+    };
+    store.startPairing();
+    platform.reply(CMD.PAIR_BEGIN, null, { expiresInSeconds: 60 });
+    platform.reply(CMD.PAIR_WAIT, null, { token: 'new-token' });
+    const rejected = { code: 'UNAUTHORIZED', message: 'old token rejected' };
+    platform.reply(CMD.DEVICE_SET, rejected);
+    finishSave(null);
+    platform.reply(CMD.INVENTORY, rejected);
+    assert.strictEqual(platform.secret, 'new-token');
+    assert.strictEqual(state.settings.token, 'new-token');
+    assert.strictEqual(platform.clears, 0);
+    const fresh = platform.reply(CMD.INVENTORY, null, INVENTORY());
+    assert.strictEqual(fresh.args.token, 'new-token');
+    store.toggleDevice('lamp');
+    assert.strictEqual(platform.reply(CMD.DEVICE_SET, null, {}).args.token, 'new-token');
 });
 
 test('late error from a previous hub cannot clear the new pairing', () => {

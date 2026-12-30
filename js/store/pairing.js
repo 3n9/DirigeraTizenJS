@@ -9,7 +9,7 @@ const CMD = Protocol.COMMANDS;
 const HUB_PORT = 8443;
 const idlePairing = Core.idlePairing;
 
-function create(core) {
+function create(core, syncDevices) {
     const { platform, state, changed, notice, persist, canAct, requireAddress, hubArgs, dropToken, handleError, run } =
         core;
     let pairGeneration = 0;
@@ -114,6 +114,8 @@ function create(core) {
                     return handleError('Pairing', waitError);
                 }
                 state.pairing = { phase: 'saving', expiresAt: 0 };
+                // Old requests must not clear the replacement token, even before save completes.
+                core.resetHubSession();
                 changed();
                 platform.credentials.save(result.token, saveError => {
                     if (!current()) return;
@@ -132,6 +134,7 @@ function create(core) {
                             : 'Paired. Token saved in ' + platform.tokenStoreName + '.',
                         'ok'
                     );
+                    syncDevices();
                 });
             });
         });

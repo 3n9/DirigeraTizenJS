@@ -9,7 +9,7 @@ const CMD = Protocol.COMMANDS;
 
 function create(core) {
     const { platform, state, hub, changed, notice, canAct, hubArgs, handleError, run } = core;
-    let controlVersion = 0; // bumped by every device change; older background syncs are dropped
+    let controlVersion = 0; // advances on both optimistic changes and their replies
     const controls = {}; // deviceId -> { inFlight, queued, confirmed } for device changes
     core.onHubReset(() =>
         Object.keys(controls).forEach(id => {
@@ -25,10 +25,13 @@ function create(core) {
         return false;
     }
 
-    // New inventory from the hub; sensor VOC readings feed their trend.
-    function setInventory(inventory) {
+    // A read overlapping a command may be stale. Pending commands also need the
+    // original device object so a rollback is visible on the dashboard.
+    function setInventory(inventory, version) {
+        if (version !== controlVersion || Object.keys(controls).some(id => controls[id].inFlight)) return false;
         state.inventory = inventory;
         state.vocTrends = Climate.updateTrends(state.vocTrends, inventory, Date.now());
+        return true;
     }
 
     function refreshInventory() {
@@ -37,8 +40,12 @@ function create(core) {
             notice('Pair with the hub first.', 'error');
             return;
         }
+        const version = controlVersion;
         run('inventory', 'Inventory', CMD.INVENTORY, hubArgs({ token: state.settings.token }), 30000, inventory => {
-            setInventory(inventory);
+            if (!setInventory(inventory, version)) {
+                notice('Devices changed during the refresh. Please refresh again.');
+                return;
+            }
             notice(
                 'Loaded ' +
                     inventory.rooms.length +
@@ -50,6 +57,14 @@ function create(core) {
                 'ok'
             );
         });
+    }
+
+    // The hub infers the mode from the attributes. Keep it local to the displayed
+    // and confirmed states, out of the PATCH payload.
+    function applyAttributes(target, attributes) {
+        Object.assign(target, attributes);
+        if ('colorTemperature' in attributes) target.colorMode = 'temperature';
+        if ('colorHue' in attributes) target.colorMode = 'color';
     }
 
     // Shows the change at once, then sends it. Changes made while a request for the same device
@@ -68,10 +83,18 @@ function create(core) {
                 colorMode: device.colorMode
             };
         }
-        Object.assign(device, attributes);
+        control.queued = Object.assign(control.queued || {}, attributes);
+        // Only the most recent choice of white or colour should reach the bulb.
+        if ('colorTemperature' in attributes) {
+            delete control.queued.colorHue;
+            delete control.queued.colorSaturation;
+        }
+        if ('colorHue' in attributes) delete control.queued.colorTemperature;
+
+        // Keep the user's last warmth and hue when stepping between modes.
+        applyAttributes(device, attributes);
         controlVersion++;
         changed();
-        control.queued = Object.assign(control.queued || {}, attributes);
         if (!control.inFlight) sendDeviceChange(device);
     }
 
@@ -88,17 +111,17 @@ function create(core) {
             error => {
                 if (generation !== hub.generation) return;
                 control.inFlight = false;
+                controlVersion++;
                 if (error) {
                     Object.assign(device, control.confirmed);
                     control.queued = null;
                     control.confirmed = null;
-                    controlVersion++;
                     handleError('Changing ' + device.name, error);
                     changed();
                     return;
                 }
                 if (control.queued) {
-                    Object.assign(control.confirmed, attributes); // the hub now has these
+                    applyAttributes(control.confirmed, attributes);
                     return sendDeviceChange(device);
                 }
                 control.confirmed = null;
@@ -132,7 +155,6 @@ function create(core) {
         const current = typeof device.colorTemperature === 'number' ? device.colorTemperature : range.warm;
         const kelvin = Math.max(range.warm, Math.min(range.cool, current + direction * step));
         if (kelvin === device.colorTemperature && device.colorMode !== 'color') return;
-        device.colorMode = 'temperature'; // shown at once; the hub switches the bulb to white
         changeDevice(device, { colorTemperature: kelvin });
     }
 
@@ -141,7 +163,6 @@ function create(core) {
         const device = findDevice(id);
         if (!device || !device.canColor || !device.reachable || !canControl()) return;
         const colour = pick(device);
-        device.colorMode = 'color';
         changeDevice(device, { colorHue: colour.hue, colorSaturation: colour.saturation });
     }
     const colourPreset = (id, direction) => setColour(id, device => Colors.stepPreset(device, direction));
@@ -179,9 +200,7 @@ function create(core) {
             }
             const recovered = state.deviceSync.error !== null;
             state.deviceSync = { error: null };
-            if (version === controlVersion && !Object.keys(controls).some(id => controls[id].inFlight)) {
-                setInventory(inventory);
-            }
+            setInventory(inventory, version);
             if (recovered) notice('Hub reachable again.', 'ok');
             else changed();
         });
