@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1-beta
+
+### Fixes
+
+- Pairing again with the same hub now refreshes the device list immediately. A delayed reply from the previous pairing can no longer erase the new token.
+- Refreshing the device list while a light or outlet is changing no longer overwrites the result. If a manual refresh overlaps a command, the app asks you to refresh again.
+- If a light rejects a switch between white and colour, the controls return to the last mode the hub confirmed. Rapid adjustments send only the most recent mode choice.
+
 ## 0.4.0-beta
 
 First public beta of DirigeraTizen, a Samsung TV dashboard for IKEA's DIRIGERA hub.
